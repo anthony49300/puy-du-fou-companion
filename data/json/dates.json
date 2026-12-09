@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-09T20:54:59",
+  "updated_at": "2026-12-09T21:42:28",
   "dates": [
     {
       "date": "2025-04-05",
@@ -3295,8 +3295,8 @@
       "date": "2026-12-09",
       "season_year": 2026,
       "status": "private_event",
-      "spectacle_count": 0,
-      "representation_count": 0
+      "spectacle_count": 13,
+      "representation_count": 31
     },
     {
       "date": "2026-12-10",

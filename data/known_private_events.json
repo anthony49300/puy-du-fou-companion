@@ -1,5 +1,5 @@
 {
   "_comment": "Dates confirmées manuellement comme une privatisation (événement privé) alors que la page officielle du programme du jour ne montre qu'une fermeture générique (aucune représentation publiée) — indiscernable d'un creux planifié normal par la seule analyse de la source (voir data/planned_closures.json et src/planned_closures.py, is_known_private_event). Liste de dates ISO (YYYY-MM-DD), éditable directement ici sans commande Python, même principe que data/planned_closures.json.",
 
-  "dates": ["2026-12-09"]
+  "dates": []
 }
