@@ -435,7 +435,19 @@ class Collector:
                     dry_run_preview=preview,
                 )
 
-            if resolved and planned_closures.is_in_planned_gap(effective_date_str):
+            if planned_closures.is_known_private_event(effective_date_str):
+                # Confirmé à la main (voir data/known_private_events.json) :
+                # prioritaire sur tout le reste, y compris quand la source ne
+                # montre AUCUNE représentation (seul cas où la détection
+                # automatique ci-dessous ne peut rien distinguer d'un creux
+                # planifié normal — voir is_known_private_event).
+                status = config.DATE_STATUS_PRIVATE_EVENT
+                warnings.append(
+                    f"{effective_date_str} confirmé manuellement comme une privatisation "
+                    "(voir data/known_private_events.json), malgré une page officielle ne "
+                    "montrant qu'une fermeture générique."
+                )
+            elif resolved and planned_closures.is_in_planned_gap(effective_date_str):
                 # Le parc n'est normalement pas ouvert au public à cette
                 # période (voir data/planned_closures.json, ex: creux entre
                 # la saison principale et Noël), mais la source publie de

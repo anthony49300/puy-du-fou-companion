@@ -19,6 +19,8 @@ saisie avant qu'elle ne fausse silencieusement les statistiques.
 """
 from __future__ import annotations
 
+from datetime import date as date_cls
+
 from src import normalizer, planned_closures, season_config
 
 
@@ -111,6 +113,26 @@ def check_planned_closures() -> list[str]:
     return problems
 
 
+def check_known_private_events() -> list[str]:
+    """data/known_private_events.json : chaque date doit être un ISO valide
+    et tomber dans une saison CONNUE (sinon c'est probablement une année mal
+    tapée)."""
+    problems = []
+    windows = _season_windows()
+    for date_str in planned_closures.all_known_private_events():
+        try:
+            date_cls.fromisoformat(date_str)
+        except ValueError:
+            problems.append(f"known_private_events.json : date invalide ({date_str!r}).")
+            continue
+        if windows and not _within_any_season(date_str, date_str, windows):
+            problems.append(
+                f"known_private_events.json : {date_str} ne tombe dans aucune saison connue "
+                "(vérifiez data/seasons.json)."
+            )
+    return problems
+
+
 def check_all() -> list[str]:
     """Tous les contrôles — liste vide si tout est cohérent."""
-    return check_season_ranges() + check_active_periods() + check_planned_closures()
+    return check_season_ranges() + check_active_periods() + check_planned_closures() + check_known_private_events()

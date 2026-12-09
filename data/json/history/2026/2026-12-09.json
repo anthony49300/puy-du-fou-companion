@@ -6,19 +6,19 @@
     "start_date": "2026-04-04",
     "end_date": "2027-01-03"
   },
-  "updated_at": "2026-11-09T09:16:53",
-  "status": "closed_day",
+  "updated_at": "2026-12-09T20:55:04",
+  "status": "private_event",
   "warnings": [
-    "Fermeture déduite de l'annonce \"Prochaine ouverture le 2026-12-18\" sur la page officielle."
+    "2026-12-09 confirmé manuellement comme une privatisation (voir data/known_private_events.json), malgré une page officielle ne montrant qu'une fermeture générique."
   ],
   "source": {
     "url": "https://www.puydufou.com/france/fr/programme-du-jour",
-    "retrieved_at": "2026-11-09T09:16:52",
+    "retrieved_at": "2026-12-09T20:54:59",
     "program_published_at": null
   },
   "spectacle_count": 0,
   "representation_count": 0,
   "nocturne": null,
   "spectacles": [],
-  "next_opening": "2026-12-18"
+  "next_opening": null
 }

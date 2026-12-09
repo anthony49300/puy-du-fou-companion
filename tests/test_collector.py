@@ -37,6 +37,17 @@ def _isolate_planned_closures(tmp_path, monkeypatch):
     planned_closures.clear_cache()
 
 
+@pytest.fixture(autouse=True)
+def _isolate_known_private_events(tmp_path, monkeypatch):
+    # Même précaution pour data/known_private_events.json : son contenu réel
+    # évoluera au fil des privatisations confirmées, les tests ne doivent pas
+    # en dépendre.
+    monkeypatch.setattr(config, "KNOWN_PRIVATE_EVENTS_PATH", tmp_path / "known-private-events-unused.json")
+    planned_closures.clear_known_private_events_cache()
+    yield
+    planned_closures.clear_known_private_events_cache()
+
+
 class _FailIfCalledAdapter(SourceAdapter):
     """Adapter qui échoue le test si `fetch` est appelé : utilisé pour
     prouver qu'un cas (ex: hors saison) court-circuite bien la récupération
@@ -202,6 +213,37 @@ def test_collect_keeps_closed_day_status_in_a_planned_gap_with_no_real_data(db_p
     outcome = Collector(adapter=_HtmlAdapter(), db_path=db_path).collect(date(2026, 11, 4))
 
     assert outcome.status == config.DATE_STATUS_CLOSED_DAY
+
+
+def test_collect_flags_private_event_when_manually_confirmed_despite_no_real_data(db_path, monkeypatch, tmp_path):
+    """Cas réel (09/12/2026) : la page officielle ne montre qu'une fermeture
+    générique (0 représentation, comme un creux planifié normal), mais la
+    date est confirmée à la main dans data/known_private_events.json — ce
+    signal doit l'emporter, alors même que la détection automatique (voir
+    test_collect_keeps_closed_day_status_in_a_planned_gap_with_no_real_data,
+    qui ne se déclenche QUE si de vraies représentations apparaissent) ne
+    peut rien distinguer ici."""
+    with database.connect(db_path) as conn:
+        database.set_season_dates(conn, 2026, start_date="2026-04-04", end_date="2027-01-03")
+
+    events_path = tmp_path / "known-private-events.json"
+    events_path.write_text(json.dumps({"dates": ["2026-12-09"]}), encoding="utf-8")
+    monkeypatch.setattr(config, "KNOWN_PRIVATE_EVENTS_PATH", events_path)
+    planned_closures.clear_known_private_events_cache()
+
+    empty_html = build_schedule_html({"dates_open": [], "events": {}, "sections": {}})
+
+    class _HtmlAdapter(SourceAdapter):
+        source_url = "https://example.test/programme-du-jour"
+
+        def fetch(self, target_date):
+            return FetchResult(content=empty_html.encode("utf-8"), content_type="html", source_url=self.source_url)
+
+    monkeypatch.setattr(collector_module, "today_paris", lambda: date(2026, 12, 9))
+    outcome = Collector(adapter=_HtmlAdapter(), db_path=db_path).collect(date(2026, 12, 9))
+
+    assert outcome.status == config.DATE_STATUS_PRIVATE_EVENT
+    assert any("confirmé manuellement" in w.lower() for w in outcome.warnings)
 
 
 def test_collect_html_source_writes_representations_from_embedded_json(db_path):

@@ -37,6 +37,14 @@ SEASONS_CONFIG_PATH = DATA_DIR / "seasons.json"
 # privatisation plutôt qu'un jour ouvert normal (voir src/planned_closures.py).
 PLANNED_CLOSURES_PATH = DATA_DIR / "planned_closures.json"
 
+# Dates confirmées manuellement comme une privatisation alors que la page
+# officielle ne montre qu'une fermeture générique (aucune représentation
+# publiée) : ce cas est indiscernable d'un creux planifié normal par la
+# seule analyse de la source (voir src/planned_closures.py,
+# is_known_private_event). Éditable directement ici, même principe que
+# PLANNED_CLOSURES_PATH ci-dessus.
+KNOWN_PRIVATE_EVENTS_PATH = DATA_DIR / "known_private_events.json"
+
 # Calendrier scolaire (zone B) + jours fériés, éditable à la main comme les
 # fichiers ci-dessus — sert à classifier un jour (semaine/week-end/vacances)
 # pour la distribution horaire par créneau et le programme probable (voir

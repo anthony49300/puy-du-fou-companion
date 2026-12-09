@@ -10,8 +10,10 @@ from src import config, planned_closures
 @pytest.fixture(autouse=True)
 def _clear_cache():
     planned_closures.clear_cache()
+    planned_closures.clear_known_private_events_cache()
     yield
     planned_closures.clear_cache()
+    planned_closures.clear_known_private_events_cache()
 
 
 def _write_config(tmp_path, monkeypatch, data):
@@ -19,6 +21,14 @@ def _write_config(tmp_path, monkeypatch, data):
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     monkeypatch.setattr(config, "PLANNED_CLOSURES_PATH", path)
     planned_closures.clear_cache()
+    return path
+
+
+def _write_private_events(tmp_path, monkeypatch, dates):
+    path = tmp_path / "known-private-events.json"
+    path.write_text(json.dumps({"dates": dates}, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(config, "KNOWN_PRIVATE_EVENTS_PATH", path)
+    planned_closures.clear_known_private_events_cache()
     return path
 
 
@@ -57,3 +67,19 @@ def test_is_in_planned_gap_multiple_ranges_same_year(tmp_path, monkeypatch):
     assert planned_closures.is_in_planned_gap("2026-11-03") is True
     assert planned_closures.is_in_planned_gap("2026-11-20") is True
     assert planned_closures.is_in_planned_gap("2026-11-07") is False  # entre les deux plages
+
+
+def test_is_known_private_event_missing_file_returns_false(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "KNOWN_PRIVATE_EVENTS_PATH", tmp_path / "does-not-exist.json")
+    assert planned_closures.is_known_private_event("2026-12-09") is False
+
+
+def test_is_known_private_event_listed_date(tmp_path, monkeypatch):
+    _write_private_events(tmp_path, monkeypatch, ["2026-12-09"])
+    assert planned_closures.is_known_private_event("2026-12-09") is True
+    assert planned_closures.is_known_private_event("2026-12-10") is False
+
+
+def test_all_known_private_events_returns_every_date(tmp_path, monkeypatch):
+    _write_private_events(tmp_path, monkeypatch, ["2026-12-09", "2026-12-10"])
+    assert planned_closures.all_known_private_events() == frozenset({"2026-12-09", "2026-12-10"})

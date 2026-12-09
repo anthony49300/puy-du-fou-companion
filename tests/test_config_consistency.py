@@ -11,6 +11,7 @@ def test_check_all_against_real_data_files_is_clean():
     season_config.clear_cache()
     normalizer.clear_cache()
     planned_closures.clear_cache()
+    planned_closures.clear_known_private_events_cache()
     assert config_consistency.check_all() == []
 
 
@@ -39,6 +40,15 @@ def _with_planned_closures(monkeypatch, tmp_path, closures):
     path.write_text(json.dumps(closures), encoding="utf-8")
     monkeypatch.setattr(config, "PLANNED_CLOSURES_PATH", path)
     planned_closures.clear_cache()
+
+
+def _with_known_private_events(monkeypatch, tmp_path, dates):
+    import json
+
+    path = tmp_path / "known_private_events.json"
+    path.write_text(json.dumps({"dates": dates}), encoding="utf-8")
+    monkeypatch.setattr(config, "KNOWN_PRIVATE_EVENTS_PATH", path)
+    planned_closures.clear_known_private_events_cache()
 
 
 def test_check_season_ranges_detects_an_inverted_season(monkeypatch, tmp_path):
@@ -104,6 +114,22 @@ def test_check_planned_closures_detects_a_gap_outside_any_known_season(monkeypat
     assert "2026" in problems[0]
 
 
+def test_check_known_private_events_detects_an_invalid_date(monkeypatch, tmp_path):
+    _with_seasons(monkeypatch, tmp_path, {})
+    _with_known_private_events(monkeypatch, tmp_path, ["pas-une-date"])
+    problems = config_consistency.check_known_private_events()
+    assert len(problems) == 1
+    assert "pas-une-date" in problems[0]
+
+
+def test_check_known_private_events_detects_a_date_outside_any_known_season(monkeypatch, tmp_path):
+    _with_seasons(monkeypatch, tmp_path, {"2026": {"start_date": "2026-04-04", "end_date": "2026-11-01"}})
+    _with_known_private_events(monkeypatch, tmp_path, ["2026-12-09"])
+    problems = config_consistency.check_known_private_events()
+    assert len(problems) == 1
+    assert "2026-12-09" in problems[0]
+
+
 def test_check_all_is_clean_when_everything_fits(monkeypatch, tmp_path):
     _with_seasons(monkeypatch, tmp_path, {"2026": {"start_date": "2026-04-04", "end_date": "2027-01-03"}})
     _with_known_spectacles(monkeypatch, tmp_path, {
@@ -115,4 +141,5 @@ def test_check_all_is_clean_when_everything_fits(monkeypatch, tmp_path):
         }
     })
     _with_planned_closures(monkeypatch, tmp_path, {"2026": [{"from": "2026-11-02", "to": "2026-12-17"}]})
+    _with_known_private_events(monkeypatch, tmp_path, ["2026-12-09"])
     assert config_consistency.check_all() == []
