@@ -473,15 +473,24 @@
       );
     }
     if (payload.status === "private_event") {
-      // Le parc n'est normalement pas ouvert au public à cette période
-      // (voir DATE_STATUS_PRIVATE_EVENT, data/planned_closures.json), mais
-      // un vrai programme a été constaté : probable privatisation. Le
-      // programme du jour reste affiché normalement (voir le reste de la
-      // page) — ce bandeau prévient juste que ces données sont hors
-      // statistiques officielles (voir src/statistics.py).
+      // DATE_STATUS_PRIVATE_EVENT recouvre deux cas bien différents, voir
+      // src/collector.py :
+      // 1. Détection automatique (data/planned_closures.json) : un vrai
+      //    programme a été constaté alors que le parc n'est normalement pas
+      //    ouvert au public — le programme du jour reste affiché
+      //    normalement (voir le reste de la page), ce bandeau prévient
+      //    juste que ces données sont hors statistiques officielles.
+      // 2. Confirmation manuelle (data/known_private_events.json) : la page
+      //    officielle ne montre AUCUN programme public (0 représentation,
+      //    événement privé sans annonce publique) — rien à afficher
+      //    "ci-dessous", le message ne doit pas le laisser croire.
+      const hasRealProgramme = (payload.representation_count || 0) > 0;
+      const message = hasRealProgramme
+        ? "Le " + formatDateFR(payload.date) + ", le parc n'est normalement pas ouvert au public à cette période — probable privatisation (événement privé). Programme réel ci-dessous, mais exclu des statistiques officielles."
+        : "Le " + formatDateFR(payload.date) + ", le parc est privatisé (événement privé) — aucun programme public n'a été annoncé pour cette date. Exclu des statistiques officielles.";
       return (
         '<div class="status-banner status-stale"><span aria-hidden="true">🎪</span>' +
-        "<span>Le " + escapeHtml(formatDateFR(payload.date)) + ", le parc n'est normalement pas ouvert au public à cette période — probable privatisation (événement privé). Programme réel ci-dessous, mais exclu des statistiques officielles.</span></div>"
+        "<span>" + escapeHtml(message) + "</span></div>"
       );
     }
     return null;
