@@ -1,12 +1,12 @@
 {
-  "updated_at": "2026-11-06T21:20:29",
+  "updated_at": "2026-12-15T23:20:31",
   "global": {
     "total_spectacles": 17,
-    "total_representations": 8718,
-    "avg_per_day": 48.17,
+    "total_representations": 8727,
+    "avg_per_day": 47.95,
     "min_per_day": {
-      "date": "2026-08-31",
-      "count": 27
+      "date": "2026-12-18",
+      "count": 9
     },
     "max_per_day": {
       "date": "2026-05-15",
@@ -26,7 +26,7 @@
       {
         "slug": "le-mime-et-letoile",
         "name": "Le Mime et l'Étoile",
-        "count": 841
+        "count": 843
       },
       {
         "slug": "le-grand-carillon",
@@ -36,7 +36,7 @@
       {
         "slug": "le-dernier-panache",
         "name": "Le Dernier Panache",
-        "count": 811
+        "count": 813
       }
     ],
     "least_represented": [
@@ -53,20 +53,20 @@
       {
         "slug": "le-mystere-de-la-perouse",
         "name": "Le Mystère de la Pérouse",
-        "count": 181
+        "count": 182
       },
       {
         "slug": "le-premier-royaume",
         "name": "Le Premier Royaume",
-        "count": 181
+        "count": 182
       },
       {
         "slug": "les-amoureux-de-verdun",
         "name": "Les Amoureux de Verdun",
-        "count": 196
+        "count": 197
       }
     ],
-    "continuous_count": 873,
+    "continuous_count": 876,
     "nocturnal_count": 143
   },
   "charts": {
@@ -81,7 +81,7 @@
       },
       {
         "name": "Le Mime et l'Étoile",
-        "count": 841
+        "count": 843
       },
       {
         "name": "Le Grand Carillon",
@@ -89,11 +89,11 @@
       },
       {
         "name": "Le Dernier Panache",
-        "count": 811
+        "count": 813
       },
       {
         "name": "Mousquetaire de Richelieu",
-        "count": 617
+        "count": 619
       },
       {
         "name": "Les Vikings",
@@ -121,15 +121,15 @@
       },
       {
         "name": "Les Amoureux de Verdun",
-        "count": 196
+        "count": 197
       },
       {
         "name": "Le Premier Royaume",
-        "count": 181
+        "count": 182
       },
       {
         "name": "Le Mystère de la Pérouse",
-        "count": 181
+        "count": 182
       },
       {
         "name": "Les Noces de Feu",
@@ -864,6 +864,10 @@
       {
         "date": "2026-11-01",
         "count": 15
+      },
+      {
+        "date": "2026-12-18",
+        "count": 6
       }
     ],
     "seasonal_evolution": [
@@ -1590,6 +1594,10 @@
       {
         "date": "2026-11-01",
         "count": 34
+      },
+      {
+        "date": "2026-12-18",
+        "count": 9
       }
     ],
     "hourly_distribution": [
@@ -1631,19 +1639,19 @@
       },
       {
         "hour": "17:00",
-        "count": 782
+        "count": 786
       },
       {
         "hour": "18:00",
-        "count": 592
+        "count": 594
       },
       {
         "hour": "19:00",
-        "count": 405
+        "count": 407
       },
       {
         "hour": "20:00",
-        "count": 181
+        "count": 182
       },
       {
         "hour": "21:00",
@@ -1665,7 +1673,7 @@
       },
       {
         "name": "Le Mime et l'Étoile",
-        "count": 841
+        "count": 843
       },
       {
         "name": "Le Grand Carillon",
@@ -1673,11 +1681,11 @@
       },
       {
         "name": "Le Dernier Panache",
-        "count": 811
+        "count": 813
       },
       {
         "name": "Mousquetaire de Richelieu",
-        "count": 617
+        "count": 619
       },
       {
         "name": "Les Vikings",
@@ -1707,15 +1715,15 @@
       },
       {
         "name": "Le Mystère de la Pérouse",
-        "count": 181
+        "count": 182
       },
       {
         "name": "Le Premier Royaume",
-        "count": 181
+        "count": 182
       },
       {
         "name": "Les Amoureux de Verdun",
-        "count": 196
+        "count": 197
       },
       {
         "name": "La Renaissance du Château",

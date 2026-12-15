@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-09T21:42:28",
+  "updated_at": "2026-12-15T23:20:30",
   "dates": [
     {
       "date": "2025-04-05",
@@ -3353,6 +3353,13 @@
       "status": "closed_day",
       "spectacle_count": 0,
       "representation_count": 0
+    },
+    {
+      "date": "2026-12-18",
+      "season_year": 2026,
+      "status": "ok",
+      "spectacle_count": 6,
+      "representation_count": 9
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "slug": "le-signe-du-triomphe",
-  "updated_at": "2026-11-27T19:30:59",
+  "updated_at": "2026-12-15T23:20:30",
   "history": [
     {
       "date": "2025-04-05",
@@ -3216,6 +3216,12 @@
       "starts": [
         "14:30"
       ],
+      "ranges": []
+    },
+    {
+      "date": "2026-12-18",
+      "count": 0,
+      "starts": [],
       "ranges": []
     }
   ]

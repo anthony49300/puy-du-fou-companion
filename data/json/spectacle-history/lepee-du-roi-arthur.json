@@ -1,6 +1,6 @@
 {
   "slug": "lepee-du-roi-arthur",
-  "updated_at": "2026-11-27T19:30:59",
+  "updated_at": "2026-12-15T23:20:30",
   "history": [
     {
       "date": "2025-04-05",
@@ -4601,6 +4601,12 @@
         "16:00",
         "17:00"
       ],
+      "ranges": []
+    },
+    {
+      "date": "2026-12-18",
+      "count": 0,
+      "starts": [],
       "ranges": []
     }
   ]
