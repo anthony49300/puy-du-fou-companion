@@ -1,6 +1,6 @@
 {
   "slug": "le-dernier-panache",
-  "updated_at": "2026-12-15T23:20:30",
+  "updated_at": "2026-12-16T23:07:08",
   "history": [
     {
       "date": "2025-04-05",
@@ -4202,6 +4202,12 @@
         "17:30",
         "18:45"
       ],
+      "ranges": []
+    },
+    {
+      "date": "2026-12-19",
+      "count": 0,
+      "starts": [],
       "ranges": []
     }
   ]
