@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-17T00:56:32",
+  "updated_at": "2026-12-17T23:45:15",
   "categories": [
     "spectacle",
     "spectacle_nocturne",
@@ -16,9 +16,9 @@
       "stats": {
         "today_count": 0,
         "avg_per_day": 5.64,
-        "days_present": 365,
+        "days_present": 366,
         "days_absent": 1,
-        "total_representations": 2059
+        "total_representations": 2065
       }
     },
     {
@@ -53,9 +53,9 @@
       "stats": {
         "today_count": 0,
         "avg_per_day": 1.84,
-        "days_present": 352,
+        "days_present": 353,
         "days_absent": 14,
-        "total_representations": 649
+        "total_representations": 651
       }
     },
     {
@@ -90,9 +90,9 @@
       "stats": {
         "today_count": 0,
         "avg_per_day": 4.52,
-        "days_present": 366,
+        "days_present": 367,
         "days_absent": 0,
-        "total_representations": 1653
+        "total_representations": 1659
       }
     },
     {
@@ -127,9 +127,9 @@
       "stats": {
         "today_count": 0,
         "avg_per_day": 4.71,
-        "days_present": 366,
+        "days_present": 367,
         "days_absent": 0,
-        "total_representations": 1724
+        "total_representations": 1729
       }
     },
     {
@@ -141,9 +141,9 @@
       "stats": {
         "today_count": 0,
         "avg_per_day": 1.0,
-        "days_present": 366,
+        "days_present": 367,
         "days_absent": 0,
-        "total_representations": 366
+        "total_representations": 367
       }
     },
     {
@@ -155,9 +155,9 @@
       "stats": {
         "today_count": 0,
         "avg_per_day": 1.0,
-        "days_present": 366,
+        "days_present": 367,
         "days_absent": 0,
-        "total_representations": 366
+        "total_representations": 367
       }
     },
     {
@@ -168,10 +168,10 @@
       "active_periods": [],
       "stats": {
         "today_count": 0,
-        "avg_per_day": 2.88,
-        "days_present": 365,
+        "avg_per_day": 2.89,
+        "days_present": 366,
         "days_absent": 1,
-        "total_representations": 1052
+        "total_representations": 1056
       }
     },
     {
@@ -184,7 +184,7 @@
         "today_count": 0,
         "avg_per_day": 1.84,
         "days_present": 364,
-        "days_absent": 2,
+        "days_absent": 3,
         "total_representations": 668
       }
     },
@@ -197,9 +197,9 @@
       "stats": {
         "today_count": 0,
         "avg_per_day": 1.14,
-        "days_present": 366,
+        "days_present": 367,
         "days_absent": 0,
-        "total_representations": 417
+        "total_representations": 418
       }
     },
     {
@@ -211,9 +211,9 @@
       "stats": {
         "today_count": 0,
         "avg_per_day": 5.14,
-        "days_present": 365,
+        "days_present": 366,
         "days_absent": 1,
-        "total_representations": 1877
+        "total_representations": 1883
       }
     },
     {
@@ -225,9 +225,9 @@
       "stats": {
         "today_count": 0,
         "avg_per_day": 2.99,
-        "days_present": 332,
+        "days_present": 333,
         "days_absent": 34,
-        "total_representations": 992
+        "total_representations": 995
       }
     },
     {
@@ -239,9 +239,9 @@
       "stats": {
         "today_count": 0,
         "avg_per_day": 1.05,
-        "days_present": 259,
+        "days_present": 260,
         "days_absent": 107,
-        "total_representations": 272
+        "total_representations": 273
       }
     },
     {
@@ -253,9 +253,9 @@
       "stats": {
         "today_count": 0,
         "avg_per_day": 3.45,
-        "days_present": 365,
+        "days_present": 366,
         "days_absent": 1,
-        "total_representations": 1258
+        "total_representations": 1262
       }
     },
     {
@@ -267,9 +267,9 @@
       "stats": {
         "today_count": 0,
         "avg_per_day": 3.44,
-        "days_present": 366,
+        "days_present": 367,
         "days_absent": 0,
-        "total_representations": 1258
+        "total_representations": 1263
       }
     }
   ]
