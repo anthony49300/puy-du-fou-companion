@@ -1,6 +1,6 @@
 {
   "slug": "les-noces-de-feu",
-  "updated_at": "2026-12-16T23:07:09",
+  "updated_at": "2026-12-17T00:56:33",
   "history": [
     {
       "date": "2026-04-04",
@@ -1366,8 +1366,10 @@
     },
     {
       "date": "2026-12-19",
-      "count": 0,
-      "starts": [],
+      "count": 1,
+      "starts": [
+        "17:30"
+      ],
       "ranges": []
     }
   ]
