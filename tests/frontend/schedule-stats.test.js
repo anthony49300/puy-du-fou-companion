@@ -354,3 +354,77 @@ test("indexEntryToDays: empty/missing days map returns an empty array", () => {
   assert.deepStrictEqual(scheduleStats.indexEntryToDays({ name: "X", days: {} }), []);
   assert.deepStrictEqual(scheduleStats.indexEntryToDays({ name: "X" }), []);
 });
+
+/* ----------------------------------------------------------------------
+ * Période libre, résumé, ventilation mensuelle, bande, comparaison
+ * -------------------------------------------------------------------- */
+test("filterDays: custom period keeps only dates within from/to (inclusive)", () => {
+  const history = [day("2026-04-01", ["11:00"]), day("2026-04-15", ["11:00"]), day("2026-05-01", ["11:00"])];
+  const out = scheduleStats.filterDays(history, null, { period: "custom", from: "2026-04-02", to: "2026-05-01" });
+  assert.deepStrictEqual(out.map((d) => d.date), ["2026-04-15", "2026-05-01"]);
+  // from/to ignorés hors période "custom"
+  assert.strictEqual(scheduleStats.filterDays(history, null, { period: "all", from: "2026-05-01" }).length, 3);
+});
+
+test("rangeMinutes and endTimeFor", () => {
+  assert.strictEqual(scheduleStats.rangeMinutes("09:30-12:00"), 150);
+  assert.strictEqual(scheduleStats.rangeMinutes("23:00-00:30"), 90);
+  assert.strictEqual(scheduleStats.endTimeFor("17:00", { "17:00": 35 }), "17:35");
+  assert.strictEqual(scheduleStats.endTimeFor("18:00", { "17:00": 35 }), null);
+});
+
+test("periodSummary: sessions, played days, durations and opening time", () => {
+  const days = [day("2026-08-01", ["11:00", "17:00"]), day("2026-08-02", []), day("2026-08-03", ["17:00"]), day("2026-08-04", [], ["09:30-12:00", "15:00-19:00"])];
+  const s = scheduleStats.periodSummary(days, { "11:00": 35, "17:00": 35 });
+  assert.strictEqual(s.sampleDays, 4);
+  assert.strictEqual(s.playedDays, 3);
+  assert.strictEqual(s.sessions, 3);
+  assert.strictEqual(s.perPlayedDay, 1);
+  assert.strictEqual(s.totalMinutes, 105);
+  assert.strictEqual(s.typicalDuration, 35);
+  assert.strictEqual(s.openDays, 1);
+  assert.strictEqual(s.openTotal, 390);
+  assert.strictEqual(s.openAvg, 390);
+});
+
+test("monthlyBreakdown groups by month in order", () => {
+  const rows = scheduleStats.monthlyBreakdown([day("2026-05-02", ["11:00"]), day("2026-04-30", ["11:00", "14:00"])], {});
+  assert.deepStrictEqual(rows.map((r) => [r.key, r.sessions, r.perPlayedDay]), [["2026-04", 2, 2], ["2026-05", 1, 1]]);
+});
+
+test("playStrip marks days outside history as null and days past month end", () => {
+  const strip = scheduleStats.playStrip([day("2026-04-04", ["11:00", "14:00"]), day("2026-04-05", [])]);
+  assert.strictEqual(strip.length, 1);
+  assert.strictEqual(strip[0].cells[3].count, 2);
+  assert.strictEqual(strip[0].cells[4].count, 0);
+  assert.strictEqual(strip[0].cells[0].count, null);
+  assert.strictEqual(strip[0].cells[30].inMonth, false); // pas de 31 avril
+});
+
+test("intensityScale: 0 for empty days, 4 for the busiest", () => {
+  const scale = scheduleStats.intensityScale([10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
+  assert.strictEqual(scale.level(0), 0);
+  assert.strictEqual(scale.level(100), 4);
+  assert.ok(scale.level(50) > scale.level(10));
+});
+
+test("comparePeriods: per open day for shows, opening time for immersives, new/gone", () => {
+  const show = (days) => ({ name: "Vikings", category: "spectacle", durations: {}, days });
+  const imm = (days) => ({ name: "Château", category: "spectacle_immersif", durations: {}, days });
+  const res = scheduleStats.comparePeriods(
+    {
+      a: { vikings: show({ "2025-08-01": "11:00,14:00", "2025-08-02": "11:00,14:00" }), chateau: imm({ "2025-08-01": "09:30-12:30" }), old: show({ "2025-08-01": "10:00" }) },
+      b: { vikings: show({ "2026-08-01": "11:00", "2026-08-02": "11:00,14:00", "2026-08-03": "11:00,14:00" }), chateau: imm({ "2026-08-01": "09:30-12:00" }) },
+    },
+    { a: ["2025-08-01", "2025-08-02"], b: ["2026-08-01", "2026-08-02", "2026-08-03"] }
+  );
+  const byslug = Object.fromEntries(res.rows.map((r) => [r.slug, r]));
+  assert.strictEqual(byslug.vikings.a.perOpenDay, 2);
+  assert.ok(Math.abs(byslug.vikings.b.perOpenDay - 5 / 3) < 1e-9);
+  assert.ok(Math.abs(byslug.vikings.change - (5 / 3 - 2) / 2) < 1e-9);
+  assert.strictEqual(byslug.chateau.a.openAvg, 180);
+  assert.strictEqual(byslug.chateau.b.openAvg, 150);
+  assert.strictEqual(byslug.old.status, "gone");
+  assert.strictEqual(res.totals.a.sessions, 5);
+  assert.strictEqual(res.totals.b.sessions, 5);
+});

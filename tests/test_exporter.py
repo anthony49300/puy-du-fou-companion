@@ -560,3 +560,59 @@ def test_export_calendar_copies_the_config_file(tmp_path, monkeypatch):
         assert json.loads(dest.read_text(encoding="utf-8"))["source"] == "Test"
     finally:
         calendar_config.clear_cache()
+
+
+def test_export_dates_counts_immersives_apart_from_shows(conn, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DATES_JSON", tmp_path / "dates.json")
+    date_id = _add_day(conn, "2026-08-26")
+    immersive_id = database.get_or_create_spectacle(
+        conn, name="La Renaissance du Château", slug="la-renaissance-du-chateau", category="spectacle_immersif"
+    )
+    for start, end in (("09:30", "12:00"), ("14:30", "18:00")):
+        database.insert_representation(
+            conn, date_id=date_id, spectacle_id=immersive_id, start_time=start, end_time=end,
+            is_continuous=True, status=config.REPR_STATUS_SCHEDULED, source_text="continu",
+        )
+
+    record = exporter.export_dates(conn)["dates"][0]
+
+    assert record["representation_count"] == 3
+    assert record["show_count"] == 1
+    assert record["show_spectacle_count"] == 1
+    assert record["immersive_count"] == 1
+
+
+def test_export_spectacles_history_file_carries_durations(conn, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "HISTORY_JSON_DIR", tmp_path / "history")
+    season_id = database.get_or_create_season(conn, 2026)
+    date_id, _ = database.create_date_version(
+        conn, date_str="2026-08-26", season_id=season_id, source_url="https://example.test",
+        source_file=None, source_hash="hash", retrieved_at=now_iso(), program_published_at=None, status="ok",
+    )
+    spectacle_id = database.get_or_create_spectacle(
+        conn, name="Les Vikings", slug="les-vikings", category="spectacle"
+    )
+    database.insert_representation(
+        conn, date_id=date_id, spectacle_id=spectacle_id, start_time="11:30", end_time="11:56",
+        is_continuous=False, status=config.REPR_STATUS_SCHEDULED, source_text="11:30 Les Vikings",
+    )
+
+    exporter.export_spectacles(conn, 2026)
+
+    payload = json.loads((tmp_path / "history" / "2026" / "spectacle-history" / "les-vikings.json").read_text(encoding="utf-8"))
+    assert payload["durations"] == {"11:30": 26}
+
+
+def test_former_names_are_exposed_and_resolved(tmp_path, monkeypatch):
+    known = tmp_path / "known.json"
+    known.write_text(json.dumps({
+        "la-frairie": {"name": "La Frairie", "category": "spectacle", "aliases": [], "former_names": ["Frairie 2025"]},
+    }), encoding="utf-8")
+    monkeypatch.setattr(config, "KNOWN_SPECTACLES_PATH", known)
+    normalizer._load_known_spectacles.cache_clear() if hasattr(normalizer._load_known_spectacles, "cache_clear") else None
+    normalizer._build_alias_index.cache_clear()
+    try:
+        assert normalizer.get_former_names("la-frairie") == ["Frairie 2025"]
+        assert normalizer.resolve_spectacle("FRAIRIE 2025").slug == "la-frairie"
+    finally:
+        normalizer._build_alias_index.cache_clear()

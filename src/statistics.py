@@ -222,6 +222,7 @@ def compute_spectacle_stats(
         "category": spectacle["category"],
         "active": bool(spectacle["active"]),
         "active_periods": [{"from": start, "to": end} for start, end in relevant_periods],
+        "former_names": normalizer.get_former_names(slug),
         "stats": {
             "today_count": today_count,
             "avg_per_day": round(avg_per_day, 2),

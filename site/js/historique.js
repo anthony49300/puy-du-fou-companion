@@ -15,6 +15,11 @@
     viewYear: null,
     viewMonth: null, // 0-11
     selectedDate: null,
+    scale: null, // PDF.scheduleStats.intensityScale des séances (hors immersifs) des jours ouverts
+    colorBy: "", // "" = toutes les séances, sinon slug du spectacle qui colore le calendrier
+    spectacles: [], // [{slug, name}] proposés dans "Colorer par"
+    spectacleDays: {}, // date -> nombre de séances/plages du spectacle choisi
+    spectacleScale: null,
     compare: {
       a: { year: null, month: null, date: null },
       b: { year: null, month: null, date: null },
@@ -36,7 +41,128 @@
       : isClosed ? "Parc fermé le " + PDF.formatDateFR(dateStr)
       : isPrivate ? "Privatisation probable le " + PDF.formatDateFR(dateStr) + " (hors statistiques)"
       : PDF.formatDateFR(dateStr);
+    var scale = state.colorBy ? state.spectacleScale : state.scale;
+    if (hasData && !isClosed && !isPrivate && scale) {
+      cls += " is-heat heat-" + scale.level(dayValue(record, dateStr));
+      title = dayTitle(record, dateStr);
+    }
     return { cls: cls, disabled: !hasData, title: title };
+  }
+
+  // Séances hors immersifs (show_count, voir src/exporter.py:export_dates),
+  // ou celles du spectacle choisi dans "Colorer par".
+  function showCount(record) {
+    return record.show_count != null ? record.show_count : record.representation_count || 0;
+  }
+
+  function dayValue(record, dateStr) {
+    return state.colorBy ? state.spectacleDays[dateStr] || 0 : showCount(record);
+  }
+
+  function plural(n, word) {
+    return n + " " + word + (n > 1 ? "s" : "");
+  }
+
+  function dayTitle(record, dateStr) {
+    var head = PDF.formatDateLongFR(dateStr) + " : ";
+    if (state.colorBy) {
+      var n = state.spectacleDays[dateStr] || 0;
+      var name = (state.spectacles.find(function (sp) { return sp.slug === state.colorBy; }) || {}).name || "";
+      return head + (n ? plural(n, "séance") : "non joué") + " · " + name;
+    }
+    if (record.show_count == null) return head + plural(record.representation_count || 0, "représentation");
+    return head + plural(record.show_count, "séance") + " · " + plural(record.show_spectacle_count || 0, "spectacle") +
+      " + " + plural(record.immersive_count || 0, "immersif") + " ouvert" + ((record.immersive_count || 0) > 1 ? "s" : "");
+  }
+
+  /* ---------------- Légende, "Colorer par", résumé du mois ---------------- */
+  function monthRecords() {
+    var prefix = state.viewYear + "-" + String(state.viewMonth + 1).padStart(2, "0");
+    return state.sortedDates
+      .filter(function (d) { return d.slice(0, 7) === prefix; })
+      .map(function (d) { return { date: d, rec: state.dateMap[d] }; })
+      .filter(function (x) {
+        var st = x.rec.status;
+        return st !== "closed_day" && st !== "out_of_season" && st !== "private_event" && (x.rec.representation_count || 0) > 0;
+      });
+  }
+
+  function monthSummaryHtml() {
+    var days = monthRecords();
+    if (!days.length) return '<p class="text-muted">Aucun jour d\'ouverture enregistré ce mois-ci.</p>';
+    var values = days.map(function (x) { return { date: x.date, v: dayValue(x.rec, x.date) }; });
+    var total = values.reduce(function (sum, x) { return sum + x.v; }, 0);
+    var row = function (label, value) { return '<div class="cal-summary-row"><span>' + label + "</span><strong>" + value + "</strong></div>"; };
+    var shortDay = function (x) { return PDF.formatDateFR(x.date).slice(0, 5); };
+    if (state.colorBy) {
+      var played = values.filter(function (x) { return x.v > 0; });
+      return row("Jours de jeu", played.length + " / " + days.length) +
+        row("Séances", PDF.formatNumberFR(total)) +
+        row("Par jour de jeu", played.length ? PDF.formatNumberFR(total / played.length, { maximumFractionDigits: 1 }) : "—");
+    }
+    var max = values.reduce(function (m, x) { return x.v > m.v ? x : m; }, values[0]);
+    var min = values.reduce(function (m, x) { return x.v < m.v ? x : m; }, values[0]);
+    return row("Jours ouverts enregistrés", days.length) +
+      row("Séances par jour", PDF.formatNumberFR(total / days.length, { maximumFractionDigits: 1 })) +
+      row("Journée la plus chargée", shortDay(max) + " · " + max.v) +
+      row("Journée la plus calme", shortDay(min) + " · " + min.v);
+  }
+
+  function renderCalendarExtras() {
+    var el = document.getElementById("calendar-extras");
+    if (!el || !state.scale) return;
+    var options = '<option value="">Toutes les séances</option>' + state.spectacles.map(function (sp) {
+      return '<option value="' + PDF.escapeHtml(sp.slug) + '"' + (sp.slug === state.colorBy ? " selected" : "") + ">" + PDF.escapeHtml(sp.name) + "</option>";
+    }).join("");
+    el.innerHTML =
+      '<div class="heat-legend" aria-hidden="true">' + (state.colorBy ? "Séances du spectacle" : "Séances hors immersifs") + " : moins " +
+      [0, 1, 2, 3, 4].map(function (l) { return '<span class="heat-swatch heat-' + l + '"></span>'; }).join("") + " plus</div>" +
+      '<label class="cal-color-by">Colorer par <select id="cal-color-by" class="filter-select">' + options + "</select></label>" +
+      '<div class="cal-summary"><h3>' + PDF.MONTH_LABELS[state.viewMonth] + " " + state.viewYear + "</h3>" + monthSummaryHtml() + "</div>";
+    document.getElementById("cal-color-by").addEventListener("change", function (e) { setColorBy(e.target.value); });
+  }
+
+  function seasonYears() {
+    return Array.from(new Set(state.sortedDates.map(function (d) { return state.dateMap[d].season_year; }).filter(Boolean)));
+  }
+
+  function setColorBy(slug) {
+    state.colorBy = slug;
+    if (!slug) {
+      renderCalendar();
+      return;
+    }
+    Promise.all(seasonYears().map(function (y) {
+      return PDF.fetchJSON("history/" + y + "/schedule-index.json").catch(function () { return null; });
+    })).then(function (indexes) {
+      var days = {};
+      indexes.forEach(function (index) {
+        var entry = index && index.spectacles && index.spectacles[slug];
+        if (!entry) return;
+        Object.keys(entry.days || {}).forEach(function (d) { days[d] = entry.days[d].split(",").length; });
+      });
+      if (state.colorBy !== slug) return;
+      state.spectacleDays = days;
+      state.spectacleScale = PDF.scheduleStats.intensityScale(Object.keys(days).map(function (d) { return days[d]; }));
+      renderCalendar();
+    });
+  }
+
+  function initHeat() {
+    if (!PDF.scheduleStats) return;
+    state.scale = PDF.scheduleStats.intensityScale(
+      state.sortedDates.map(function (d) { return state.dateMap[d]; })
+        .filter(function (rec) { return rec.status === "ok" || rec.status === "partial"; })
+        .map(showCount)
+    );
+    PDF.fetchJSON("spectacles.json")
+      .then(function (data) {
+        state.spectacles = (data.spectacles || [])
+          .map(function (sp) { return { slug: sp.slug, name: sp.name }; })
+          .sort(function (a, b) { return a.name.localeCompare(b.name, "fr"); });
+        renderCalendarExtras();
+      })
+      .catch(function () { /* "Colorer par" reste limité à toutes les séances */ });
   }
 
   function renderCalendar() {
@@ -44,6 +170,7 @@
       "calendar-wrap", state.viewYear, state.viewMonth, state.dateMap, state.selectedDate,
       dayCellInfo, selectDate, changeMonth
     );
+    renderCalendarExtras();
   }
 
   function changeMonth(delta) {
@@ -331,6 +458,7 @@
         var candidates = withData.length ? withData : state.sortedDates;
         var latest = candidates[candidates.length - 1];
         var refDate = latest ? PDF.parseISODate(latest) : new Date();
+        initHeat();
         state.viewYear = refDate.getFullYear();
         state.viewMonth = refDate.getMonth();
 

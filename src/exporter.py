@@ -380,9 +380,12 @@ def export_spectacles(conn: sqlite3.Connection, season_year: Optional[int] = Non
         if stats and (season_year is None or stats["stats"]["days_present"] > 0):
             history = stats.pop("history")
             payload_spectacles.append(stats)
+            # Durée habituelle par heure de début : la fiche en déduit la fin
+            # de chaque créneau et le temps de jeu total sur une période.
+            durations = statistics.spectacle_start_durations(conn, s["slug"], {h["date"] for h in history})
             _write_json(
                 history_dir / f"{s['slug']}.json",
-                {"slug": s["slug"], "updated_at": now_iso(), "history": history},
+                {"slug": s["slug"], "updated_at": now_iso(), "durations": durations, "history": history},
             )
 
     payload = {
@@ -470,6 +473,10 @@ def export_dates(conn: sqlite3.Connection) -> dict:
     for row in rows:
         reps = database.get_representations_for_date_id(conn, row["id"])
         season = conn.execute("SELECT * FROM seasons WHERE id = ?", (row["season_id"],)).fetchone()
+        # Les immersifs (accès continu) sont comptés à part : une plage
+        # d'ouverture n'est pas une séance, et les mélanger fausserait
+        # l'intensité du calendrier (voir site/js/historique.js).
+        shows = [r for r in reps if r["spectacle_category"] != "spectacle_immersif"]
         dates_payload.append(
             {
                 "date": row["date"],
@@ -477,6 +484,9 @@ def export_dates(conn: sqlite3.Connection) -> dict:
                 "status": row["status"],
                 "spectacle_count": len({r["spectacle_id"] for r in reps}),
                 "representation_count": len(reps),
+                "show_count": len(shows),
+                "show_spectacle_count": len({r["spectacle_id"] for r in shows}),
+                "immersive_count": len({r["spectacle_id"] for r in reps if r["spectacle_category"] == "spectacle_immersif"}),
             }
         )
     payload = {"updated_at": now_iso(), "dates": dates_payload}

@@ -601,6 +601,7 @@
   const NAV_EXPLORE = [
     { page: "spectacles", href: "spectacles.html", label: "Spectacles" },
     { page: "historique", href: "historique.html", label: "Historique" },
+    { page: "comparaison", href: "comparaison.html", label: "Comparaison" },
     { page: "bilan", href: "bilan.html", label: "Bilan" },
   ];
 

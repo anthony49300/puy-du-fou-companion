@@ -68,7 +68,7 @@ def _build_alias_index() -> dict[str, str]:
     known = _load_known_spectacles()
     index: dict[str, str] = {}
     for slug, info in known.items():
-        aliases = list(info.get("aliases", [])) + [info.get("name", "")]
+        aliases = list(info.get("aliases", [])) + list(info.get("former_names", [])) + [info.get("name", "")]
         for alias in aliases:
             if alias:
                 index[normalize_search_text(alias)] = slug
@@ -87,6 +87,13 @@ def get_active_periods(slug: str) -> list[tuple[str, str]]:
     vide si non configuré (spectacle permanent, cas par défaut)."""
     info = _load_known_spectacles().get(slug, {})
     return [(p["from"], p["to"]) for p in info.get("active_periods", [])]
+
+
+def get_former_names(slug: str) -> list[str]:
+    """Anciens noms réellement différents sous lesquels `slug` a été publié
+    (pas les simples variantes de graphie de `aliases`) — affichés sur la
+    fiche et pris en compte par la recherche du site."""
+    return list(_load_known_spectacles().get(slug, {}).get("former_names", []))
 
 
 def all_active_periods() -> dict[str, list[tuple[str, str]]]:

@@ -91,6 +91,8 @@
    * -------------------------------------------------------------------- */
   // options.dayType: "all" | "weekday" | "weekend"
   // options.period: "all" | "holidays" | "school" ("hors vacances") | "month:N"
+  //   | "custom" (bornes options.from / options.to, ISO, incluses, chacune
+  //   facultative)
   function filterDays(history, calendar, options) {
     options = options || {};
     const dayType = options.dayType || "all";
@@ -99,7 +101,11 @@
     if (typeof period === "string" && period.indexOf("month:") === 0) {
       monthFilter = parseInt(period.slice("month:".length), 10);
     }
+    const from = period === "custom" ? options.from || null : null;
+    const to = period === "custom" ? options.to || null : null;
     return (history || []).filter((entry) => {
+      if (from && entry.date < from) return false;
+      if (to && entry.date > to) return false;
       const info = classifyDate(entry.date, calendar);
       if (dayType !== "all" && info.dayType !== dayType) return false;
       if (period === "holidays" && !info.holiday) return false;
@@ -107,6 +113,211 @@
       if (monthFilter != null && info.month !== monthFilter) return false;
       return true;
     });
+  }
+
+  /* ----------------------------------------------------------------------
+   * Minutes, durées, plages
+   * -------------------------------------------------------------------- */
+  function timeToMinutes(t) {
+    const m = String(t || "").match(/^(\d{1,2}):(\d{2})/);
+    return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+  }
+
+  function minutesToTime(total) {
+    const m = ((Math.round(total) % 1440) + 1440) % 1440;
+    return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+  }
+
+  // "09:30-12:00" -> 150 (passage de minuit géré, 0 si illisible).
+  function rangeMinutes(range) {
+    const parts = String(range || "").split("-");
+    const s = timeToMinutes(parts[0]);
+    const e = timeToMinutes(parts[1]);
+    if (s == null || e == null) return 0;
+    const diff = e - s;
+    return diff < 0 ? diff + 1440 : diff;
+  }
+
+  // Fin probable d'une séance d'après la durée habituelle de son heure de
+  // début (spectacle-history `durations`) ; null si inconnue.
+  function endTimeFor(start, durations) {
+    const d = durations && durations[start];
+    const s = timeToMinutes(start);
+    return d && s != null ? minutesToTime(s + d) : null;
+  }
+
+  function _played(d) {
+    return (d.starts && d.starts.length) || (d.ranges && d.ranges.length);
+  }
+
+  /* ----------------------------------------------------------------------
+   * Résumé d'une période (fiche spectacle)
+   * -------------------------------------------------------------------- */
+  // `days` = historique déjà filtré (voir filterDays). Séances = heures de
+  // début ; ouverture = somme des plages d'accès continu (immersifs).
+  function periodSummary(days, durations) {
+    const list = days || [];
+    let playedDays = 0, sessions = 0, totalMinutes = 0, missingDurations = 0;
+    let openDays = 0, openTotal = 0;
+    const durationCounts = {};
+    list.forEach((d) => {
+      if (!_played(d)) return;
+      playedDays++;
+      (d.starts || []).forEach((s) => {
+        sessions++;
+        const dur = durations && durations[s];
+        if (dur) {
+          totalMinutes += dur;
+          durationCounts[dur] = (durationCounts[dur] || 0) + 1;
+        } else {
+          missingDurations++;
+        }
+      });
+      if (d.ranges && d.ranges.length) {
+        openDays++;
+        d.ranges.forEach((r) => { openTotal += rangeMinutes(r); });
+      }
+    });
+    let typicalDuration = null;
+    Object.keys(durationCounts).forEach((k) => {
+      if (typicalDuration == null || durationCounts[k] > durationCounts[typicalDuration]) typicalDuration = +k;
+    });
+    return {
+      sampleDays: list.length,
+      playedDays,
+      sessions,
+      perPlayedDay: playedDays ? sessions / playedDays : 0,
+      typicalDuration,
+      totalMinutes,
+      missingDurations,
+      openDays,
+      openTotal,
+      openAvg: openDays ? openTotal / openDays : 0,
+    };
+  }
+
+  // Une ligne par mois présent dans `days` (ordre chronologique), avec les
+  // mêmes indicateurs que periodSummary.
+  function monthlyBreakdown(days, durations) {
+    const groups = {};
+    (days || []).forEach((d) => {
+      const key = d.date.slice(0, 7);
+      (groups[key] = groups[key] || []).push(d);
+    });
+    return Object.keys(groups).sort().map((key) => {
+      const summary = periodSummary(groups[key], durations);
+      summary.key = key;
+      summary.year = +key.slice(0, 4);
+      summary.month = +key.slice(5, 7);
+      return summary;
+    });
+  }
+
+  // Bande "jours de jeu" : une ligne par mois couvert par `history`, une
+  // case par jour du mois. count = nombre de séances/plages ce jour-là ;
+  // count null = jour hors historique (parc fermé ou hors période du
+  // spectacle) ; inMonth false = au-delà de la fin du mois (case vide).
+  function playStrip(history) {
+    const byDate = {};
+    (history || []).forEach((d) => { byDate[d.date] = d; });
+    const keys = Array.from(new Set((history || []).map((d) => d.date.slice(0, 7)))).sort();
+    return keys.map((key) => {
+      const year = +key.slice(0, 4);
+      const month = +key.slice(5, 7);
+      const length = new Date(year, month, 0).getDate();
+      const cells = [];
+      for (let day = 1; day <= 31; day++) {
+        const date = key + "-" + String(day).padStart(2, "0");
+        const entry = byDate[date];
+        cells.push({
+          date,
+          inMonth: day <= length,
+          count: entry ? (entry.starts || []).length + (entry.ranges || []).length : null,
+        });
+      }
+      return { key, year, month, cells };
+    });
+  }
+
+  /* ----------------------------------------------------------------------
+   * Intensité (calendrier)
+   * -------------------------------------------------------------------- */
+  // Seuils de 5 niveaux (0..4) tirés des quintiles des valeurs non nulles :
+  // la couleur reste lisible quel que soit l'ordre de grandeur de la saison.
+  function intensityScale(values) {
+    const sorted = (values || []).filter((v) => v > 0).sort((a, b) => a - b);
+    const q = (p) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+    const thresholds = sorted.length ? [q(0.2), q(0.4), q(0.6), q(0.8)] : [];
+    return {
+      thresholds,
+      level(v) {
+        if (!(v > 0) || !thresholds.length) return 0;
+        let lvl = 0;
+        thresholds.forEach((t) => { if (v >= t) lvl++; });
+        return lvl;
+      },
+    };
+  }
+
+  /* ----------------------------------------------------------------------
+   * Comparaison de deux périodes (page Comparaison)
+   * -------------------------------------------------------------------- */
+  // spectaclesByPeriod : { a: {slug: entry}, b: {slug: entry} } où entry
+  // a la forme d'une entrée de schedule-index (name, category, durations,
+  // days). openDays : { a: [ISO], b: [ISO] } = jours d'ouverture du parc
+  // de chaque période. Spectacles : séances par jour d'ouverture ;
+  // immersifs : minutes d'ouverture par jour où ils ont ouvert.
+  function comparePeriods(spectaclesByPeriod, openDays) {
+    const sets = { a: new Set(openDays.a || []), b: new Set(openDays.b || []) };
+    const slugs = Array.from(new Set(Object.keys(spectaclesByPeriod.a || {}).concat(Object.keys(spectaclesByPeriod.b || {}))));
+
+    function side(which, slug) {
+      const entry = (spectaclesByPeriod[which] || {})[slug];
+      if (!entry) return null;
+      const days = indexEntryToDays(entry).filter((d) => sets[which].has(d.date));
+      const s = periodSummary(days, entry.durations);
+      if (!s.playedDays) return null;
+      const open = sets[which].size;
+      return {
+        name: entry.name,
+        category: entry.category,
+        playedDays: s.playedDays,
+        sessions: s.sessions,
+        perOpenDay: open ? s.sessions / open : 0,
+        openTotal: s.openTotal,
+        openAvg: s.openAvg,
+      };
+    }
+
+    const rows = slugs.map((slug) => {
+      const a = side("a", slug);
+      const b = side("b", slug);
+      if (!a && !b) return null;
+      const ref = b || a;
+      const immersive = ref.category === "spectacle_immersif";
+      const metric = (x) => (x ? (immersive ? x.openAvg : x.perOpenDay) : null);
+      const ma = metric(a);
+      const mb = metric(b);
+      return {
+        slug,
+        name: ref.name,
+        category: ref.category,
+        immersive,
+        a,
+        b,
+        change: ma && mb != null ? (mb - ma) / ma : null,
+        status: !a ? "new" : !b ? "gone" : "both",
+      };
+    }).filter(Boolean);
+
+    const shows = rows.filter((r) => !r.immersive);
+    const total = (which) => shows.reduce((sum, r) => sum + (r[which] ? r[which].sessions : 0), 0);
+    const totals = {
+      a: { openDays: sets.a.size, sessions: total("a"), perOpenDay: sets.a.size ? total("a") / sets.a.size : 0 },
+      b: { openDays: sets.b.size, sessions: total("b"), perOpenDay: sets.b.size ? total("b") / sets.b.size : 0 },
+    };
+    totals.change = totals.a.perOpenDay ? (totals.b.perOpenDay - totals.a.perOpenDay) / totals.a.perOpenDay : null;
+    return { rows, totals };
   }
 
   /* ----------------------------------------------------------------------
@@ -428,6 +639,15 @@
     unusualToday,
     indexEntryToDays,
     probableProgramme,
+    timeToMinutes,
+    minutesToTime,
+    rangeMinutes,
+    endTimeFor,
+    periodSummary,
+    monthlyBreakdown,
+    playStrip,
+    intensityScale,
+    comparePeriods,
   };
 
   global.PDF = global.PDF || {};

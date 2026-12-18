@@ -76,6 +76,24 @@ simple redimensionnement :
   journée" à côté ; la page "Ma journée" elle-même passe en deux colonnes
   (timeline + panneau collant date/formule/réglages/assistant).
 
+Pages d'analyse (menu « Explorer ») :
+
+- **Spectacles** : fiche par spectacle avec période libre, indicateurs de
+  la période (séances par jour de jeu, temps de jeu, créneau le plus
+  fréquent), créneaux habituels avec heure de fin et repère de la saison
+  précédente, moyenne par mois, bande des jours de jeu. Les immersifs sont
+  décrits en heures d'ouverture (moyenne, total, frise des plages). La
+  recherche trouve aussi un spectacle sous un ancien nom (`former_names`
+  dans `data/known_spectacles.json`).
+- **Historique** : calendrier coloré selon le nombre de séances hors
+  immersifs (ou celles d'un seul spectacle), infobulle par jour, résumé du
+  mois.
+- **Comparaison** : deux mois ou deux saisons, spectacle par spectacle,
+  normalisé par jour d'ouverture ; lien partageable (`?a=2025-08&b=2026-08`).
+- **Programme** : jour précédent / suivant (boutons ou flèches ← →, `T`
+  pour revenir à aujourd'hui), badge « Horaire rare » sur un créneau vu
+  moins d'un jour comparable sur dix, lien vers le programme officiel.
+
 <!--
   Captures d'écran à ajouter ici une fois disponibles (ex: screenshots/
   à la racine, puis ![Accueil](screenshots/accueil.png) etc.) — couvrir au
