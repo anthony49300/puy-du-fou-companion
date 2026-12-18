@@ -26,6 +26,8 @@
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
     moon: '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/>',
     "chevron-down": '<path d="M6 9l6 6 6-6"/>',
+    "chevron-left": '<path d="M15 6l-6 6 6 6"/>',
+    "chevron-right": '<path d="M9 6l6 6-6 6"/>',
     castle: '<rect x="4" y="11" width="16" height="9" rx="0.5"/><path d="M4 11V8h3v3M10.5 11V8h3v3M17 11V8h3v3M4 8h3M10.5 8h3M17 8h3"/><path d="M10.5 20v-5h3v5"/>',
     "external-link": '<path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/>',
     package: '<path d="M21 8 12 3 3 8l9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',

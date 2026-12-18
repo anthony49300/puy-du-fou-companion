@@ -1239,13 +1239,73 @@ input[type="text"]:focus, select:focus { border-color: var(--accent-2); outline:
 .sparkline-dot { width: 4px; height: 10px; border-radius: 1px; background: var(--line); }
 .sparkline-dot.is-on { background: var(--accent-text); }
 
-.season-compare-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
-.season-compare-chip {
-  padding: 0.4rem 0.85rem;
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
-  font-size: 0.85rem;
+/* Indicateurs de la période, plage personnalisée, anciens noms */
+.schedule-kpis { margin-bottom: 1.25rem; }
+.schedule-kpis .stat-value { font-size: 1.4rem; }
+.schedule-custom-range { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: -0.5rem 0 1.25rem; font-size: 0.9rem; }
+.schedule-custom-range label { display: inline-flex; align-items: center; gap: 0.4rem; }
+.schedule-custom-range input { min-height: 44px; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; }
+.schedule-hint { font-size: 0.85rem; margin: -0.25rem 0 0.75rem; }
+.former-names { margin: 0.4rem 0 0; font-size: 0.9rem; color: var(--text-2); }
+.former-name-hit { display: block; font-size: 0.8rem; color: var(--muted); font-style: italic; }
+
+/* Créneaux habituels : une barre par heure de début */
+.slot-bars { display: flex; flex-direction: column; gap: 0.55rem; margin-bottom: 0.6rem; }
+.slot-bar-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 7.5rem; gap: 0.75rem; align-items: center; font-size: 0.88rem; }
+.slot-bar-track { position: relative; height: 0.8rem; background: var(--surface-2); border-radius: var(--r-pill); }
+.slot-bar-fill { position: absolute; inset: 0 auto 0 0; background: var(--primary); border-radius: var(--r-pill); }
+.slot-bar-mark { position: absolute; top: -0.25rem; bottom: -0.25rem; width: 3px; margin-left: -1px; background: var(--text); border-radius: 2px; }
+.slot-bar-val { text-align: right; color: var(--muted); }
+.slot-bar-val strong { color: var(--text); }
+.bars-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0.4rem 0 1.25rem; font-size: 0.78rem; color: var(--muted); }
+.bars-legend > span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.legend-swatch { display: inline-block; width: 1rem; height: 0.6rem; border-radius: var(--r-pill); }
+.legend-swatch--fill { background: var(--primary); }
+.legend-swatch--other { background: var(--block-line); }
+.legend-swatch--mark { width: 3px; height: 0.9rem; border-radius: 2px; background: var(--text); }
+
+/* Plages d'ouverture (immersifs) : frise sur la journée */
+.range-frise { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.25rem; }
+.frise-row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 3.5rem; gap: 0.75rem; align-items: center; font-size: 0.88rem; }
+.frise-row > span:last-child { text-align: right; }
+.frise-track { position: relative; height: 1.1rem; background: var(--surface-2); border-radius: var(--r-sm); }
+.frise-block { position: absolute; top: 0.15rem; bottom: 0.15rem; background: var(--immersive); border-radius: 6px; opacity: 0.75; }
+.frise-block.is-strong { top: 0; bottom: 0; opacity: 1; }
+.frise-block.is-light { opacity: 0.45; }
+.frise-axis { font-size: 0.72rem; color: var(--muted); }
+.frise-hours { position: relative; height: 1rem; }
+.frise-hours > span { position: absolute; transform: translateX(-50%); }
+
+/* Moyenne par mois */
+.month-bars { display: grid; gap: 0.6rem; align-items: end; padding-top: 0.5rem; }
+.month-col { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; min-width: 0; }
+.month-val { font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.month-bars-pair { display: flex; align-items: flex-end; justify-content: center; gap: 3px; width: 100%; height: 8rem; border-bottom: 1px solid var(--line); }
+.month-bar { width: 45%; max-width: 1.6rem; min-height: 2px; background: var(--primary); border-radius: 5px 5px 0 0; }
+.month-bar.is-other { background: var(--block-line); }
+.month-bar.is-immersive, .legend-swatch--fill.is-immersive { background: var(--immersive); }
+.month-label { font-size: 0.75rem; color: var(--muted); text-align: center; line-height: 1.25; }
+
+/* Jours de jeu : une case par jour, une ligne par mois */
+.play-strip { display: flex; flex-direction: column; gap: 4px; overflow-x: auto; }
+.strip-row { display: grid; grid-template-columns: 4.5rem minmax(15rem, 1fr); gap: 0.6rem; align-items: center; }
+.strip-label { font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+.strip-cells { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 2px; }
+.strip-cell { display: inline-block; height: 0.9rem; min-width: 0.45rem; border-radius: 3px; background: var(--surface-2); }
+.bars-legend .strip-cell { width: 0.9rem; }
+.strip-cell.is-out { background: transparent; }
+.strip-cell.is-zero { background: transparent; box-shadow: inset 0 0 0 1px var(--block-line); }
+.strip-cell.lvl-1 { background: color-mix(in srgb, var(--primary) 35%, var(--surface)); }
+.strip-cell.lvl-2 { background: color-mix(in srgb, var(--primary) 65%, var(--surface)); }
+.strip-cell.lvl-3 { background: var(--primary); }
+@media (max-width: 560px) {
+  .slot-bar-row, .frise-row { grid-template-columns: 5.5rem minmax(0, 1fr) 5rem; font-size: 0.8rem; }
 }
+
+/* Programme : jour précédent / suivant, lien vers le programme officiel */
+.day-nav { display: flex; align-items: center; gap: 0.4rem; flex-wrap: nowrap; min-width: 0; }
+@media (max-width: 779px) { .day-nav .icon-btn { display: none; } }
+.prog-official-link { display: inline-block; margin-top: 0.25rem; font-size: 0.85rem; font-weight: 600; color: var(--link); }
 
 /* ---------- Mini-Gantt "Accès continu" (Programme) ---------- */
 .mini-gantt-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.3rem 0; }
@@ -1689,6 +1749,30 @@ table.data-table th[data-sort][aria-sort="descending"]::after { content: " \25BC
   background: var(--badge-exceptionnel);
 }
 .calendar-grid button.cal-day.is-selected { background: var(--accent); color: var(--text-on-accent); border-color: var(--accent); }
+/* Intensité (Historique) : plus la journée compte de séances, plus la case
+   est foncée — teinte unique, seule la luminosité varie (voir
+   PDF.scheduleStats.intensityScale pour les seuils). */
+.heat-0 { --heat-bg: color-mix(in srgb, var(--primary) 8%, var(--surface)); --heat-fg: var(--text); }
+.heat-1 { --heat-bg: color-mix(in srgb, var(--primary) 22%, var(--surface)); --heat-fg: var(--text); }
+.heat-2 { --heat-bg: color-mix(in srgb, var(--primary) 42%, var(--surface)); --heat-fg: var(--text); }
+.heat-3 { --heat-bg: color-mix(in srgb, var(--primary) 68%, var(--surface)); --heat-fg: var(--on-primary); }
+.heat-4 { --heat-bg: var(--primary); --heat-fg: var(--on-primary); }
+.calendar-grid button.cal-day.has-data.is-heat,
+.calendar-grid button.cal-day.has-data.is-heat:hover { background: var(--heat-bg); color: var(--heat-fg); border-color: transparent; }
+.calendar-grid button.cal-day.has-data.is-heat:hover { box-shadow: inset 0 0 0 2px var(--text); }
+.calendar-grid button.cal-day.has-data.is-heat.is-selected { background: var(--heat-bg); color: var(--heat-fg); box-shadow: inset 0 0 0 3px var(--text); }
+.calendar-column { display: flex; flex-direction: column; gap: 1rem; width: 100%; max-width: 420px; }
+.calendar-extras { display: flex; flex-direction: column; gap: 0.9rem; }
+.heat-legend { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; font-size: 0.78rem; color: var(--text-soft); }
+.heat-swatch { display: inline-block; width: 1.2rem; height: 0.8rem; border-radius: 3px; background: var(--heat-bg); }
+.cal-color-by { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; color: var(--muted); }
+.cal-color-by select { min-height: 44px; }
+.cal-summary { background: var(--bg-surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg); padding: 1rem 1.25rem; }
+.cal-summary h3 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+.cal-summary-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 0; font-size: 0.9rem; border-bottom: 1px solid var(--line-soft); }
+.cal-summary-row:last-child { border-bottom: 0; }
+.cal-summary-row span { color: var(--muted); }
+
 .calendar-grid button.cal-day:disabled {
   color: var(--text-soft);
   opacity: 0.35;
@@ -1711,6 +1795,22 @@ table.data-table th[data-sort][aria-sort="descending"]::after { content: " \25BC
   background: var(--cal-closed-outline);
 }
 .cal-legend-dot-private { background: var(--badge-exceptionnel); }
+
+/* ---------- Page "Comparaison" (deux mois / deux saisons) ---------- */
+.compare-controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: flex-end; margin-bottom: 1.25rem; }
+.compare-controls .segmented { flex: 0 0 auto; min-width: 14rem; }
+.compare-select { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; color: var(--muted); }
+.compare-select select { min-width: 11rem; min-height: 44px; }
+#compare-copy-link { margin-left: auto; }
+.compare-summary { margin-bottom: 0.75rem; }
+.compare-note { font-size: 0.85rem; max-width: 56rem; }
+.compare-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.compare-table tbody th, .compare-table tfoot th { font-weight: 600; text-align: left; text-transform: none; letter-spacing: normal; font-size: inherit; color: var(--text); }
+.compare-table tfoot th, .compare-table tfoot td { font-weight: 700; border-top: 1px solid var(--line); }
+.change { font-weight: 600; white-space: nowrap; }
+.change.is-up { color: var(--success); }
+.change.is-down { color: var(--danger); }
+.change.is-flat { color: var(--muted); font-weight: 500; }
 
 .compare-grid {
   display: grid;
@@ -2254,11 +2354,12 @@ table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
   align-items: start;
 }
 .prog-hero-titles { grid-area: title; min-width: 0; }
-.prog-hero-titles h1 { margin-bottom: 0; }
+.prog-hero-titles h1 { margin-bottom: 0; white-space: nowrap; }
 .prog-freshness { margin: 0.2rem 0 0; font-size: 0.75rem; color: var(--muted); }
 #search-toggle { grid-area: stoggle; }
 #custom-date-toggle { grid-area: cal; }
-#day-select { grid-area: days; margin: 0; }
+.day-nav { grid-area: days; }
+#day-select { flex: 1 1 auto; min-width: 0; margin: 0; }
 #search-bar-wrap { grid-area: search; margin: 0; }
 #search-bar-wrap[hidden] { display: none; }
 #custom-date-chip {
@@ -2304,6 +2405,8 @@ table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
   body[data-page="programme"] .container { max-width: 1320px; padding: 0 2rem; }
   #day-select.segmented .segment { flex-direction: row; gap: 0.4rem; min-height: 36px; padding: 0 1rem; }
   #day-select .segment-date { font-size: 0.78rem; }
+  .prog-hero-titles { min-width: max-content; }
+  .day-nav .icon-btn { width: 36px; height: 36px; }
 }
 
 /* Impression (ex: le programme de la journée depuis le carnet) */

@@ -16,6 +16,7 @@
     calendar: null, // résolu une fois (voir PDF.fetchCalendarOnce), null si absent
     isProbable: false, // la vue actuelle montre-t-elle une estimation (voir tryProbableProgramme) ?
     probable: null, // dernier résultat de PDF.scheduleStats.probableProgramme (pour re-rendre après un ajout, sans refetch)
+    slotShares: null, // {slug: {"HH:MM": part des jours comparables}} du jour affiché (voir computeSlotShares)
   };
 
   var searchBar = null; // affecté dans init() ; utilisé pour vider le champ au changement de jour
@@ -177,7 +178,7 @@
     } else if (duration != null) {
       metaParts.push(duration + " min");
     }
-    var badgesHtml = PDF.representationBadges(rep, spectacle.category);
+    var badgesHtml = PDF.representationBadges(rep, spectacle.category) + rareSlotBadgeHtml(spectacle.slug, rep);
     var metaRowHtml = metaParts.length || badgesHtml
       ? '<div class="prog-row-meta-row">' +
         (metaParts.length ? '<span class="prog-row-meta' + (metaCls ? " " + metaCls : "") + '">' + PDF.escapeHtml(metaParts.join("")) + "</span>" : "") +
@@ -197,6 +198,46 @@
       '<span class="prog-row-actions">' + starButtonHtml(spectacle.slug) + (opts.isPast ? "" : addButtonHtml(slot)) + "</span>" +
       "</div>"
     );
+  }
+
+  // Horaire rare : présent moins d'un jour comparable sur dix cette saison
+  // (même type de jour, voir computeSlotShares) — à vérifier sur place.
+  function rareSlotBadgeHtml(slug, rep) {
+    var shares = state.slotShares && slug ? state.slotShares[slug] : null;
+    if (!shares || rep.is_continuous || !rep.start || !(rep.start in shares)) return "";
+    var share = shares[rep.start];
+    if (share >= 0.1) return "";
+    return ' <span class="badge badge-complet" title="Créneau vu ' + Math.round(share * 100) + ' % des jours comparables cette saison">Horaire rare</span>';
+  }
+
+  function computeSlotShares(payload) {
+    state.slotShares = null;
+    if (!PDF.scheduleStats || !payload || !(payload.spectacles || []).length) return;
+    var date = payload.date;
+    Promise.all([PDF.fetchScheduleIndexOnce(), PDF.fetchCalendarOnce()])
+      .then(function (results) {
+        var index = results[0], calendar = results[1];
+        if (!index || !index.spectacles || !state.today || state.today.date !== date) return;
+        var ss = PDF.scheduleStats;
+        var dayType = ss.classifyDate(date, calendar).dayType;
+        var shares = {};
+        (payload.spectacles || []).forEach(function (sp) {
+          var entry = index.spectacles[sp.slug];
+          if (!entry) return;
+          var days = ss.filterDays(ss.indexEntryToDays(entry), calendar, { dayType: dayType })
+            .filter(function (d) { return d.date !== date; });
+          if (days.length < 10) return; // trop peu de jours pour juger
+          var map = {};
+          (sp.representations || []).forEach(function (rep) {
+            if (rep.start && !rep.is_continuous) map[rep.start] = 0;
+          });
+          ss.startFrequencies(days).items.forEach(function (it) { if (it.time in map) map[it.time] = it.share; });
+          shares[sp.slug] = map;
+        });
+        state.slotShares = shares;
+        renderProgramme();
+      })
+      .catch(function () { /* repère secondaire : jamais bloquant */ });
   }
 
   function renderHourNav(entries) {
@@ -863,6 +904,7 @@
     renderProgramme();
     scheduleAutoRefresh();
     renderUnusualBanner(payload, offset);
+    computeSlotShares(payload);
   }
 
   // Voir §4.4 de la spec "schedule-distribution" : seulement pour le
@@ -1075,6 +1117,58 @@
     if (chip) chip.addEventListener("click", clearCustomDate);
   }
 
+  /* ------------------------------------------------------------------
+   * Navigation de jour en jour : boutons ‹ ›, flèches ← → et T (aujourd'hui)
+   * ---------------------------------------------------------------- */
+  function displayedDate() {
+    return state.customDate || dateForOffset(state.dayOffset || 0);
+  }
+
+  function goToDate(dateStr) {
+    var today = PDF.parseISODate(dateForOffset(0));
+    var target = PDF.parseISODate(dateStr);
+    if (!today || !target) return;
+    var offset = Math.round((target - today) / 86400000);
+    if (offset >= 0 && offset < DAY_LABELS.length) {
+      state.dayOffset = offset;
+      exitCustomDateMode();
+      renderDaySelect();
+      loadDay(offset);
+      return;
+    }
+    state.customDate = dateStr;
+    state.dayOffset = null;
+    var input = document.getElementById("custom-date-input");
+    if (input) input.value = dateStr;
+    renderDaySelect();
+    loadCustomDate(dateStr);
+  }
+
+  function shiftDay(delta) {
+    var d = PDF.parseISODate(displayedDate());
+    if (!d) return;
+    d.setDate(d.getDate() + delta);
+    goToDate(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"));
+  }
+
+  function isTypingTarget(el) {
+    return !!el && (el.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName));
+  }
+
+  function initDayNavigation() {
+    var prev = document.getElementById("day-prev");
+    var next = document.getElementById("day-next");
+    if (prev) { prev.innerHTML = PDF.icon("chevron-left"); prev.addEventListener("click", function () { shiftDay(-1); }); }
+    if (next) { next.innerHTML = PDF.icon("chevron-right"); next.addEventListener("click", function () { shiftDay(1); }); }
+    document.addEventListener("keydown", function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || isTypingTarget(e.target)) return;
+      if (document.querySelector("dialog[open], .nav-dropdown.open")) return;
+      if (e.key === "ArrowLeft") { e.preventDefault(); shiftDay(-1); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); shiftDay(1); }
+      else if ((e.key === "t" || e.key === "T") && (state.customDate || state.dayOffset !== 0)) goToDate(dateForOffset(0));
+    });
+  }
+
   function initSearchToggle() {
     var toggle = document.getElementById("search-toggle");
     var wrap = document.getElementById("search-bar-wrap");
@@ -1135,6 +1229,7 @@
     });
     initSearchToggle();
     initCustomDatePicker();
+    initDayNavigation();
     initListClickDelegation();
 
     renderDaySelect();
@@ -1176,6 +1271,8 @@
       categorizeSlots: categorizeSlots,
       groupConsecutiveByStart: groupConsecutiveByStart,
       mergeContinuousByShow: mergeContinuousByShow,
+      rareSlotBadgeHtml: rareSlotBadgeHtml,
+      _state: state,
     };
   }
 })();

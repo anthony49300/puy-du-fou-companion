@@ -21,10 +21,15 @@
           <p class="label-upper" id="programme-meta">&nbsp;</p>
           <h1>Programme</h1>
           <p class="prog-freshness" id="programme-freshness"></p>
+          <a class="prog-official-link" href="https://www.puydufou.com/france/fr/programme-du-jour" target="_blank" rel="noopener noreferrer" title="Programme officiel sur puydufou.com">Programme officiel ↗</a>
         </div>
         <button type="button" class="icon-btn" id="search-toggle" aria-label="Rechercher" aria-expanded="false" aria-controls="search-bar-wrap"></button>
         <button type="button" class="icon-btn" id="custom-date-toggle" aria-label="Choisir une date" aria-haspopup="true" aria-expanded="false"></button>
-        <div class="segmented" id="day-select" role="group" aria-label="Jour affiché"></div>
+        <div class="day-nav">
+          <button type="button" class="icon-btn" id="day-prev" aria-label="Jour précédent (flèche gauche)" title="Jour précédent (←)"></button>
+          <div class="segmented" id="day-select" role="group" aria-label="Jour affiché"></div>
+          <button type="button" class="icon-btn" id="day-next" aria-label="Jour suivant (flèche droite)" title="Jour suivant (→)"></button>
+        </div>
         <button type="button" class="prog-date-chip" id="custom-date-chip" hidden></button>
         <div class="search-bar" id="search-bar-wrap" hidden>
           <div id="search-slot"></div>

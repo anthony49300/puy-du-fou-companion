@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-18T23:03:14",
+  "updated_at": "2026-12-18T23:35:10",
   "categories": [
     "spectacle",
     "spectacle_nocturne",
@@ -13,6 +13,7 @@
       "category": "spectacle",
       "active": true,
       "active_periods": [],
+      "former_names": [],
       "stats": {
         "today_count": 0,
         "avg_per_day": 5.64,
@@ -36,6 +37,9 @@
           "to": "2026-10-31"
         }
       ],
+      "former_names": [
+        "Frairie 2025"
+      ],
       "stats": {
         "today_count": 0,
         "avg_per_day": 2.95,
@@ -50,6 +54,7 @@
       "category": "spectacle_immersif",
       "active": true,
       "active_periods": [],
+      "former_names": [],
       "stats": {
         "today_count": 0,
         "avg_per_day": 1.84,
@@ -73,6 +78,7 @@
           "to": "2026-11-01"
         }
       ],
+      "former_names": [],
       "stats": {
         "today_count": 0,
         "avg_per_day": 3.45,
@@ -87,6 +93,7 @@
       "category": "spectacle",
       "active": true,
       "active_periods": [],
+      "former_names": [],
       "stats": {
         "today_count": 2,
         "avg_per_day": 4.52,
@@ -110,6 +117,7 @@
           "to": "2026-11-01"
         }
       ],
+      "former_names": [],
       "stats": {
         "today_count": 0,
         "avg_per_day": 4.72,
@@ -124,6 +132,7 @@
       "category": "spectacle",
       "active": true,
       "active_periods": [],
+      "former_names": [],
       "stats": {
         "today_count": 2,
         "avg_per_day": 4.71,
@@ -143,6 +152,7 @@
           "to": "2027-01-03"
         }
       ],
+      "former_names": [],
       "stats": {
         "today_count": 2,
         "avg_per_day": 2.67,
@@ -157,6 +167,7 @@
       "category": "spectacle_immersif",
       "active": true,
       "active_periods": [],
+      "former_names": [],
       "stats": {
         "today_count": 1,
         "avg_per_day": 1.0,
@@ -176,6 +187,7 @@
           "to": "2027-01-03"
         }
       ],
+      "former_names": [],
       "stats": {
         "today_count": 4,
         "avg_per_day": 7.33,
@@ -190,6 +202,7 @@
       "category": "spectacle_immersif",
       "active": true,
       "active_periods": [],
+      "former_names": [],
       "stats": {
         "today_count": 1,
         "avg_per_day": 1.0,
@@ -204,6 +217,7 @@
       "category": "spectacle",
       "active": true,
       "active_periods": [],
+      "former_names": [],
       "stats": {
         "today_count": 0,
         "avg_per_day": 2.89,
@@ -218,6 +232,7 @@
       "category": "spectacle",
       "active": true,
       "active_periods": [],
+      "former_names": [],
       "stats": {
         "today_count": 0,
         "avg_per_day": 1.84,
@@ -232,6 +247,7 @@
       "category": "spectacle_immersif",
       "active": true,
       "active_periods": [],
+      "former_names": [],
       "stats": {
         "today_count": 1,
         "avg_per_day": 1.14,
@@ -246,6 +262,7 @@
       "category": "spectacle",
       "active": true,
       "active_periods": [],
+      "former_names": [],
       "stats": {
         "today_count": 0,
         "avg_per_day": 5.14,
@@ -260,6 +277,7 @@
       "category": "spectacle",
       "active": true,
       "active_periods": [],
+      "former_names": [],
       "stats": {
         "today_count": 0,
         "avg_per_day": 2.99,
@@ -274,6 +292,7 @@
       "category": "spectacle_nocturne",
       "active": true,
       "active_periods": [],
+      "former_names": [],
       "stats": {
         "today_count": 0,
         "avg_per_day": 1.05,
@@ -288,6 +307,7 @@
       "category": "spectacle",
       "active": true,
       "active_periods": [],
+      "former_names": [],
       "stats": {
         "today_count": 0,
         "avg_per_day": 3.45,
@@ -302,6 +322,7 @@
       "category": "spectacle",
       "active": true,
       "active_periods": [],
+      "former_names": [],
       "stats": {
         "today_count": 2,
         "avg_per_day": 3.44,
