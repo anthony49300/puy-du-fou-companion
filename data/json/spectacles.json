@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-17T23:45:15",
+  "updated_at": "2026-12-18T13:51:47",
   "categories": [
     "spectacle",
     "spectacle_nocturne",
@@ -88,7 +88,7 @@
       "active": true,
       "active_periods": [],
       "stats": {
-        "today_count": 0,
+        "today_count": 2,
         "avg_per_day": 4.52,
         "days_present": 367,
         "days_absent": 0,
@@ -125,7 +125,7 @@
       "active": true,
       "active_periods": [],
       "stats": {
-        "today_count": 0,
+        "today_count": 2,
         "avg_per_day": 4.71,
         "days_present": 367,
         "days_absent": 0,
@@ -139,7 +139,7 @@
       "active": true,
       "active_periods": [],
       "stats": {
-        "today_count": 0,
+        "today_count": 1,
         "avg_per_day": 1.0,
         "days_present": 367,
         "days_absent": 0,
@@ -153,7 +153,7 @@
       "active": true,
       "active_periods": [],
       "stats": {
-        "today_count": 0,
+        "today_count": 1,
         "avg_per_day": 1.0,
         "days_present": 367,
         "days_absent": 0,
@@ -195,7 +195,7 @@
       "active": true,
       "active_periods": [],
       "stats": {
-        "today_count": 0,
+        "today_count": 1,
         "avg_per_day": 1.14,
         "days_present": 367,
         "days_absent": 0,
@@ -265,7 +265,7 @@
       "active": true,
       "active_periods": [],
       "stats": {
-        "today_count": 0,
+        "today_count": 2,
         "avg_per_day": 3.44,
         "days_present": 367,
         "days_absent": 0,
