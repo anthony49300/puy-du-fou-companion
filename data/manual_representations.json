@@ -1,0 +1,12 @@
+{
+  "_comment": "Représentations saisies à la main pour les spectacles dont les horaires ne sont visibles que sur une source que le scraper ne lit pas (ex: l'application mobile officielle) — fusionnées par Collector.collect() avec ce qui est scrapé automatiquement pour la même date (voir data/known_spectacles.json pour le nom exact à utiliser ici). Clé = date ISO (YYYY-MM-DD), valeur = liste de {\"name\", \"start\", \"end\", \"is_continuous\" (optionnel, défaut false)}. Éditable directement ici, sans commande Python, même principe que data/planned_closures.json.",
+
+  "2026-12-18": [
+    {"name": "Le Mystère de Noël", "start": "18:45", "end": "19:15"},
+    {"name": "Le Mystère de Noël", "start": "21:00", "end": "21:30"},
+    {"name": "Le Noël du Carillon", "start": "18:00", "end": "18:15"},
+    {"name": "Le Noël du Carillon", "start": "19:00", "end": "19:15"},
+    {"name": "Le Noël du Carillon", "start": "20:00", "end": "20:15"},
+    {"name": "Le Noël du Carillon", "start": "21:00", "end": "21:15"}
+  ]
+}

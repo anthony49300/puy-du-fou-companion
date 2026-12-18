@@ -45,6 +45,13 @@ PLANNED_CLOSURES_PATH = DATA_DIR / "planned_closures.json"
 # PLANNED_CLOSURES_PATH ci-dessus.
 KNOWN_PRIVATE_EVENTS_PATH = DATA_DIR / "known_private_events.json"
 
+# Représentations saisies à la main (horaires vus sur une source que le
+# scraper ne lit pas — ex: l'application mobile officielle, qui liste
+# certains spectacles éphémères absents de la page web "programme du jour").
+# Fusionnées par Collector.collect() avec ce qui est scrapé automatiquement
+# pour la même date. Voir src/collector.py, _load_manual_representations.
+MANUAL_REPRESENTATIONS_PATH = DATA_DIR / "manual_representations.json"
+
 # Calendrier scolaire (zone B) + jours fériés, éditable à la main comme les
 # fichiers ci-dessus — sert à classifier un jour (semaine/week-end/vacances)
 # pour la distribution horaire par créneau et le programme probable (voir

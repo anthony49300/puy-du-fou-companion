@@ -25,8 +25,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-from src import config, database, normalizer, pdf_parser, planned_closures, schedule_json_parser, season_config
-from src.models import now_iso, today_paris
+from src import config, database, manual_representations, normalizer, pdf_parser, planned_closures, schedule_json_parser, season_config
+from src.models import ParsedRepresentation, now_iso, today_paris
 
 
 @dataclass
@@ -385,6 +385,27 @@ class Collector:
             resolved = [
                 (normalizer.resolve_spectacle(rep.name_raw), rep) for rep in parse_result.representations
             ]
+
+            # Spectacles dont les horaires ne sont visibles que sur une
+            # source que ce collecteur ne lit pas (ex: l'application mobile
+            # officielle) : voir data/manual_representations.json, fusionné
+            # ici avec ce qui vient d'être scrapé pour la même date.
+            manual_entries = manual_representations.for_date(effective_date_str)
+            if manual_entries:
+                warnings.append(
+                    f"{len(manual_entries)} représentation(s) saisie(s) à la main pour le "
+                    f"{effective_date_str} (voir data/manual_representations.json), en plus de ce qui a été scrapé."
+                )
+            for entry in manual_entries:
+                manual_rep = ParsedRepresentation(
+                    name_raw=entry["name"],
+                    start_time=entry.get("start"),
+                    end_time=entry.get("end"),
+                    is_continuous=bool(entry.get("is_continuous", False)),
+                    status=config.REPR_STATUS_SCHEDULED,
+                    source_text="(saisie manuelle, voir data/manual_representations.json)",
+                )
+                resolved.append((normalizer.resolve_spectacle(manual_rep.name_raw), manual_rep))
 
             for info, _rep in resolved:
                 if not info.known:

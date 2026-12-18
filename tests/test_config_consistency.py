@@ -1,4 +1,4 @@
-from src import config, config_consistency, normalizer, planned_closures, season_config
+from src import config, config_consistency, manual_representations, normalizer, planned_closures, season_config
 
 
 def test_check_all_against_real_data_files_is_clean():
@@ -12,6 +12,7 @@ def test_check_all_against_real_data_files_is_clean():
     normalizer.clear_cache()
     planned_closures.clear_cache()
     planned_closures.clear_known_private_events_cache()
+    manual_representations.clear_cache()
     assert config_consistency.check_all() == []
 
 
@@ -49,6 +50,15 @@ def _with_known_private_events(monkeypatch, tmp_path, dates):
     path.write_text(json.dumps({"dates": dates}), encoding="utf-8")
     monkeypatch.setattr(config, "KNOWN_PRIVATE_EVENTS_PATH", path)
     planned_closures.clear_known_private_events_cache()
+
+
+def _with_manual_representations(monkeypatch, tmp_path, data):
+    import json
+
+    path = tmp_path / "manual_representations.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(config, "MANUAL_REPRESENTATIONS_PATH", path)
+    manual_representations.clear_cache()
 
 
 def test_check_season_ranges_detects_an_inverted_season(monkeypatch, tmp_path):
@@ -130,6 +140,26 @@ def test_check_known_private_events_detects_a_date_outside_any_known_season(monk
     assert "2026-12-09" in problems[0]
 
 
+def test_check_manual_representations_detects_an_invalid_date(monkeypatch, tmp_path):
+    _with_known_spectacles(monkeypatch, tmp_path, {})
+    _with_manual_representations(monkeypatch, tmp_path, {
+        "pas-une-date": [{"name": "Le Mystère de Noël", "start": "18:30", "end": "19:00"}],
+    })
+    problems = config_consistency.check_manual_representations()
+    assert len(problems) == 1
+    assert "pas-une-date" in problems[0]
+
+
+def test_check_manual_representations_detects_an_unknown_spectacle(monkeypatch, tmp_path):
+    _with_known_spectacles(monkeypatch, tmp_path, {})
+    _with_manual_representations(monkeypatch, tmp_path, {
+        "2026-12-18": [{"name": "Spectacle Qui N'Existe Pas", "start": "18:30", "end": "19:00"}],
+    })
+    problems = config_consistency.check_manual_representations()
+    assert len(problems) == 1
+    assert "Spectacle Qui N'Existe Pas" in problems[0]
+
+
 def test_check_all_is_clean_when_everything_fits(monkeypatch, tmp_path):
     _with_seasons(monkeypatch, tmp_path, {"2026": {"start_date": "2026-04-04", "end_date": "2027-01-03"}})
     _with_known_spectacles(monkeypatch, tmp_path, {
@@ -142,4 +172,7 @@ def test_check_all_is_clean_when_everything_fits(monkeypatch, tmp_path):
     })
     _with_planned_closures(monkeypatch, tmp_path, {"2026": [{"from": "2026-11-02", "to": "2026-12-17"}]})
     _with_known_private_events(monkeypatch, tmp_path, ["2026-12-09"])
+    _with_manual_representations(monkeypatch, tmp_path, {
+        "2026-12-18": [{"name": "Les Vikings", "start": "18:30", "end": "19:00"}],
+    })
     assert config_consistency.check_all() == []

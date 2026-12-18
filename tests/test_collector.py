@@ -9,7 +9,7 @@ from datetime import date, timedelta
 import pytest
 
 from src import collector as collector_module
-from src import config, database, planned_closures, season_config
+from src import config, database, manual_representations, planned_closures, season_config
 from src.collector import Collector, FetchResult, SourceAdapter
 from tests.fixtures import SAMPLE_SCHEDULE_HTML, build_schedule_html
 
@@ -46,6 +46,16 @@ def _isolate_known_private_events(tmp_path, monkeypatch):
     planned_closures.clear_known_private_events_cache()
     yield
     planned_closures.clear_known_private_events_cache()
+
+
+@pytest.fixture(autouse=True)
+def _isolate_manual_representations(tmp_path, monkeypatch):
+    # Même précaution pour data/manual_representations.json : son contenu
+    # réel évoluera au fil des saisies, les tests ne doivent pas en dépendre.
+    monkeypatch.setattr(config, "MANUAL_REPRESENTATIONS_PATH", tmp_path / "manual-representations-unused.json")
+    manual_representations.clear_cache()
+    yield
+    manual_representations.clear_cache()
 
 
 class _FailIfCalledAdapter(SourceAdapter):
@@ -244,6 +254,60 @@ def test_collect_flags_private_event_when_manually_confirmed_despite_no_real_dat
 
     assert outcome.status == config.DATE_STATUS_PRIVATE_EVENT
     assert any("confirmé manuellement" in w.lower() for w in outcome.warnings)
+
+
+def test_collect_merges_manual_representations_with_scraped_data(db_path, monkeypatch, tmp_path):
+    """Cas réel (18/12/2026) : deux spectacles de Noël ("Le Mystère de Noël",
+    "Le Noël du Carillon") ne sont visibles que sur l'application mobile
+    officielle, jamais sur la page "programme du jour" que lit le scraper —
+    data/manual_representations.json comble ce trou, fusionné avec ce qui
+    est réellement scrapé pour la même date plutôt que de le remplacer."""
+    # Pas besoin de surcharger data/known_spectacles.json : "Le Mystère de
+    # Noël" (manuel) et "Les Vikings" (scrapé) y sont déjà tous les deux
+    # réellement configurés — éviter normalizer.clear_cache() ici, qui
+    # polluerait son cache pour les tests suivants sans jamais le nettoyer.
+    manual_path = tmp_path / "manual-representations.json"
+    manual_path.write_text(json.dumps({
+        "2026-12-18": [{"name": "Le Mystère de Noël", "start": "18:30", "end": "19:00"}],
+    }), encoding="utf-8")
+    monkeypatch.setattr(config, "MANUAL_REPRESENTATIONS_PATH", manual_path)
+    manual_representations.clear_cache()
+
+    html = build_schedule_html({
+        "dates_open": ["2026-12-18"],
+        "sections": {"wzobj:show1": "<span class='entity-number'>1</span>Les Vikings"},
+        "events": {
+            "2026-12-18": {
+                "wzobj:show1": {
+                    "duration": "26minutes",
+                    "times": [{"start": {"hour": "11", "min": "30"}, "end": {"hour": 11, "min": 56}}],
+                },
+            },
+        },
+    })
+
+    class _HtmlAdapter(SourceAdapter):
+        source_url = "https://example.test/programme-du-jour"
+
+        def fetch(self, target_date):
+            return FetchResult(content=html.encode("utf-8"), content_type="html", source_url=self.source_url)
+
+    outcome = Collector(adapter=_HtmlAdapter(), db_path=db_path).collect(date(2026, 12, 18))
+
+    # "partial" (pas "ok") : un avertissement signale la présence de
+    # données saisies à la main — même bandeau que "ok" côté site (voir
+    # PDF.statusBannerHtml), juste plus honnête dans les logs/warnings.
+    assert outcome.status == config.DATE_STATUS_PARTIAL
+    assert any("saisie" in w.lower() for w in outcome.warnings)
+    assert outcome.representation_count == 2
+    with database.connect(db_path) as conn:
+        active = database.get_active_date(conn, "2026-12-18")
+        reps = database.get_representations_for_date_id(conn, active["id"])
+        names = sorted(
+            conn.execute("SELECT name FROM spectacles WHERE id = ?", (r["spectacle_id"],)).fetchone()["name"]
+            for r in reps
+        )
+        assert names == ["Le Mystère de Noël", "Les Vikings"]
 
 
 def test_collect_html_source_writes_representations_from_embedded_json(db_path):

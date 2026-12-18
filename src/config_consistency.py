@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from datetime import date as date_cls
 
-from src import normalizer, planned_closures, season_config
+from src import manual_representations, normalizer, planned_closures, season_config
 
 
 def _season_windows() -> list[tuple[str, str]]:
@@ -133,6 +133,31 @@ def check_known_private_events() -> list[str]:
     return problems
 
 
+def check_manual_representations() -> list[str]:
+    """data/manual_representations.json : chaque date doit être un ISO
+    valide, et chaque entrée doit référencer un spectacle CONNU (sinon
+    c'est probablement une faute de frappe dans 'name' — voir
+    data/known_spectacles.json pour le nom exact à utiliser)."""
+    problems = []
+    for date_str, entries in manual_representations.all_dates().items():
+        try:
+            date_cls.fromisoformat(date_str)
+        except ValueError:
+            problems.append(f"manual_representations.json : date invalide ({date_str!r}).")
+            continue
+        for entry in entries:
+            name = entry.get("name", "")
+            if not normalizer.resolve_spectacle(name).known:
+                problems.append(
+                    f"manual_representations.json : {date_str} — {name!r} ne correspond à aucun "
+                    "spectacle connu (vérifiez l'orthographe dans data/known_spectacles.json)."
+                )
+    return problems
+
+
 def check_all() -> list[str]:
     """Tous les contrôles — liste vide si tout est cohérent."""
-    return check_season_ranges() + check_active_periods() + check_planned_closures() + check_known_private_events()
+    return (
+        check_season_ranges() + check_active_periods() + check_planned_closures()
+        + check_known_private_events() + check_manual_representations()
+    )

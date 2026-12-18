@@ -1,12 +1,12 @@
 {
-  "updated_at": "2026-12-17T23:45:16",
+  "updated_at": "2026-12-18T22:58:10",
   "global": {
-    "total_spectacles": 17,
-    "total_representations": 8817,
-    "avg_per_day": 47.92,
+    "total_spectacles": 19,
+    "total_representations": 8823,
+    "avg_per_day": 47.95,
     "min_per_day": {
       "date": "2026-12-18",
-      "count": 9
+      "count": 15
     },
     "max_per_day": {
       "date": "2026-05-15",
@@ -41,6 +41,16 @@
     ],
     "least_represented": [
       {
+        "slug": "le-mystere-de-noel",
+        "name": "Le Mystère de Noël",
+        "count": 2
+      },
+      {
+        "slug": "le-noel-du-carillon",
+        "name": "Le Noël du Carillon",
+        "count": 4
+      },
+      {
         "slug": "la-frairie-de-la-toussaint",
         "name": "La Frairie de la Toussaint",
         "count": 58
@@ -54,20 +64,10 @@
         "slug": "le-mystere-de-la-perouse",
         "name": "Le Mystère de la Pérouse",
         "count": 184
-      },
-      {
-        "slug": "le-premier-royaume",
-        "name": "Le Premier Royaume",
-        "count": 184
-      },
-      {
-        "slug": "les-amoureux-de-verdun",
-        "name": "Les Amoureux de Verdun",
-        "count": 199
       }
     ],
     "continuous_count": 886,
-    "nocturnal_count": 145
+    "nocturnal_count": 148
   },
   "charts": {
     "representations_per_spectacle": [
@@ -138,6 +138,14 @@
       {
         "name": "La Frairie de la Toussaint",
         "count": 58
+      },
+      {
+        "name": "Le Noël du Carillon",
+        "count": 4
+      },
+      {
+        "name": "Le Mystère de Noël",
+        "count": 2
       }
     ],
     "spectacles_per_day": [
@@ -867,7 +875,7 @@
       },
       {
         "date": "2026-12-18",
-        "count": 6
+        "count": 8
       },
       {
         "date": "2026-12-19",
@@ -1605,7 +1613,7 @@
       },
       {
         "date": "2026-12-18",
-        "count": 9
+        "count": 15
       },
       {
         "date": "2026-12-19",
@@ -1659,19 +1667,19 @@
       },
       {
         "hour": "18:00",
-        "count": 598
+        "count": 600
       },
       {
         "hour": "19:00",
-        "count": 411
+        "count": 412
       },
       {
         "hour": "20:00",
-        "count": 184
+        "count": 185
       },
       {
         "hour": "21:00",
-        "count": 74
+        "count": 76
       },
       {
         "hour": "22:00",
@@ -1722,6 +1730,14 @@
     ],
     "bottom_spectacles": [
       {
+        "name": "Le Mystère de Noël",
+        "count": 2
+      },
+      {
+        "name": "Le Noël du Carillon",
+        "count": 4
+      },
+      {
         "name": "La Frairie de la Toussaint",
         "count": 58
       },
@@ -1752,14 +1768,6 @@
       {
         "name": "Le Secret de la Lance",
         "count": 522
-      },
-      {
-        "name": "Les Grandes Eaux",
-        "count": 533
-      },
-      {
-        "name": "Le Bal des Oiseaux Fantômes",
-        "count": 614
       }
     ]
   }

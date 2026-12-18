@@ -1,0 +1,27 @@
+{
+  "slug": "le-mystere-de-noel",
+  "updated_at": "2026-12-18T22:58:10",
+  "history": [
+    {
+      "date": "2026-12-18",
+      "count": 2,
+      "starts": [
+        "18:45",
+        "21:00"
+      ],
+      "ranges": []
+    },
+    {
+      "date": "2026-12-19",
+      "count": 0,
+      "starts": [],
+      "ranges": []
+    },
+    {
+      "date": "2026-12-20",
+      "count": 0,
+      "starts": [],
+      "ranges": []
+    }
+  ]
+}
