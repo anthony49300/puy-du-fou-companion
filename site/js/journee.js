@@ -372,7 +372,7 @@
   function renderOfficialStatus(dateStr) {
     var el = $("jour-official-status");
     el.textContent = "Chargement du programme officiel…";
-    fetchRealDay(dateStr).then(function (dayData) {
+    state.slotsReady = fetchRealDay(dateStr).then(function (dayData) {
       if (state.dateStr !== dateStr) return; // la date a changé entre-temps
       var slots = [];
       if (!dayData) {
@@ -463,10 +463,14 @@
 
   function openAssistantSheet() {
     var plan = planCourant(state.dateStr);
-    var continuousCount = state.currentSlots.filter(function (s) { return s.is_continuous; }).length;
+    // Séances de la formule choisie (Après-midi : dès 12h, Soirée : dès 18h).
+    var slots = dayPlan.slotsPourFormule(state.currentSlots, plan.moment);
+    var continuousSlugs = {};
+    slots.forEach(function (s) { if (s.is_continuous) continuousSlugs[s.slug || s.name] = true; });
+    var continuousCount = Object.keys(continuousSlugs).length;
 
     var distinctShows = {};
-    state.currentSlots.forEach(function (s) {
+    slots.forEach(function (s) {
       if (!s.is_continuous && s.slug && !distinctShows[s.slug]) distinctShows[s.slug] = { slug: s.slug, name: s.name, category: s.category };
     });
     var pickList = Object.keys(distinctShows).map(function (k) { return distinctShows[k]; }).sort(function (a, b) {
@@ -535,13 +539,15 @@
       dlg.querySelector("#assistantPickWrap").hidden = mode !== "precis";
       var previewEl = dlg.querySelector("#assistantPreview");
       if (mode === "libre") {
-        var propose = dayPlan.buildAutoPlan(state.currentSlots, S.gate, []);
-        var fixesDispo = state.currentSlots.filter(function (s) { return !s.is_continuous && s.start && s.end && s.status !== "complet"; }).length;
-        var fixesRetenues = propose.filter(function (s) { return !s.is_continuous; }).length;
-        var ecartees = fixesDispo - fixesRetenues;
+        var propose = dayPlan.buildAutoPlan(slots, S.gate, []);
+        var fixesRetenues = propose.filter(function (s) { return !s.is_continuous; });
+        var horsPlan = Object.keys(distinctShows).length - fixesRetenues.length;
         previewEl.innerHTML =
           '<div class="status-banner status-ok">' + PDF.icon("check") + "<span>Aperçu : " + propose.length + " spectacle" + (propose.length > 1 ? "s" : "") +
-          (ecartees > 0 ? ", " + ecartees + " séance" + (ecartees > 1 ? "s" : "") + " incompatible" + (ecartees > 1 ? "s" : "") + " écartée" + (ecartees > 1 ? "s" : "") : ", aucun conflit") +
+          " différent" + (propose.length > 1 ? "s" : "") +
+          (fixesRetenues.length ? " · " + dayPlan.formatDureeHeuresMinutes(dayPlan.dureeTotaleMinutes(fixesRetenues)) + " de spectacle" : "") +
+          ", aucun conflit" +
+          (horsPlan > 0 ? " (" + horsPlan + " ne tien" + (horsPlan > 1 ? "nent" : "t") + " pas dans la journée)" : "") +
           ".</span></div>";
         return;
       }
@@ -550,7 +556,7 @@
         previewEl.innerHTML = '<p class="text-muted">Choisissez au moins un spectacle.</p>';
         return;
       }
-      var manques = dayPlan.analyserManques(mandatory, state.currentSlots, S.gate, [], state.catalogueBySlug);
+      var manques = dayPlan.analyserManques(mandatory, slots, S.gate, [], state.catalogueBySlug);
       previewEl.innerHTML = !manques.length
         ? '<div class="status-banner status-ok">' + PDF.icon("check") + "<span>Aperçu : vos " + mandatory.length + " spectacle" + (mandatory.length > 1 ? "s" : "") +
           " tiennent tous, aucun conflit.</span></div>"
@@ -575,7 +581,7 @@
       var mode = currentMode();
       var mandatory = mode === "precis" ? selectedSlugs() : [];
       if (mode === "precis" && !mandatory.length) { PDF.toast("Cochez au moins un spectacle."); return; }
-      var propose = dayPlan.buildAutoPlan(state.currentSlots, S.gate, mandatory);
+      var propose = dayPlan.buildAutoPlan(slots, S.gate, mandatory);
       if (!propose.length) { PDF.toast("Aucune séance ne peut être proposée pour cette date."); return; }
       var previousItems = plan.items;
       plan.items = propose.map(function (s) {
@@ -1248,9 +1254,11 @@
         // "journee.html?date=...&assistant=1" : lien "Composer
         // automatiquement" depuis l'aside du Programme (voir programme.js)
         // quand le plan du jour est vide.
-        if (new URLSearchParams(location.search).get("assistant") === "1") openAssistantSheet();
+        // Attend le programme du jour : l'assistant en a besoin pour proposer.
+        var params = new URLSearchParams(location.search);
+        if (params.get("assistant") === "1") state.slotsReady.then(composeAutomatically);
         // "?export=1" : bouton "Exporter" du volet Ma journée du Programme.
-        else if (new URLSearchParams(location.search).get("export") === "1") openExportSheet();
+        else if (params.get("export") === "1") state.slotsReady.then(openExportSheet);
       })
       .catch(function (err) {
         PDF.renderErrorMessage($("jour-content"), "Impossible de charger le catalogue de spectacles (" + err.message + ").");

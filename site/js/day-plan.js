@@ -158,14 +158,109 @@
    * Génération automatique d'un planning
    * -------------------------------------------------------------------- */
 
+  // Formule de visite -> heure à partir de laquelle une séance compte.
+  var DEBUT_FORMULE = { "Après-midi": "12:00", "Soirée": "18:00" };
+
+  // Séances visibles avec la formule choisie : à heure fixe, celles qui
+  // commencent après le début de la formule ; en continu, les plages qui
+  // sont encore ouvertes à ce moment-là.
+  function slotsPourFormule(slots, moment) {
+    var debut = DEBUT_FORMULE[moment];
+    if (!debut) return slots.slice();
+    return slots.filter(function (s) {
+      if (s.is_continuous) return !s.end || s.end > debut;
+      return !s.start || s.start >= debut;
+    });
+  }
+
+  // Un spectacle = une entrée, même s'il a plusieurs séances ou plages.
+  function cleSpectacle(s) { return s.slug || s.name; }
+
+  function dureeSeance(s) {
+    var d = PDF.timeToMinutes(s.end) - PDF.timeToMinutes(s.start);
+    return d < 0 ? d + 24 * 60 : d;
+  }
+
+  // Valeur d'un spectacle pour la proposition libre : sa durée (les grands
+  // spectacles d'abord) plus un bonus fixe (un spectacle de plus compte
+  // aussi, même court).
+  var BONUS_SPECTACLE = 15;
+  function valeurSeance(s) { return dureeSeance(s) + BONUS_SPECTACLE; }
+
+  // Proposition libre : recherche exacte (séparation et évaluation) de la
+  // combinaison de séances, une par spectacle et compatibles portes
+  // comprises, qui maximise la somme des valeurs. Plafonnée en nombre
+  // d'essais par prudence : au-delà, la meilleure trouvée est gardée.
+  var MAX_ESSAIS = 200000;
+  function meilleurPlanLibre(fixes, gate) {
+    var seances = fixes.slice().sort(function (a, b) { return a.start.localeCompare(b.start) || a.end.localeCompare(b.end); });
+    var n = seances.length;
+    var debut = seances.map(function (s) { return PDF.timeToMinutes(s.start); });
+    var fin = seances.map(function (s) { return PDF.timeToMinutes(s.end); });
+    var valeur = seances.map(valeurSeance);
+    var cle = seances.map(cleSpectacle);
+
+    // maxApres[i][cle] : meilleure valeur de chaque spectacle parmi les
+    // séances i..n-1 (sert de borne supérieure).
+    var maxApres = new Array(n + 1);
+    maxApres[n] = {};
+    for (var i = n - 1; i >= 0; i--) {
+      var m = Object.assign({}, maxApres[i + 1]);
+      if (!(m[cle[i]] >= valeur[i])) m[cle[i]] = valeur[i];
+      maxApres[i] = m;
+    }
+
+    var meilleur = { score: -1, choix: [] };
+    var courant = [], pris = {}, essais = 0;
+
+    function premierIndexApres(limite) {
+      var lo = 0, hi = n;
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (debut[mid] - gate < limite) lo = mid + 1; else hi = mid; }
+      return lo;
+    }
+
+    function explorer(depuis, score) {
+      if (score > meilleur.score) meilleur = { score: score, choix: courant.slice() };
+      if (++essais > MAX_ESSAIS) return;
+      var borne = score, dispo = maxApres[depuis];
+      for (var k in dispo) if (!pris[k]) borne += dispo[k];
+      if (borne <= meilleur.score) return;
+      for (var j = depuis; j < n; j++) {
+        if (pris[cle[j]]) continue;
+        pris[cle[j]] = true;
+        courant.push(seances[j]);
+        explorer(premierIndexApres(fin[j]), score + valeur[j]);
+        courant.pop();
+        pris[cle[j]] = false;
+        if (essais > MAX_ESSAIS) return;
+      }
+    }
+    explorer(0, 0);
+    return meilleur.choix;
+  }
+
+  // Accès continus : une entrée par spectacle (la première plage ouverte).
+  function continusUniques(continus) {
+    var vus = {};
+    return continus.filter(function (s) {
+      var k = cleSpectacle(s);
+      if (vus[k]) return false;
+      vus[k] = true;
+      return true;
+    });
+  }
+
   // Construit une proposition de journée sans conflit à partir des horaires
-  // officiels d'une date. Les attractions en continu sont toujours incluses
-  // (jamais en conflit entre elles) et les séances "complet" toujours
+  // officiels d'une date (déjà filtrés par formule, voir slotsPourFormule).
+  // Les attractions en continu sont toujours incluses, une fois chacune
+  // (jamais en conflit entre elles), et les séances "complet" toujours
   // écartées (impossible d'y assister). Deux modes pour les séances à
   // heure fixe, selon `mandatorySlugs` :
   //
-  // - Aucun spectacle coché ("proposition libre") : on en case le plus
-  //   grand nombre possible, glouton classique trié par heure de fin.
+  // - Aucun spectacle coché ("proposition libre") : une séance par
+  //   spectacle, en maximisant le temps de spectacle (voir
+  //   meilleurPlanLibre) plutôt que le nombre de séances, qui favorisait
+  //   les spectacles très courts revus plusieurs fois.
   // - Des spectacles cochés ("proposition précise") : on case UNIQUEMENT
   //   ceux-là (une séance chacune), rien d'autre — pas de remplissage avec
   //   des spectacles non demandés. La stratégie "le plus contraint
@@ -186,20 +281,11 @@
   //   choix existe (voir le calcul de `genes` ci-dessous).
   function buildAutoPlan(slots, gate, mandatorySlugs) {
     mandatorySlugs = mandatorySlugs || [];
-    var continus = slots.filter(function (s) { return s.is_continuous && s.status !== "complet"; });
+    var continus = continusUniques(slots.filter(function (s) { return s.is_continuous && s.status !== "complet"; }));
     var fixesAll = slots.filter(function (s) { return !s.is_continuous && s.start && s.end && s.status !== "complet"; });
 
     if (!mandatorySlugs.length) {
-      var fixesTries = fixesAll.slice().sort(function (a, b) { return a.end.localeCompare(b.end); });
-      var choisisLibre = [];
-      var finPrecedente = null;
-      fixesTries.forEach(function (s) {
-        var portes = PDF.timeToMinutes(s.start) - gate;
-        if (finPrecedente == null || PDF.timeToMinutes(finPrecedente) <= portes) {
-          choisisLibre.push(s);
-          finPrecedente = s.end;
-        }
-      });
+      var choisisLibre = meilleurPlanLibre(fixesAll, gate);
       choisisLibre.sort(function (a, b) { return a.start.localeCompare(b.start); });
       return continus.concat(choisisLibre);
     }
@@ -471,6 +557,7 @@
     seancesSeChevauchent: seancesSeChevauchent,
     margeMinutes: margeMinutes,
     buildAutoPlan: buildAutoPlan,
+    slotsPourFormule: slotsPourFormule,
     optionsPourManquant: optionsPourManquant,
     analyserManques: analyserManques,
     findFittingShowings: findFittingShowings,
