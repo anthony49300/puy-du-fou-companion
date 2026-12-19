@@ -788,7 +788,7 @@
       '<button type="button" class="icon-btn" data-menu-toggle data-uid="footer" aria-haspopup="true" aria-expanded="false" aria-label="Plus d’actions">' + PDF.icon("more-horizontal") + "</button>" +
       '<div class="nav-dropdown" data-menu data-uid="footer">' +
       '<button type="button" class="nav-dropdown-link" data-footer-action="save-visit">Enregistrer comme visite effectuée</button>' +
-      '<button type="button" class="nav-dropdown-link" data-footer-action="print">Imprimer cette journée</button>' +
+      '<button type="button" class="nav-dropdown-link" data-footer-action="print">Imprimer ou exporter en PDF</button>' +
       '<button type="button" class="nav-dropdown-link" data-footer-action="clear">Vider la journée</button>' +
       "</div>" +
       "</div>" +
@@ -838,6 +838,101 @@
     document.body.removeChild(a);
     URL.revokeObjectURL(a.href);
     PDF.toast("Fichier .ics téléchargé — importez-le dans votre calendrier.");
+  }
+
+  // Export imprimable : rendu dédié (PDF.journeePrint) dans #print-root,
+  // seul élément visible à l'impression ; "Enregistrer en PDF" passe par
+  // la boîte d'impression du navigateur.
+  function openExportSheet() {
+    var plan = planCourant(state.dateStr);
+    if (!plan.items.length) { PDF.toast("Cette journée est vide."); return; }
+    var JP = PDF.journeePrint;
+    var formats = Object.keys(JP.FORMATS);
+
+    var html =
+      '<div class="sheet-drag-handle" aria-hidden="true"></div>' +
+      '<div class="sheet-dialog-header">' +
+      '<h2 id="export-sheet-title">Exporter ma journée</h2>' +
+      '<button type="button" class="icon-btn" data-act="close" aria-label="Fermer">' + PDF.icon("x") + "</button>" +
+      "</div>" +
+      '<div class="export-formats" role="radiogroup" aria-label="Format">' +
+      formats.map(function (key, i) {
+        var f = JP.FORMATS[key];
+        return '<label class="radio-card export-format' + (i === 0 ? " is-selected" : "") + '">' +
+          '<input type="radio" name="exportFormat" value="' + key + '"' + (i === 0 ? " checked" : "") + ">" +
+          '<span class="export-thumb export-thumb--' + key + '" aria-hidden="true"></span>' +
+          "<span><strong>" + PDF.escapeHtml(f.label) + '</strong><br><span class="text-muted">' + PDF.escapeHtml(f.desc) + "</span></span></label>";
+      }).join("") +
+      "</div>" +
+      '<fieldset class="export-options"><legend class="text-muted">Inclure</legend>' +
+      JP.OPTIONS.map(function (o) {
+        return '<label class="export-option"><input type="checkbox" name="exportOpt" value="' + o.key + '"> ' + PDF.escapeHtml(o.label) + "</label>";
+      }).join("") +
+      "</fieldset>" +
+      '<div class="export-footer">' +
+      '<span class="text-muted" id="exportPagesInfo"></span>' +
+      '<button type="button" class="btn" data-act="print">Imprimer / enregistrer en PDF</button>' +
+      "</div>";
+
+    var dlg = PDF.openSheet(html, { className: "export-sheet" });
+    dlg.setAttribute("aria-labelledby", "export-sheet-title");
+
+    function currentFormat() { return dlg.querySelector('input[name="exportFormat"]:checked').value; }
+    function refresh() {
+      dlg.querySelectorAll(".export-format").forEach(function (card) {
+        card.classList.toggle("is-selected", card.querySelector("input").checked);
+      });
+      dlg.querySelector("#exportPagesInfo").textContent =
+        PDF.formatDateFR(state.dateStr) + " · " + JP.FORMATS[currentFormat()].pages;
+    }
+    dlg.querySelectorAll('input[name="exportFormat"]').forEach(function (r) { r.addEventListener("change", refresh); });
+    refresh();
+
+    dlg.querySelector('[data-act="close"]').addEventListener("click", function () { dlg.close(); });
+    dlg.querySelector('[data-act="print"]').addEventListener("click", function () {
+      var opts = {};
+      dlg.querySelectorAll('input[name="exportOpt"]').forEach(function (c) { opts[c.value] = c.checked; });
+      var format = currentFormat();
+      dlg.close();
+      printJournee(format, opts);
+    });
+  }
+
+  function eveningCandidates(plan) {
+    var fixed = plan.items.filter(function (it) { return !it.is_continuous && it.start; })
+      .sort(function (a, b) { return a.start.localeCompare(b.start); });
+    if (!fixed.length) return [];
+    var lastUid = fixed[fixed.length - 1].uid;
+    var gaps = dayPlan.findFittingShowings(plan.items, state.currentSlots, { gateMin: S.gate, minGapMin: ADD_HERE_MIN_GAP_MIN });
+    var edge = gaps.filter(function (g) { return g.afterUid === lastUid && !g.beforeUid; })[0];
+    return edge ? edge.candidates : [];
+  }
+
+  function printJournee(format, opts) {
+    var JP = PDF.journeePrint;
+    var plan = planCourant(state.dateStr);
+    var model = JP.buildModel({
+      dateStr: state.dateStr, items: plan.items, gate: S.gate, moment: plan.moment,
+      evening: opts.soiree ? eveningCandidates(plan) : [], printedOn: new Date(),
+    });
+    var root = $("print-root");
+    if (!root) {
+      root = document.createElement("div");
+      root.id = "print-root";
+      document.body.appendChild(root);
+    }
+    root.innerHTML = JP.renderHtml(model, format, opts);
+    var pageStyle = document.createElement("style");
+    pageStyle.textContent = JP.pageCss(format);
+    document.head.appendChild(pageStyle);
+    document.body.classList.add("is-printing-journee");
+    window.addEventListener("afterprint", function () {
+      document.body.classList.remove("is-printing-journee");
+      pageStyle.remove();
+      root.innerHTML = "";
+    }, { once: true });
+    // Laisse au navigateur le temps de fermer la feuille avant la boîte d'impression.
+    setTimeout(function () { window.print(); }, 50);
   }
 
   function saveAsVisit() {
@@ -954,7 +1049,7 @@
         if (footerAction === "compose") composeAutomatically();
         else if (footerAction === "ics") exportIcs();
         else if (footerAction === "save-visit") saveAsVisit();
-        else if (footerAction === "print") window.print();
+        else if (footerAction === "print") openExportSheet();
         else if (footerAction === "clear") clearDay();
       }
     });
