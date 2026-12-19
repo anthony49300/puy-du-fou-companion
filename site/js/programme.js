@@ -612,7 +612,10 @@
       }).join("") +
       "</ol>" +
       (hasOverlap ? '<button type="button" class="btn" id="btn-resolve-conflict">Résoudre le conflit</button>' : "") +
+      '<div class="myday-actions">' +
       '<a class="btn btn-outline" id="btn-open-journee" href="journee.html?date=' + encodeURIComponent(dateStr) + '">Ouvrir Ma journée</a>' +
+      '<a class="btn btn-outline" href="journee.html?date=' + encodeURIComponent(dateStr) + '&amp;export=1">' + PDF.icon("download") + "Exporter</a>" +
+      "</div>" +
       "</div>";
 
     var resolveBtn = document.getElementById("btn-resolve-conflict");

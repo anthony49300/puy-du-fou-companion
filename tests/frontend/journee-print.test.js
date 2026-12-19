@@ -90,6 +90,20 @@ test("renderHtml escapes show names", () => {
   assert.doesNotMatch(JP.renderHtml(m, "frise", {}), /<b>x<\/b>/);
 });
 
+test("renderText lists shows with doors and end, options add transitions, checkboxes and evening", () => {
+  const JP = loadModule("journee-print.js");
+  const m = model(JP, { evening: [{ start: "18:30", name: "Les Automates", durationMinutes: 7, alreadyPlannedAt: null }] });
+  const plain = JP.renderText(m, {});
+  assert.match(plain, /^Ma journée au Puy du Fou — Samedi 15 août 2026/);
+  assert.match(plain, /09h30 {2}Le Mime et l'Étoile \(portes 09h00, fin 09h58\)/);
+  assert.match(plain, /Accès continu : La Renaissance du Château/);
+  assert.doesNotMatch(plain, /☐|serré|Les Automates/);
+  const full = JP.renderText(m, { trajets: true, cases: true, soiree: true });
+  assert.match(full, /☐ 09h30/);
+  assert.match(full, /→ 17 min — serré/);
+  assert.match(full, /18h30 {2}Les Automates \(nouveau\)/);
+});
+
 test("pageCss switches to landscape for the timeline", () => {
   const JP = loadModule("journee-print.js");
   assert.match(JP.pageCss("frise"), /landscape/);

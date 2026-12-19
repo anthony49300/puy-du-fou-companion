@@ -202,7 +202,7 @@
       var pct = function (x) { return ((x - t0) / (t1 - t0) * 100).toFixed(2) + "%"; };
       var w = function (a, b) { return (Math.max(0, b - a) / (t1 - t0) * 100).toFixed(2) + "%"; };
       for (var h = t0; h <= t1; h += 60) {
-        track += '<div class="pj-tick" style="left:' + pct(h) + '"><span>' + esc(fr(hhmm(h))) + "</span></div>";
+        track += '<div class="pj-tick' + (h === t1 ? " is-last" : "") + '" style="left:' + pct(h) + '"><span>' + esc(fr(hhmm(h))) + "</span></div>";
       }
       timed.forEach(function (it, i) {
         var s = mins(it.start), e = it.end ? mins(it.end) : s + 15;
@@ -278,11 +278,125 @@
     return "@page { size: A4 portrait; margin: 12mm 14mm; }";
   }
 
+  /* ----------------------------------------------------------------------
+   * Export texte (à copier dans un message ou une note)
+   * -------------------------------------------------------------------- */
+  function renderText(m, opts) {
+    opts = opts || {};
+    var lines = ["Ma journée au Puy du Fou — " + m.dateLabel];
+    var head = [plural(m.stats.count, "spectacle")];
+    if (m.stats.totalMin) head.push(PDF.dayPlan.formatDureeHeuresMinutes(m.stats.totalMin) + " de spectacle");
+    if (opts.trajets && conflictText(m)) head.push(conflictText(m));
+    lines.push(head.join(" · "), "");
+    m.fixed.forEach(function (it) {
+      var detail = ["portes " + fr(it.doors)];
+      if (it.end) detail.push("fin " + fr(it.end));
+      if (it.note) detail.push(it.note);
+      lines.push((opts.cases ? "☐ " : "") + fr(it.start) + "  " + it.name + " (" + detail.join(", ") + ")");
+      if (opts.trajets && it.next) lines.push((opts.cases ? "  " : "") + "       → " + nextLabel(it));
+    });
+    if (m.continuous.length) lines.push("", "Accès continu : " + m.continuous.join(", "));
+    if (opts.soiree && m.evening.length) {
+      lines.push("", "Plus tard" + (m.freeFrom ? " (libre dès " + fr(m.freeFrom) + ")" : "") + " :");
+      m.evening.forEach(function (c) {
+        lines.push("  " + fr(c.start) + "  " + c.name + (c.alreadyPlannedAt ? " (déjà vu à " + fr(c.alreadyPlannedAt) + ")" : " (nouveau)"));
+      });
+    }
+    lines.push("", "Formule " + m.moment + " · portes " + m.gate + " min avant");
+    return lines.join("\n");
+  }
+
+  /* ----------------------------------------------------------------------
+   * Export image (PNG) : le même rendu que l'impression, dessiné via un SVG
+   * <foreignObject> dans un canvas. Navigateur uniquement.
+   * -------------------------------------------------------------------- */
+  var IMAGE_PAGES = {
+    route: { width: 794, padding: "45px 53px" },
+    frise: { width: 1123, padding: "38px 45px" },
+    poche: { width: 794, padding: "0" },
+  };
+
+  function blobToDataUrl(blob) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(r.result); };
+      r.onerror = reject;
+      r.readAsDataURL(blob);
+    });
+  }
+
+  // Règles .pj* de la feuille de style + polices embarquées en data: URL
+  // (une image SVG ne charge aucune ressource externe).
+  var cssPromise = null;
+  function imageCss() {
+    if (cssPromise) return cssPromise;
+    var rules = [], fonts = [];
+    Array.prototype.forEach.call(document.styleSheets, function (sheet) {
+      var list;
+      try { list = sheet.cssRules; } catch (e) { return; }
+      Array.prototype.forEach.call(list || [], function (rule) {
+        if (rule.type === 1 && /\.pj\b|\.pj-/.test(rule.selectorText)) rules.push(rule.cssText);
+        if (rule.type === 5) fonts.push({ css: rule.cssText, base: sheet.href || location.href });
+      });
+    });
+    cssPromise = Promise.all(fonts.map(function (f) {
+      var m = f.css.match(/url\(["']?([^"')]+)["']?\)/);
+      if (!m) return f.css;
+      return fetch(new URL(m[1], f.base).href)
+        .then(function (r) { return r.blob(); })
+        .then(blobToDataUrl)
+        .then(function (data) { return f.css.replace(m[0], 'url("' + data + '")'); })
+        .catch(function () { return ""; });
+    })).then(function (fontCss) { return fontCss.join("\n") + "\n" + rules.join("\n"); });
+    return cssPromise;
+  }
+
+  function renderPngBlob(html, format, scale) {
+    scale = scale || 2;
+    var page = IMAGE_PAGES[format] || IMAGE_PAGES.route;
+    var wrap = document.createElement("div");
+    wrap.style.cssText = "position:fixed;left:-20000px;top:0;box-sizing:border-box;background:#fff;width:" + page.width + "px;padding:" + page.padding;
+    wrap.innerHTML = html;
+    document.body.appendChild(wrap);
+    var height = Math.ceil(wrap.getBoundingClientRect().height);
+    wrap.style.cssText = "box-sizing:border-box;background:#fff;width:" + page.width + "px;height:" + height + "px;padding:" + page.padding;
+    document.body.removeChild(wrap);
+
+    return imageCss().then(function (css) {
+      var style = document.createElement("style");
+      style.textContent = css;
+      var holder = document.createElement("div");
+      holder.appendChild(style);
+      holder.appendChild(wrap);
+      var xhtml = new XMLSerializer().serializeToString(holder);
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + page.width + '" height="' + height + '">' +
+        '<foreignObject x="0" y="0" width="100%" height="100%">' + xhtml + "</foreignObject></svg>";
+      return new Promise(function (resolve, reject) {
+        var img = new Image();
+        img.onload = function () {
+          var canvas = document.createElement("canvas");
+          canvas.width = page.width * scale;
+          canvas.height = height * scale;
+          var ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.scale(scale, scale);
+          ctx.drawImage(img, 0, 0);
+          canvas.toBlob(function (blob) { blob ? resolve(blob) : reject(new Error("toBlob")); }, "image/png");
+        };
+        img.onerror = function () { reject(new Error("Rendu de l'image impossible")); };
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+      });
+    });
+  }
+
   var journeePrint = {
     FORMATS: FORMATS,
     OPTIONS: OPTIONS,
     buildModel: buildModel,
     renderHtml: renderHtml,
+    renderText: renderText,
+    renderPngBlob: renderPngBlob,
     pageCss: pageCss,
   };
 
