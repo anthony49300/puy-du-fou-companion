@@ -166,6 +166,7 @@
       btn.addEventListener("click", function () {
         var plan = planCourant(state.dateStr);
         plan.moment = btn.getAttribute("data-formule");
+        delete plan.creneau; // le créneau suit à nouveau la formule
         sauver();
         renderFormuleChip();
         if (formuleDropdown) formuleDropdown.close();
@@ -186,6 +187,7 @@
       formuleSelect.addEventListener("change", function () {
         var plan = planCourant(state.dateStr);
         plan.moment = formuleSelect.value;
+        delete plan.creneau; // le créneau suit à nouveau la formule
         sauver();
         renderFormuleChip();
       });
@@ -372,7 +374,7 @@
   function renderOfficialStatus(dateStr) {
     var el = $("jour-official-status");
     el.textContent = "Chargement du programme officiel…";
-    fetchRealDay(dateStr).then(function (dayData) {
+    state.slotsReady = fetchRealDay(dateStr).then(function (dayData) {
       if (state.dateStr !== dateStr) return; // la date a changé entre-temps
       var slots = [];
       if (!dayData) {
@@ -463,25 +465,34 @@
 
   function openAssistantSheet() {
     var plan = planCourant(state.dateStr);
-    var continuousCount = state.currentSlots.filter(function (s) { return s.is_continuous; }).length;
+    var creneau = plan.creneau || dayPlan.creneauPourFormule(plan.moment);
 
-    var distinctShows = {};
-    state.currentSlots.forEach(function (s) {
-      if (!s.is_continuous && s.slug && !distinctShows[s.slug]) distinctShows[s.slug] = { slug: s.slug, name: s.name, category: s.category };
+    // Préférences : favoris (étoile du Programme) et spectacles vus lors
+    // d'une autre visite du carnet.
+    var favoris = (S.favoris || []).slice();
+    var dejaVus = {};
+    S.visites.forEach(function (v) {
+      if (v.date === state.dateStr) return;
+      Object.keys(v.seen || {}).forEach(function (k) { if (v.seen[k] > 0) dejaVus[k] = true; });
     });
-    var pickList = Object.keys(distinctShows).map(function (k) { return distinctShows[k]; }).sort(function (a, b) {
-      var pa = a.category === "spectacle_immersif" ? 0 : 1;
-      var pb = b.category === "spectacle_immersif" ? 0 : 1;
-      return pa !== pb ? pa - pb : a.name.localeCompare(b.name, "fr");
-    });
+    dejaVus = Object.keys(dejaVus);
+    var aDesPreferences = favoris.length + dejaVus.length > 0;
 
-    var replaceNote = plan.items.length
-      ? '<p class="text-warn">Remplacera les ' + plan.items.length + " spectacle" + (plan.items.length > 1 ? "s" : "") + " déjà dans votre journée.</p>"
-      : "";
+    var selected = {}; // mode "précis" : spectacles cochés (chips)
+    var variante = "max";
+    var cache = { key: null, results: null };
 
-    // Sélection du mode "précis" suivie en JS (pas des <input type=checkbox>
-    // natifs) : les chips s'activent au tap, voir .assistant-show-chip.
-    var selected = {};
+    function timeInput(id, label, value) {
+      return '<label class="assistant-time" for="' + id + '">' + label +
+        '<input type="time" id="' + id + '" value="' + (value || "") + '"></label>';
+    }
+    function prefLabel() {
+      var parts = [];
+      if (favoris.length) parts.push(favoris.length > 1 ? "privilégier mes " + favoris.length + " favoris" : "privilégier mon favori");
+      if (dejaVus.length) parts.push(dejaVus.length > 1 ? "éviter les " + dejaVus.length + " spectacles déjà vus" : "éviter le spectacle déjà vu");
+      var t = parts.join(", ");
+      return t.charAt(0).toUpperCase() + t.slice(1);
+    }
 
     var html =
       '<div class="sheet-drag-handle" aria-hidden="true"></div>' +
@@ -497,16 +508,25 @@
       '<span class="radio-card-dot" aria-hidden="true"></span>' +
       "<span><strong>Seulement ceux que je choisis</strong><br><span class=\"text-muted\">Je coche mes incontournables, l'app trouve les séances.</span></span></label>" +
       "</div>" +
-      '<div id="assistantPickWrap" hidden>' +
-      '<span class="text-muted" style="display:block;margin-bottom:0.4rem;font-size:0.78rem;letter-spacing:0.05em;text-transform:uppercase">Je veux voir</span>' +
-      '<div class="assistant-shows" id="assistantPickList">' +
-      pickList.map(function (s) {
-        return '<button type="button" class="assistant-show-chip" data-show-chip="' + PDF.escapeHtml(s.slug) + '" aria-pressed="false">' + PDF.escapeHtml(s.name) + "</button>";
-      }).join("") +
+      '<fieldset class="assistant-section"><legend>Je suis au parc</legend>' +
+      '<div class="assistant-times">' +
+      timeInput("assistantFrom", "De", creneau.from) + timeInput("assistantTo", "à", creneau.to) +
+      '<span class="text-muted assistant-times-hint">Laissez vide : sans limite.</span>' +
+      "</div></fieldset>" +
+      '<div id="assistantLibreWrap">' +
+      (aDesPreferences
+        ? '<label class="export-option"><input type="checkbox" id="assistantPrefs" checked> ' + PDF.escapeHtml(prefLabel()) + "</label>"
+        : "") +
+      '<div class="assistant-variants" role="radiogroup" aria-label="Proposition"></div>' +
       "</div>" +
+      '<div id="assistantPickWrap" hidden>' +
+      '<span class="assistant-section-title">Je veux voir</span>' +
+      '<div class="assistant-shows" id="assistantPickList"></div>' +
       "</div>" +
       '<p class="text-muted" id="assistantInfoLine"></p>' +
-      replaceNote +
+      (plan.items.length
+        ? '<p class="text-warn">Remplacera les ' + plan.items.length + " spectacle" + (plan.items.length > 1 ? "s" : "") + " déjà dans votre journée.</p>"
+        : "") +
       '<div id="assistantPreview" aria-live="polite"></div>' +
       '<div style="display:flex;flex-direction:column;gap:0.4rem;margin-top:0.5rem">' +
       '<button type="button" class="btn" data-act="apply" style="width:100%">Appliquer à ma journée</button>' +
@@ -516,68 +536,155 @@
     var dlg = PDF.openSheet(html, { className: "assistant-sheet" });
     dlg.setAttribute("aria-labelledby", "assistant-sheet-title");
 
-    var continuousNote = continuousCount === 0
-      ? "Aucun accès continu ce jour-là."
-      : continuousCount === 1
-      ? "L’unique accès continu est toujours ajouté."
-      : "Les " + continuousCount + " accès continus sont toujours ajoutés.";
-    dlg.querySelector("#assistantInfoLine").textContent =
-      continuousNote + " Portes " + S.gate + " min avant · formule " + (plan.moment || "Jour") + ".";
-
     function currentMode() { return dlg.querySelector('input[name="assistantMode"]:checked').value; }
+    function currentCreneau() {
+      return { from: dlg.querySelector("#assistantFrom").value || null, to: dlg.querySelector("#assistantTo").value || null };
+    }
+    function currentSlots() {
+      var c = currentCreneau();
+      return dayPlan.slotsDansCreneau(state.currentSlots, c.from, c.to);
+    }
+    function usePrefs() {
+      var box = dlg.querySelector("#assistantPrefs");
+      return !!(box && box.checked);
+    }
     function selectedSlugs() { return Object.keys(selected).filter(function (k) { return selected[k]; }); }
+
+    // Les 3 propositions libres, recalculées seulement si le créneau ou
+    // les préférences changent.
+    function variantResults() {
+      var c = currentCreneau(), key = c.from + "|" + c.to + "|" + usePrefs();
+      if (cache.key === key) return cache.results;
+      var slots = currentSlots();
+      var poids = usePrefs() ? dayPlan.poidsPreferences(favoris, dejaVus) : null;
+      var results = {};
+      dayPlan.VARIANTES.forEach(function (v) {
+        results[v.key] = dayPlan.buildAutoPlan(slots, S.gate, [], Object.assign({ poids: poids }, v.options));
+      });
+      cache = { key: key, results: results };
+      return results;
+    }
+
+    function resume(propose) {
+      var fixes = propose.filter(function (s) { return !s.is_continuous; });
+      return propose.length + " spectacle" + (propose.length > 1 ? "s" : "") +
+        (fixes.length ? " · " + dayPlan.formatDureeHeuresMinutes(dayPlan.dureeTotaleMinutes(fixes)) : "");
+    }
+
+    function renderVariants(results) {
+      var wrap = dlg.querySelector(".assistant-variants");
+      wrap.innerHTML = dayPlan.VARIANTES.map(function (v) {
+        var on = v.key === variante;
+        return '<label class="radio-card assistant-variant' + (on ? " is-selected" : "") + '">' +
+          '<input type="radio" name="assistantVariant" value="' + v.key + '"' + (on ? " checked" : "") + ">" +
+          "<span><strong>" + PDF.escapeHtml(v.label) + '</strong><span class="text-muted assistant-variant-desc">' + PDF.escapeHtml(v.desc) + "</span>" +
+          '<span class="assistant-variant-sum">' + PDF.escapeHtml(resume(results[v.key])) + "</span></span></label>";
+      }).join("");
+      wrap.querySelectorAll('input[name="assistantVariant"]').forEach(function (r) {
+        r.addEventListener("change", function () { variante = r.value; updatePreview(); });
+      });
+    }
+
+    function renderPickList(slots) {
+      var shows = {};
+      slots.forEach(function (s) {
+        if (!s.is_continuous && s.slug && !shows[s.slug]) shows[s.slug] = { slug: s.slug, name: s.name, category: s.category };
+      });
+      Object.keys(selected).forEach(function (k) { if (!shows[k]) delete selected[k]; });
+      var list = Object.keys(shows).map(function (k) { return shows[k]; }).sort(function (a, b) {
+        var pa = a.category === "spectacle_immersif" ? 0 : 1;
+        var pb = b.category === "spectacle_immersif" ? 0 : 1;
+        return pa !== pb ? pa - pb : a.name.localeCompare(b.name, "fr");
+      });
+      var el = dlg.querySelector("#assistantPickList");
+      el.innerHTML = list.length ? list.map(function (s) {
+        var on = !!selected[s.slug];
+        return '<button type="button" class="assistant-show-chip' + (on ? " is-selected" : "") + '" data-show-chip="' + PDF.escapeHtml(s.slug) + '" aria-pressed="' + on + '">' + PDF.escapeHtml(s.name) + "</button>";
+      }).join("") : '<p class="text-muted">Aucun spectacle à heure fixe dans ce créneau.</p>';
+      el.querySelectorAll("[data-show-chip]").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          var slug = chip.getAttribute("data-show-chip");
+          selected[slug] = !selected[slug];
+          chip.classList.toggle("is-selected", !!selected[slug]);
+          chip.setAttribute("aria-pressed", String(!!selected[slug]));
+          updatePreview();
+        });
+      });
+    }
+
+    function previewList(propose) {
+      var fixes = propose.filter(function (s) { return !s.is_continuous; });
+      if (!fixes.length) return "";
+      return '<ol class="assistant-preview-list">' + fixes.map(function (s) {
+        return '<li><span class="tnum">' + PDF.escapeHtml(PDF.formatTimeFR(s.start)) + "</span>" + PDF.escapeHtml(s.name) + "</li>";
+      }).join("") + "</ol>";
+    }
+
+    function currentProposal() {
+      if (currentMode() === "libre") return variantResults()[variante];
+      var mandatory = selectedSlugs();
+      return mandatory.length ? dayPlan.buildAutoPlan(currentSlots(), S.gate, mandatory) : [];
+    }
 
     function updatePreview() {
       var mode = currentMode();
-      dlg.querySelectorAll(".radio-card").forEach(function (card) {
+      dlg.querySelectorAll(".assistant-modes .radio-card").forEach(function (card) {
         card.classList.toggle("is-selected", card.querySelector("input").value === mode);
       });
       dlg.querySelector("#assistantPickWrap").hidden = mode !== "precis";
+      dlg.querySelector("#assistantLibreWrap").hidden = mode !== "libre";
+      var slots = currentSlots();
+
+      var continus = {};
+      slots.forEach(function (s) { if (s.is_continuous) continus[s.slug || s.name] = true; });
+      var nbContinus = Object.keys(continus).length;
+      dlg.querySelector("#assistantInfoLine").textContent =
+        (nbContinus === 0 ? "Aucun accès continu dans ce créneau." : nbContinus === 1 ? "L’accès continu est toujours ajouté." : "Les " + nbContinus + " accès continus sont toujours ajoutés.") +
+        " Portes " + S.gate + " min avant.";
+
       var previewEl = dlg.querySelector("#assistantPreview");
       if (mode === "libre") {
-        var propose = dayPlan.buildAutoPlan(state.currentSlots, S.gate, []);
-        var fixesDispo = state.currentSlots.filter(function (s) { return !s.is_continuous && s.start && s.end && s.status !== "complet"; }).length;
-        var fixesRetenues = propose.filter(function (s) { return !s.is_continuous; }).length;
-        var ecartees = fixesDispo - fixesRetenues;
-        previewEl.innerHTML =
-          '<div class="status-banner status-ok">' + PDF.icon("check") + "<span>Aperçu : " + propose.length + " spectacle" + (propose.length > 1 ? "s" : "") +
-          (ecartees > 0 ? ", " + ecartees + " séance" + (ecartees > 1 ? "s" : "") + " incompatible" + (ecartees > 1 ? "s" : "") + " écartée" + (ecartees > 1 ? "s" : "") : ", aucun conflit") +
-          ".</span></div>";
+        var results = variantResults();
+        renderVariants(results);
+        var propose = results[variante];
+        previewEl.innerHTML = propose.length
+          ? '<div class="status-banner status-ok">' + PDF.icon("check") + "<span>Aperçu : " + PDF.escapeHtml(resume(propose)) + " de spectacle, aucun conflit.</span></div>" + previewList(propose)
+          : '<p class="text-muted">Aucune séance dans ce créneau.</p>';
         return;
       }
+      renderPickList(slots);
       var mandatory = selectedSlugs();
       if (!mandatory.length) {
         previewEl.innerHTML = '<p class="text-muted">Choisissez au moins un spectacle.</p>';
         return;
       }
-      var manques = dayPlan.analyserManques(mandatory, state.currentSlots, S.gate, [], state.catalogueBySlug);
-      previewEl.innerHTML = !manques.length
+      // Spectacles cochés absents de la journée réellement calculée.
+      var propose = currentProposal();
+      var manques = dayPlan.analyserManques(mandatory, slots, S.gate, propose, state.catalogueBySlug);
+      previewEl.innerHTML = (!manques.length
         ? '<div class="status-banner status-ok">' + PDF.icon("check") + "<span>Aperçu : vos " + mandatory.length + " spectacle" + (mandatory.length > 1 ? "s" : "") +
           " tiennent tous, aucun conflit.</span></div>"
         : '<div class="status-banner status-warn">' + PDF.icon("alert-triangle") + "<span>" +
-          manques.map(function (m) { return PDF.escapeHtml(m.name) + " ne peut pas être casé"; }).join(", ") + ".</span></div>";
+          manques.map(function (m) { return PDF.escapeHtml(m.name); }).join(", ") +
+          (manques.length > 1 ? " ne peuvent pas être casés" : " ne peut pas être casé") + " avec les autres.</span></div>") +
+        previewList(propose);
     }
 
     dlg.querySelectorAll('input[name="assistantMode"]').forEach(function (r) { r.addEventListener("change", updatePreview); });
-    dlg.querySelectorAll("[data-show-chip]").forEach(function (chip) {
-      chip.addEventListener("click", function () {
-        var slug = chip.getAttribute("data-show-chip");
-        selected[slug] = !selected[slug];
-        chip.classList.toggle("is-selected", !!selected[slug]);
-        chip.setAttribute("aria-pressed", String(!!selected[slug]));
-        updatePreview();
-      });
+    ["#assistantFrom", "#assistantTo", "#assistantPrefs"].forEach(function (sel) {
+      var el = dlg.querySelector(sel);
+      if (el) el.addEventListener("change", updatePreview);
     });
     updatePreview();
 
     dlg.querySelector('[data-act="close"]').addEventListener("click", function () { dlg.close(); });
     dlg.querySelector('[data-act="apply"]').addEventListener("click", function () {
-      var mode = currentMode();
-      var mandatory = mode === "precis" ? selectedSlugs() : [];
-      if (mode === "precis" && !mandatory.length) { PDF.toast("Cochez au moins un spectacle."); return; }
-      var propose = dayPlan.buildAutoPlan(state.currentSlots, S.gate, mandatory);
-      if (!propose.length) { PDF.toast("Aucune séance ne peut être proposée pour cette date."); return; }
-      var previousItems = plan.items;
+      if (currentMode() === "precis" && !selectedSlugs().length) { PDF.toast("Cochez au moins un spectacle."); return; }
+      var propose = currentProposal();
+      if (!propose.length) { PDF.toast("Aucune séance ne peut être proposée dans ce créneau."); return; }
+      var previous = { items: plan.items, creneau: plan.creneau };
+      var c = currentCreneau();
+      plan.creneau = c.from || c.to ? c : undefined;
       plan.items = propose.map(function (s) {
         return {
           slug: s.slug, name: s.name, category: s.category,
@@ -588,7 +695,8 @@
       dlg.close();
       renderDay();
       PDF.toastUndo("Planning appliqué : " + propose.length + " spectacle" + (propose.length > 1 ? "s" : "") + ".", function () {
-        plan.items = previousItems;
+        plan.items = previous.items;
+        plan.creneau = previous.creneau;
         sauver();
         renderDay();
       });
@@ -1248,9 +1356,11 @@
         // "journee.html?date=...&assistant=1" : lien "Composer
         // automatiquement" depuis l'aside du Programme (voir programme.js)
         // quand le plan du jour est vide.
-        if (new URLSearchParams(location.search).get("assistant") === "1") openAssistantSheet();
+        // Attend le programme du jour : l'assistant en a besoin pour proposer.
+        var params = new URLSearchParams(location.search);
+        if (params.get("assistant") === "1") state.slotsReady.then(composeAutomatically);
         // "?export=1" : bouton "Exporter" du volet Ma journée du Programme.
-        else if (new URLSearchParams(location.search).get("export") === "1") openExportSheet();
+        else if (params.get("export") === "1") state.slotsReady.then(openExportSheet);
       })
       .catch(function (err) {
         PDF.renderErrorMessage($("jour-content"), "Impossible de charger le catalogue de spectacles (" + err.message + ").");

@@ -2234,6 +2234,26 @@ table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
    au tap, pas une liste de cases à cocher (voir assistantShowChipHtml,
    journee.js). */
 .assistant-shows { display: flex; flex-wrap: wrap; gap: 0.5rem; max-height: 14rem; overflow-y: auto; }
+.assistant-sheet { max-width: 560px; }
+.assistant-section { border: none; padding: 0; margin: 0 0 0.75rem; }
+.assistant-section legend, .assistant-section-title {
+  display: block; padding: 0; margin-bottom: 0.4rem;
+  font-size: 0.78rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-soft);
+}
+.assistant-times { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.assistant-time { display: flex; align-items: center; gap: 0.4rem; }
+.assistant-time input { min-height: 40px; }
+.assistant-times-hint { font-size: 0.8rem; }
+.assistant-variants { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin: 0.6rem 0; }
+.assistant-variant { font-size: 0.85rem; line-height: 1.35; }
+.assistant-variant-desc { display: block; font-size: 0.78rem; margin-top: 0.15rem; }
+.assistant-variant-sum { display: block; margin-top: 0.35rem; font-weight: 600; color: var(--accent-text); }
+.assistant-preview-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.15rem 1rem; font-size: 0.85rem; }
+.assistant-preview-list li { display: flex; gap: 0.5rem; }
+.assistant-preview-list .tnum { color: var(--accent-text); font-weight: 600; min-width: 3rem; }
+@media (max-width: 520px) {
+  .assistant-variants, .assistant-preview-list { grid-template-columns: 1fr; }
+}
 .assistant-show-chip {
   min-height: 40px;
   padding: 0 0.85rem;
