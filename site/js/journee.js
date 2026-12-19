@@ -658,13 +658,16 @@
         previewEl.innerHTML = '<p class="text-muted">Choisissez au moins un spectacle.</p>';
         return;
       }
-      var manques = dayPlan.analyserManques(mandatory, slots, S.gate, [], state.catalogueBySlug);
+      // Spectacles cochés absents de la journée réellement calculée.
+      var propose = currentProposal();
+      var manques = dayPlan.analyserManques(mandatory, slots, S.gate, propose, state.catalogueBySlug);
       previewEl.innerHTML = (!manques.length
         ? '<div class="status-banner status-ok">' + PDF.icon("check") + "<span>Aperçu : vos " + mandatory.length + " spectacle" + (mandatory.length > 1 ? "s" : "") +
           " tiennent tous, aucun conflit.</span></div>"
         : '<div class="status-banner status-warn">' + PDF.icon("alert-triangle") + "<span>" +
-          manques.map(function (m) { return PDF.escapeHtml(m.name) + " ne peut pas être casé"; }).join(", ") + ".</span></div>") +
-        previewList(currentProposal());
+          manques.map(function (m) { return PDF.escapeHtml(m.name); }).join(", ") +
+          (manques.length > 1 ? " ne peuvent pas être casés" : " ne peut pas être casé") + " avec les autres.</span></div>") +
+        previewList(propose);
     }
 
     dlg.querySelectorAll('input[name="assistantMode"]').forEach(function (r) { r.addEventListener("change", updatePreview); });

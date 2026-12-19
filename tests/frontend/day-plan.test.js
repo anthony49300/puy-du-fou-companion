@@ -193,6 +193,16 @@ test("buildAutoPlan with a lunch break leaves 45 free minutes around noon", () =
   assert.ok(!dayPlan.pauseRespectee(dayPlan.buildAutoPlan(slots, 30, []), 30, pause));
 });
 
+test("analyserManques against the computed plan only reports shows that really don't fit", () => {
+  const dayPlan = loadModule("day-plan.js");
+  // B (seule séance 10:15-10:45) chevauche A, qui n'a qu'une séance.
+  const slots = [slot("A", "10:00", "10:40"), slot("B", "10:15", "10:45"), slot("C", "14:00", "14:30")];
+  const plan = dayPlan.buildAutoPlan(slots, 30, ["A", "B", "C"]);
+  const manques = dayPlan.analyserManques(["A", "B", "C"], slots, 30, plan, {});
+  assert.strictEqual(manques.length, 1);
+  assert.strictEqual(dayPlan.analyserManques(["A", "C"], slots, 30, dayPlan.buildAutoPlan(slots, 30, ["A", "C"]), {}).length, 0);
+});
+
 test("VARIANTES offers the three proposals shown by the assistant", () => {
   const dayPlan = loadModule("day-plan.js");
   assert.deepStrictEqual(dayPlan.VARIANTES.map((v) => v.key), ["max", "detendu", "dejeuner"]);
