@@ -153,6 +153,51 @@ test("slotsPourFormule keeps afternoon/evening séances and continuous ranges st
   assert.deepStrictEqual(dayPlan.slotsPourFormule(slots, "Soirée").map((s) => s.name), ["Soir", "Continu journée"]);
 });
 
+test("slotsDansCreneau keeps what fits between arrival and departure", () => {
+  const dayPlan = loadModule("day-plan.js");
+  const slots = [
+    slot("Tôt", "09:30", "10:00"), slot("Milieu", "13:00", "13:30"), slot("Tard", "17:45", "18:15"),
+    slot("Continu matin", "09:00", "10:30", { is_continuous: true }),
+    slot("Continu soir", "17:00", "20:00", { is_continuous: true }),
+  ];
+  assert.deepStrictEqual(dayPlan.slotsDansCreneau(slots, "11:00", "18:00").map((s) => s.name), ["Milieu", "Continu soir"]);
+  assert.strictEqual(dayPlan.slotsDansCreneau(slots, null, null).length, 5);
+});
+
+test("buildAutoPlan follows preferences: favourites first, already seen last", () => {
+  const dayPlan = loadModule("day-plan.js");
+  // Deux spectacles de même durée sur le même créneau : un seul tient.
+  const slots = [slot("A", "10:00", "10:30"), slot("B", "10:00", "10:30")];
+  assert.deepStrictEqual(dayPlan.buildAutoPlan(slots, 30, [], { poids: dayPlan.poidsPreferences(["B"], []) }).map((s) => s.name), ["B"]);
+  assert.deepStrictEqual(dayPlan.buildAutoPlan(slots, 30, [], { poids: dayPlan.poidsPreferences([], ["A"]) }).map((s) => s.name), ["B"]);
+});
+
+test("buildAutoPlan 'plus détendu' keeps the extra margin between shows", () => {
+  const dayPlan = loadModule("day-plan.js");
+  // 10:30 -> 11:15 : 45 min, assez pour la marge de 30 mais pas pour 30 + 20.
+  const slots = [slot("A", "10:00", "10:30"), slot("B", "11:15", "11:45")];
+  assert.strictEqual(dayPlan.buildAutoPlan(slots, 30, []).length, 2);
+  assert.strictEqual(dayPlan.buildAutoPlan(slots, 30, [], { margeEnPlus: 20 }).length, 1);
+});
+
+test("buildAutoPlan with a lunch break leaves 45 free minutes around noon", () => {
+  const dayPlan = loadModule("day-plan.js");
+  const pause = { from: "11:30", to: "14:00", minutes: 45 };
+  const slots = [
+    slot("Matin", "11:00", "11:40"), slot("Midi", "12:15", "12:45"), slot("Début aprem", "13:30", "14:00"),
+    slot("Aprem", "15:00", "15:30"),
+  ];
+  const plan = dayPlan.buildAutoPlan(slots, 30, [], { pause: pause });
+  assert.ok(dayPlan.pauseRespectee(plan, 30, pause));
+  assert.ok(plan.length >= 2);
+  assert.ok(!dayPlan.pauseRespectee(dayPlan.buildAutoPlan(slots, 30, []), 30, pause));
+});
+
+test("VARIANTES offers the three proposals shown by the assistant", () => {
+  const dayPlan = loadModule("day-plan.js");
+  assert.deepStrictEqual(dayPlan.VARIANTES.map((v) => v.key), ["max", "detendu", "dejeuner"]);
+});
+
 test("buildAutoPlan respects the gate margin, not just literal overlap", () => {
   const dayPlan = loadModule("day-plan.js");
   // Pas de chevauchement littéral (10:50 < 11:00) mais portes de B = 11:00 - 30 = 10:30 < fin de A.

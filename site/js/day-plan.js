@@ -158,19 +158,29 @@
    * Génération automatique d'un planning
    * -------------------------------------------------------------------- */
 
-  // Formule de visite -> heure à partir de laquelle une séance compte.
+  // Formule de visite -> créneau proposé par défaut (heure d'arrivée).
   var DEBUT_FORMULE = { "Après-midi": "12:00", "Soirée": "18:00" };
 
-  // Séances visibles avec la formule choisie : à heure fixe, celles qui
-  // commencent après le début de la formule ; en continu, les plages qui
-  // sont encore ouvertes à ce moment-là.
-  function slotsPourFormule(slots, moment) {
-    var debut = DEBUT_FORMULE[moment];
-    if (!debut) return slots.slice();
+  function creneauPourFormule(moment) {
+    return { from: DEBUT_FORMULE[moment] || null, to: null };
+  }
+
+  // Séances visibles entre l'arrivée et le départ ("HH:MM", null = sans
+  // limite) : à heure fixe, celles qui commencent après l'arrivée et
+  // finissent avant le départ ; en continu, les plages ouvertes pendant le
+  // créneau.
+  function slotsDansCreneau(slots, from, to) {
     return slots.filter(function (s) {
-      if (s.is_continuous) return !s.end || s.end > debut;
-      return !s.start || s.start >= debut;
+      if (s.is_continuous) return (!from || !s.end || s.end > from) && (!to || !s.start || s.start < to);
+      if (from && s.start && s.start < from) return false;
+      if (to && s.end && s.end > to) return false;
+      return true;
     });
+  }
+
+  function slotsPourFormule(slots, moment) {
+    var c = creneauPourFormule(moment);
+    return slotsDansCreneau(slots, c.from, c.to);
   }
 
   // Un spectacle = une entrée, même s'il a plusieurs séances ou plages.
@@ -183,61 +193,134 @@
 
   // Valeur d'un spectacle pour la proposition libre : sa durée (les grands
   // spectacles d'abord) plus un bonus fixe (un spectacle de plus compte
-  // aussi, même court).
+  // aussi, même court), multipliée par son poids (favori, déjà vu).
   var BONUS_SPECTACLE = 15;
-  function valeurSeance(s) { return dureeSeance(s) + BONUS_SPECTACLE; }
+  function valeurSeance(s, poids) {
+    var p = poids && poids[cleSpectacle(s)];
+    return (dureeSeance(s) + BONUS_SPECTACLE) * (p == null ? 1 : p);
+  }
 
-  // Proposition libre : recherche exacte (séparation et évaluation) de la
-  // combinaison de séances, une par spectacle et compatibles portes
-  // comprises, qui maximise la somme des valeurs. Plafonnée en nombre
-  // d'essais par prudence : au-delà, la meilleure trouvée est gardée.
-  var MAX_ESSAIS = 200000;
-  function meilleurPlanLibre(fixes, gate) {
+  // Poids des spectacles selon les préférences : favori ×1,6, déjà vu lors
+  // d'une autre visite ×0,4 (les deux se compensent).
+  var POIDS_FAVORI = 1.6, POIDS_DEJA_VU = 0.4;
+  function poidsPreferences(favoris, dejaVus) {
+    var poids = {};
+    (dejaVus || []).forEach(function (k) { poids[k] = POIDS_DEJA_VU; });
+    (favoris || []).forEach(function (k) { poids[k] = (poids[k] || 1) * POIDS_FAVORI; });
+    return poids;
+  }
+
+  // Y a-t-il, dans les temps libres de la journée (avant la première
+  // séance, entre deux séances jusqu'à l'ouverture des portes, après la
+  // dernière), un trou d'au moins `pause.minutes` dans [pause.from, pause.to] ?
+  function pauseRespectee(choix, gate, pause) {
+    var lo = PDF.timeToMinutes(pause.from), hi = PDF.timeToMinutes(pause.to);
+    var libreDebut = -Infinity;
+    for (var i = 0; i <= choix.length; i++) {
+      var libreFin = i < choix.length ? PDF.timeToMinutes(choix[i].start) - gate : Infinity;
+      if (Math.min(libreFin, hi) - Math.max(libreDebut, lo) >= pause.minutes) return true;
+      if (i < choix.length) libreDebut = PDF.timeToMinutes(choix[i].end);
+    }
+    return false;
+  }
+
+  // Proposition libre : recherche exacte (programmation dynamique) de la
+  // combinaison de séances, une par spectacle, compatibles portes comprises
+  // (plus `margeEnPlus` minutes), qui maximise la somme des valeurs — en
+  // laissant si demandé une pause déjeuner.
+  function meilleurPlanLibre(fixes, gate, options) {
+    options = options || {};
+    if (!options.pause) return chercherPlan(fixes, gate, options).choix;
+    // Pause déjeuner : on essaie chaque début possible (début de la plage
+    // ou fin d'une séance), sans les séances qui la recouvriraient, et on
+    // garde la meilleure journée.
+    var p = options.pause;
+    var lo = PDF.timeToMinutes(p.from), hi = PDF.timeToMinutes(p.to) - p.minutes;
+    var debuts = [lo];
+    fixes.forEach(function (s) {
+      var f = PDF.timeToMinutes(s.end);
+      if (f > lo && f <= hi && debuts.indexOf(f) === -1) debuts.push(f);
+    });
+    var sansPause = Object.assign({}, options, { pause: null });
+    var meilleur = { score: -1, choix: [] };
+    debuts.forEach(function (d) {
+      var compatibles = fixes.filter(function (s) {
+        return PDF.timeToMinutes(s.end) <= d || PDF.timeToMinutes(s.start) - gate >= d + p.minutes;
+      });
+      var r = chercherPlan(compatibles, gate, sansPause);
+      if (r.score > meilleur.score) meilleur = r;
+    });
+    return meilleur.choix;
+  }
+
+  function chercherPlan(fixes, gate, options) {
+    var ecart = gate + (options.margeEnPlus || 0);
     var seances = fixes.slice().sort(function (a, b) { return a.start.localeCompare(b.start) || a.end.localeCompare(b.end); });
     var n = seances.length;
     var debut = seances.map(function (s) { return PDF.timeToMinutes(s.start); });
     var fin = seances.map(function (s) { return PDF.timeToMinutes(s.end); });
-    var valeur = seances.map(valeurSeance);
-    var cle = seances.map(cleSpectacle);
+    var valeur = seances.map(function (s) { return valeurSeance(s, options.poids); });
 
-    // maxApres[i][cle] : meilleure valeur de chaque spectacle parmi les
-    // séances i..n-1 (sert de borne supérieure).
-    var maxApres = new Array(n + 1);
-    maxApres[n] = {};
-    for (var i = n - 1; i >= 0; i--) {
-      var m = Object.assign({}, maxApres[i + 1]);
-      if (!(m[cle[i]] >= valeur[i])) m[cle[i]] = valeur[i];
-      maxApres[i] = m;
-    }
+    // Un bit par spectacle : l'état "déjà pris" tient dans un entier.
+    var bitDe = {}, nbSpectacles = 0;
+    var bit = seances.map(function (s) {
+      var k = cleSpectacle(s);
+      if (!(k in bitDe)) bitDe[k] = nbSpectacles++;
+      return bitDe[k];
+    });
+    // Garde-fou (une journée compte une quinzaine de spectacles) : au-delà
+    // de 30, deux spectacles partageraient un bit et ne seraient jamais pris ensemble.
+    if (nbSpectacles > 30) bit = bit.map(function (b) { return b % 30; });
 
-    var meilleur = { score: -1, choix: [] };
-    var courant = [], pris = {}, essais = 0;
-
-    function premierIndexApres(limite) {
+    // suivant[j] : première séance dont les portes (plus la marge) ouvrent
+    // après la fin de j.
+    var suivant = fin.map(function (f) {
       var lo = 0, hi = n;
-      while (lo < hi) { var mid = (lo + hi) >> 1; if (debut[mid] - gate < limite) lo = mid + 1; else hi = mid; }
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (debut[mid] - ecart < f) lo = mid + 1; else hi = mid; }
       return lo;
+    });
+
+    // meilleurDepuis(i, pris) : meilleure valeur atteignable avec les
+    // séances i..n-1, sans reprendre un spectacle de `pris`. Mémoïsé.
+    var memo = new Map();
+    function meilleurDepuis(i, pris) {
+      if (i >= n) return 0;
+      var cle = i * 1073741824 + pris;
+      var connu = memo.get(cle);
+      if (connu !== undefined) return connu;
+      // Soit on saute la séance i, soit on la prend.
+      var best = meilleurDepuis(i + 1, pris);
+      if (!(pris & (1 << bit[i]))) {
+        var avec = valeur[i] + meilleurDepuis(suivant[i], pris | (1 << bit[i]));
+        if (avec > best) best = avec;
+      }
+      memo.set(cle, best);
+      return best;
     }
 
-    function explorer(depuis, score) {
-      if (score > meilleur.score) meilleur = { score: score, choix: courant.slice() };
-      if (++essais > MAX_ESSAIS) return;
-      var borne = score, dispo = maxApres[depuis];
-      for (var k in dispo) if (!pris[k]) borne += dispo[k];
-      if (borne <= meilleur.score) return;
-      for (var j = depuis; j < n; j++) {
-        if (pris[cle[j]]) continue;
-        pris[cle[j]] = true;
-        courant.push(seances[j]);
-        explorer(premierIndexApres(fin[j]), score + valeur[j]);
-        courant.pop();
-        pris[cle[j]] = false;
-        if (essais > MAX_ESSAIS) return;
+    var score = meilleurDepuis(0, 0);
+    // Reconstruction du choix optimal.
+    var choix = [], i = 0, pris = 0;
+    while (i < n) {
+      if (!(pris & (1 << bit[i])) && valeur[i] + meilleurDepuis(suivant[i], pris | (1 << bit[i])) === meilleurDepuis(i, pris)) {
+        choix.push(seances[i]);
+        pris |= 1 << bit[i];
+        i = suivant[i];
+      } else {
+        i++;
       }
     }
-    explorer(0, 0);
-    return meilleur.choix;
+    return { score: score, choix: choix };
   }
+
+
+  // Les propositions libres comparées dans l'assistant.
+  var PAUSE_DEJEUNER = { from: "11:30", to: "14:00", minutes: 45 };
+  var VARIANTES = [
+    { key: "max", label: "Le maximum", desc: "Le plus de spectacle possible.", options: {} },
+    { key: "detendu", label: "Plus détendu", desc: "20 min de plus entre deux spectacles.", options: { margeEnPlus: 20 } },
+    { key: "dejeuner", label: "Avec pause déjeuner", desc: "45 min libres entre 11h30 et 14h.", options: { pause: PAUSE_DEJEUNER } },
+  ];
 
   // Accès continus : une entrée par spectacle (la première plage ouverte).
   function continusUniques(continus) {
@@ -279,13 +362,16 @@
   //   ce cas — juste affiché le badge "⚠️ Portes justes" une fois dans la
   //   frise. On privilégie quand même les séances bien espacées quand un
   //   choix existe (voir le calcul de `genes` ci-dessous).
-  function buildAutoPlan(slots, gate, mandatorySlugs) {
+  //
+  // `options` (proposition libre seulement) : poids (voir
+  // poidsPreferences), margeEnPlus (minutes), pause ({from, to, minutes}).
+  function buildAutoPlan(slots, gate, mandatorySlugs, options) {
     mandatorySlugs = mandatorySlugs || [];
     var continus = continusUniques(slots.filter(function (s) { return s.is_continuous && s.status !== "complet"; }));
     var fixesAll = slots.filter(function (s) { return !s.is_continuous && s.start && s.end && s.status !== "complet"; });
 
     if (!mandatorySlugs.length) {
-      var choisisLibre = meilleurPlanLibre(fixesAll, gate);
+      var choisisLibre = meilleurPlanLibre(fixesAll, gate, options);
       choisisLibre.sort(function (a, b) { return a.start.localeCompare(b.start); });
       return continus.concat(choisisLibre);
     }
@@ -558,6 +644,11 @@
     margeMinutes: margeMinutes,
     buildAutoPlan: buildAutoPlan,
     slotsPourFormule: slotsPourFormule,
+    slotsDansCreneau: slotsDansCreneau,
+    creneauPourFormule: creneauPourFormule,
+    poidsPreferences: poidsPreferences,
+    pauseRespectee: pauseRespectee,
+    VARIANTES: VARIANTES,
     optionsPourManquant: optionsPourManquant,
     analyserManques: analyserManques,
     findFittingShowings: findFittingShowings,
