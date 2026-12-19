@@ -233,34 +233,105 @@
   }
 
   /* ----------------------------------------------------------------------
-   * Partage (identique à l'ancien bouton de carnet.js)
+   * Partage par lien / QR code : tout le planning tient dans l'adresse
+   * (voir PDF.planLink), la famille l'ouvre sans compte ni serveur.
    * -------------------------------------------------------------------- */
+  function shareUrl() {
+    return location.origin + location.pathname + "?" + PDF.planLink.encode(state.dateStr, planCourant(state.dateStr));
+  }
+
+  function openShareSheet() {
+    var plan = planCourant(state.dateStr);
+    if (!plan.items.length) { PDF.toast("Rien à partager : la journée est vide."); return; }
+    var url = shareUrl();
+    var dlg = PDF.openSheet(
+      '<div class="sheet-drag-handle" aria-hidden="true"></div>' +
+      '<div class="sheet-dialog-header">' +
+      '<h2 id="share-sheet-title">Partager ma journée</h2>' +
+      '<button type="button" class="icon-btn" data-act="close" aria-label="Fermer">' + PDF.icon("x") + "</button>" +
+      "</div>" +
+      '<p class="text-muted">Scannez ce QR code avec un autre téléphone, ou envoyez le lien : la journée du ' +
+      PDF.escapeHtml(PDF.formatDateFR(state.dateStr)) + " s’ouvre telle quelle, sans compte.</p>" +
+      '<div class="share-qr">' + PDF.qr.toSvg(url, { label: "QR code du lien vers ma journée" }) + "</div>" +
+      '<label class="share-link-label" for="shareLinkInput">Lien</label>' +
+      '<input type="text" id="shareLinkInput" class="share-link-input" readonly>' +
+      '<div class="sheet-dialog-actions">' +
+      (navigator.share ? '<button type="button" class="btn btn-outline" data-act="share">' + PDF.icon("share") + "Envoyer…</button>" : "") +
+      '<button type="button" class="btn" data-act="copy">Copier le lien</button>' +
+      "</div>",
+      { className: "share-sheet" }
+    );
+    dlg.setAttribute("aria-labelledby", "share-sheet-title");
+    var input = dlg.querySelector("#shareLinkInput");
+    input.value = url;
+    input.addEventListener("focus", function () { input.select(); });
+    dlg.querySelector('[data-act="close"]').addEventListener("click", function () { dlg.close(); });
+    dlg.querySelector('[data-act="copy"]').addEventListener("click", function () {
+      if (!navigator.clipboard) { input.select(); PDF.toast("Sélectionnez le lien pour le copier."); return; }
+      navigator.clipboard.writeText(url).then(
+        function () { PDF.toast("Lien copié."); },
+        function () { input.select(); PDF.toast("Impossible de copier automatiquement."); }
+      );
+    });
+    var shareBtn = dlg.querySelector('[data-act="share"]');
+    if (shareBtn) {
+      shareBtn.addEventListener("click", function () {
+        navigator.share({
+          title: "Ma journée au Puy du Fou",
+          text: "Ma journée au Puy du Fou du " + PDF.formatDateLongFR(state.dateStr),
+          url: url,
+        }).catch(function () { /* annulé par l'utilisateur */ });
+      });
+    }
+  }
+
   function initShareButton() {
     var btn = $("btnJourneeShare");
     btn.innerHTML = PDF.icon("share");
-    btn.addEventListener("click", function () {
-      var plan = planCourant(state.dateStr);
-      if (!plan.items.length) { PDF.toast("Rien à partager : la journée est vide."); return; }
-      var lignes = plan.items.slice().sort(function (a, b) {
-        if (a.is_continuous && b.is_continuous) return 0;
-        if (a.is_continuous) return -1;
-        if (b.is_continuous) return 1;
-        return (a.start || "").localeCompare(b.start || "");
-      }).map(function (it) {
-        return (it.is_continuous ? "En continu" : PDF.formatTimeFR(it.start)) + " — " + it.name;
+    btn.addEventListener("click", openShareSheet);
+  }
+
+  // Ouverture d'un lien partagé : remplit la journée (après confirmation si
+  // elle contient déjà autre chose), puis retire le planning de l'adresse
+  // pour qu'un rechargement ne le réimporte pas.
+  function importSharedPlan() {
+    var shared = PDF.planLink.decode(location.search, state.catalogueBySlug);
+    if (!shared) return false;
+    var params = new URLSearchParams(location.search);
+    ["p", "f"].forEach(function (k) { params.delete(k); });
+    history.replaceState(null, "", location.pathname + "?" + params.toString());
+
+    var plan = planCourant(shared.dateStr);
+    var nb = shared.items.length + " spectacle" + (shared.items.length > 1 ? "s" : "");
+    function apply() {
+      var previous = { moment: plan.moment, items: plan.items };
+      plan.moment = shared.moment;
+      plan.items = shared.items.map(function (it) { return Object.assign({ uid: PDF.carnetUid() }, it); });
+      sauver();
+      renderDay();
+      PDF.toastUndo("Journée partagée importée : " + nb + ".", function () {
+        plan.moment = previous.moment;
+        plan.items = previous.items;
+        sauver();
+        renderDay();
       });
-      var texte = "Ma journée au Puy du Fou (" + PDF.formatDateLongFR(state.dateStr) + ") :\n" + lignes.join("\n");
-      if (navigator.share) {
-        navigator.share({ title: "Ma journée au Puy du Fou", text: texte }).catch(function () { /* annulé par l'utilisateur */ });
-      } else if (navigator.clipboard) {
-        navigator.clipboard.writeText(texte).then(
-          function () { PDF.toast("Copié dans le presse-papiers."); },
-          function () { PDF.toast("Impossible de copier automatiquement."); }
-        );
-      } else {
-        PDF.toast("Partage non disponible sur ce navigateur.");
-      }
-    });
+    }
+    if (!plan.items.length) { apply(); return true; }
+
+    var dlg = PDF.openSheet(
+      '<div class="sheet-drag-handle" aria-hidden="true"></div>' +
+      '<h2 id="import-sheet-title">Journée partagée</h2>' +
+      "<p>Ce lien contient une journée de " + nb + " pour le " + PDF.escapeHtml(PDF.formatDateFR(shared.dateStr)) +
+      ". Vous avez déjà " + plan.items.length + " spectacle" + (plan.items.length > 1 ? "s" : "") + " prévu" + (plan.items.length > 1 ? "s" : "") + " ce jour-là.</p>" +
+      '<div class="sheet-dialog-actions">' +
+      '<button type="button" class="btn btn-outline" data-act="keep">Garder la mienne</button>' +
+      '<button type="button" class="btn" data-act="replace">Remplacer</button>' +
+      "</div>"
+    );
+    dlg.setAttribute("aria-labelledby", "import-sheet-title");
+    dlg.querySelector('[data-act="keep"]').addEventListener("click", function () { dlg.close(); });
+    dlg.querySelector('[data-act="replace"]').addEventListener("click", function () { dlg.close(); apply(); });
+    return true;
   }
 
   /* ----------------------------------------------------------------------
@@ -783,12 +854,12 @@
     return (
       '<div class="season-select-row no-print" style="margin-top:1.25rem">' +
       '<button type="button" class="btn" data-footer-action="compose">Composer automatiquement</button>' +
+      '<button type="button" class="btn btn-outline" data-footer-action="print">' + PDF.icon("download") + "Exporter</button>" +
       '<button type="button" class="btn btn-outline" data-footer-action="ics">Agenda .ics</button>' +
       '<div class="nav-group nav-group--inline">' +
       '<button type="button" class="icon-btn" data-menu-toggle data-uid="footer" aria-haspopup="true" aria-expanded="false" aria-label="Plus d’actions">' + PDF.icon("more-horizontal") + "</button>" +
       '<div class="nav-dropdown" data-menu data-uid="footer">' +
       '<button type="button" class="nav-dropdown-link" data-footer-action="save-visit">Enregistrer comme visite effectuée</button>' +
-      '<button type="button" class="nav-dropdown-link" data-footer-action="print">Imprimer cette journée</button>' +
       '<button type="button" class="nav-dropdown-link" data-footer-action="clear">Vider la journée</button>' +
       "</div>" +
       "</div>" +
@@ -838,6 +909,167 @@
     document.body.removeChild(a);
     URL.revokeObjectURL(a.href);
     PDF.toast("Fichier .ics téléchargé — importez-le dans votre calendrier.");
+  }
+
+  // Export imprimable : rendu dédié (PDF.journeePrint) dans #print-root,
+  // seul élément visible à l'impression ; "Enregistrer en PDF" passe par
+  // la boîte d'impression du navigateur.
+  function openExportSheet() {
+    var plan = planCourant(state.dateStr);
+    if (!plan.items.length) { PDF.toast("Cette journée est vide."); return; }
+    var JP = PDF.journeePrint;
+    var formats = Object.keys(JP.FORMATS);
+
+    var html =
+      '<div class="sheet-drag-handle" aria-hidden="true"></div>' +
+      '<div class="sheet-dialog-header">' +
+      '<h2 id="export-sheet-title">Exporter ma journée</h2>' +
+      '<button type="button" class="icon-btn" data-act="close" aria-label="Fermer">' + PDF.icon("x") + "</button>" +
+      "</div>" +
+      '<div class="export-formats" role="radiogroup" aria-label="Format">' +
+      formats.map(function (key, i) {
+        var f = JP.FORMATS[key];
+        return '<label class="radio-card export-format' + (i === 0 ? " is-selected" : "") + '">' +
+          '<input type="radio" name="exportFormat" value="' + key + '"' + (i === 0 ? " checked" : "") + ">" +
+          '<span class="export-thumb export-thumb--' + key + '" aria-hidden="true"></span>' +
+          "<span><strong>" + PDF.escapeHtml(f.label) + '</strong><br><span class="text-muted">' + PDF.escapeHtml(f.desc) + "</span></span></label>";
+      }).join("") +
+      "</div>" +
+      '<fieldset class="export-options"><legend class="text-muted">Inclure</legend>' +
+      JP.OPTIONS.map(function (o) {
+        return '<label class="export-option"><input type="checkbox" name="exportOpt" value="' + o.key + '"> ' + PDF.escapeHtml(o.label) + "</label>";
+      }).join("") +
+      "</fieldset>" +
+      '<div class="export-footer">' +
+      '<span class="text-muted" id="exportPagesInfo"></span>' +
+      '<div class="export-actions">' +
+      '<button type="button" class="btn btn-outline" data-act="text">Copier le texte</button>' +
+      '<button type="button" class="btn btn-outline" data-act="png">Image PNG</button>' +
+      '<button type="button" class="btn" data-act="print">Imprimer / PDF</button>' +
+      "</div>" +
+      "</div>";
+
+    var dlg = PDF.openSheet(html, { className: "export-sheet" });
+    dlg.setAttribute("aria-labelledby", "export-sheet-title");
+
+    function currentFormat() { return dlg.querySelector('input[name="exportFormat"]:checked').value; }
+    function refresh() {
+      dlg.querySelectorAll(".export-format").forEach(function (card) {
+        card.classList.toggle("is-selected", card.querySelector("input").checked);
+      });
+      dlg.querySelector("#exportPagesInfo").textContent =
+        PDF.formatDateFR(state.dateStr) + " · " + JP.FORMATS[currentFormat()].pages;
+    }
+    dlg.querySelectorAll('input[name="exportFormat"]').forEach(function (r) { r.addEventListener("change", refresh); });
+    refresh();
+
+    dlg.querySelector('[data-act="close"]').addEventListener("click", function () { dlg.close(); });
+    function currentOpts() {
+      var opts = {};
+      dlg.querySelectorAll('input[name="exportOpt"]').forEach(function (c) { opts[c.value] = c.checked; });
+      return opts;
+    }
+    dlg.querySelector('[data-act="print"]').addEventListener("click", function () {
+      var opts = currentOpts(), format = currentFormat();
+      dlg.close();
+      printJournee(format, opts);
+    });
+    dlg.querySelector('[data-act="text"]').addEventListener("click", function () { copyJourneeText(currentOpts()); });
+    var pngBtn = dlg.querySelector('[data-act="png"]');
+    pngBtn.addEventListener("click", function () {
+      pngBtn.disabled = true;
+      pngBtn.textContent = "Création…";
+      exportJourneePng(currentFormat(), currentOpts()).then(function (ok) {
+        if (ok) dlg.close();
+      }).finally(function () {
+        pngBtn.disabled = false;
+        pngBtn.textContent = "Image PNG";
+      });
+    });
+  }
+
+  function exportModel(opts) {
+    var plan = planCourant(state.dateStr);
+    return PDF.journeePrint.buildModel({
+      dateStr: state.dateStr, items: plan.items, gate: S.gate, moment: plan.moment,
+      evening: opts.soiree ? eveningCandidates(plan) : [], printedOn: new Date(),
+      shareUrl: opts.qr ? shareUrl() : null,
+    });
+  }
+
+  function copyJourneeText(opts) {
+    var texte = PDF.journeePrint.renderText(exportModel(opts), opts);
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(texte).then(
+        function () { PDF.toast("Texte copié — collez-le dans un message ou une note."); },
+        function () { PDF.toast("Impossible de copier automatiquement."); }
+      );
+    } else if (navigator.share) {
+      navigator.share({ title: "Ma journée au Puy du Fou", text: texte }).catch(function () { /* annulé */ });
+    } else {
+      PDF.toast("Copie non disponible sur ce navigateur.");
+    }
+  }
+
+  // Résout true si l'image a été téléchargée ou partagée.
+  function exportJourneePng(format, opts) {
+    var JP = PDF.journeePrint;
+    var nom = "journee-puy-du-fou-" + state.dateStr + ".png";
+    return JP.renderPngBlob(JP.renderHtml(exportModel(opts), format, opts), format).then(function (blob) {
+      var file = typeof File === "function" ? new File([blob], nom, { type: "image/png" }) : null;
+      var mobile = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      if (mobile && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        return navigator.share({ files: [file], title: "Ma journée au Puy du Fou" }).then(
+          function () { return true; },
+          function () { return false; }
+        );
+      }
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = nom;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      PDF.toast("Image téléchargée.");
+      return true;
+    }).catch(function () {
+      PDF.toast("Impossible de créer l’image sur ce navigateur — utilisez Imprimer / PDF.");
+      return false;
+    });
+  }
+
+  function eveningCandidates(plan) {
+    var fixed = plan.items.filter(function (it) { return !it.is_continuous && it.start; })
+      .sort(function (a, b) { return a.start.localeCompare(b.start); });
+    if (!fixed.length) return [];
+    var lastUid = fixed[fixed.length - 1].uid;
+    var gaps = dayPlan.findFittingShowings(plan.items, state.currentSlots, { gateMin: S.gate, minGapMin: ADD_HERE_MIN_GAP_MIN });
+    var edge = gaps.filter(function (g) { return g.afterUid === lastUid && !g.beforeUid; })[0];
+    return edge ? edge.candidates : [];
+  }
+
+  function printJournee(format, opts) {
+    var JP = PDF.journeePrint;
+    var model = exportModel(opts);
+    var root = $("print-root");
+    if (!root) {
+      root = document.createElement("div");
+      root.id = "print-root";
+      document.body.appendChild(root);
+    }
+    root.innerHTML = JP.renderHtml(model, format, opts);
+    var pageStyle = document.createElement("style");
+    pageStyle.textContent = JP.pageCss(format);
+    document.head.appendChild(pageStyle);
+    document.body.classList.add("is-printing-journee");
+    window.addEventListener("afterprint", function () {
+      document.body.classList.remove("is-printing-journee");
+      pageStyle.remove();
+      root.innerHTML = "";
+    }, { once: true });
+    // Laisse au navigateur le temps de fermer la feuille avant la boîte d'impression.
+    setTimeout(function () { window.print(); }, 50);
   }
 
   function saveAsVisit() {
@@ -954,7 +1186,7 @@
         if (footerAction === "compose") composeAutomatically();
         else if (footerAction === "ics") exportIcs();
         else if (footerAction === "save-visit") saveAsVisit();
-        else if (footerAction === "print") window.print();
+        else if (footerAction === "print") openExportSheet();
         else if (footerAction === "clear") clearDay();
       }
     });
@@ -996,6 +1228,8 @@
 
   function init() {
     initShareButton();
+    $("btnJourneeExport").insertAdjacentHTML("afterbegin", PDF.icon("download"));
+    $("btnJourneeExport").addEventListener("click", openExportSheet);
     $("btnJourneeSettings").innerHTML = PDF.icon("settings");
     $("btnJourneeSettings").addEventListener("click", openSettingsSheet);
 
@@ -1010,10 +1244,13 @@
     Promise.all([fetchCatalogue(), fetchDatesMap()])
       .then(function () {
         setDate(initialDate());
+        if (importSharedPlan()) return;
         // "journee.html?date=...&assistant=1" : lien "Composer
         // automatiquement" depuis l'aside du Programme (voir programme.js)
         // quand le plan du jour est vide.
         if (new URLSearchParams(location.search).get("assistant") === "1") openAssistantSheet();
+        // "?export=1" : bouton "Exporter" du volet Ma journée du Programme.
+        else if (new URLSearchParams(location.search).get("export") === "1") openExportSheet();
       })
       .catch(function (err) {
         PDF.renderErrorMessage($("jour-content"), "Impossible de charger le catalogue de spectacles (" + err.message + ").");
