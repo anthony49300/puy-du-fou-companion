@@ -233,34 +233,105 @@
   }
 
   /* ----------------------------------------------------------------------
-   * Partage (identique à l'ancien bouton de carnet.js)
+   * Partage par lien / QR code : tout le planning tient dans l'adresse
+   * (voir PDF.planLink), la famille l'ouvre sans compte ni serveur.
    * -------------------------------------------------------------------- */
+  function shareUrl() {
+    return location.origin + location.pathname + "?" + PDF.planLink.encode(state.dateStr, planCourant(state.dateStr));
+  }
+
+  function openShareSheet() {
+    var plan = planCourant(state.dateStr);
+    if (!plan.items.length) { PDF.toast("Rien à partager : la journée est vide."); return; }
+    var url = shareUrl();
+    var dlg = PDF.openSheet(
+      '<div class="sheet-drag-handle" aria-hidden="true"></div>' +
+      '<div class="sheet-dialog-header">' +
+      '<h2 id="share-sheet-title">Partager ma journée</h2>' +
+      '<button type="button" class="icon-btn" data-act="close" aria-label="Fermer">' + PDF.icon("x") + "</button>" +
+      "</div>" +
+      '<p class="text-muted">Scannez ce QR code avec un autre téléphone, ou envoyez le lien : la journée du ' +
+      PDF.escapeHtml(PDF.formatDateFR(state.dateStr)) + " s’ouvre telle quelle, sans compte.</p>" +
+      '<div class="share-qr">' + PDF.qr.toSvg(url, { label: "QR code du lien vers ma journée" }) + "</div>" +
+      '<label class="share-link-label" for="shareLinkInput">Lien</label>' +
+      '<input type="text" id="shareLinkInput" class="share-link-input" readonly>' +
+      '<div class="sheet-dialog-actions">' +
+      (navigator.share ? '<button type="button" class="btn btn-outline" data-act="share">' + PDF.icon("share") + "Envoyer…</button>" : "") +
+      '<button type="button" class="btn" data-act="copy">Copier le lien</button>' +
+      "</div>",
+      { className: "share-sheet" }
+    );
+    dlg.setAttribute("aria-labelledby", "share-sheet-title");
+    var input = dlg.querySelector("#shareLinkInput");
+    input.value = url;
+    input.addEventListener("focus", function () { input.select(); });
+    dlg.querySelector('[data-act="close"]').addEventListener("click", function () { dlg.close(); });
+    dlg.querySelector('[data-act="copy"]').addEventListener("click", function () {
+      if (!navigator.clipboard) { input.select(); PDF.toast("Sélectionnez le lien pour le copier."); return; }
+      navigator.clipboard.writeText(url).then(
+        function () { PDF.toast("Lien copié."); },
+        function () { input.select(); PDF.toast("Impossible de copier automatiquement."); }
+      );
+    });
+    var shareBtn = dlg.querySelector('[data-act="share"]');
+    if (shareBtn) {
+      shareBtn.addEventListener("click", function () {
+        navigator.share({
+          title: "Ma journée au Puy du Fou",
+          text: "Ma journée au Puy du Fou du " + PDF.formatDateLongFR(state.dateStr),
+          url: url,
+        }).catch(function () { /* annulé par l'utilisateur */ });
+      });
+    }
+  }
+
   function initShareButton() {
     var btn = $("btnJourneeShare");
     btn.innerHTML = PDF.icon("share");
-    btn.addEventListener("click", function () {
-      var plan = planCourant(state.dateStr);
-      if (!plan.items.length) { PDF.toast("Rien à partager : la journée est vide."); return; }
-      var lignes = plan.items.slice().sort(function (a, b) {
-        if (a.is_continuous && b.is_continuous) return 0;
-        if (a.is_continuous) return -1;
-        if (b.is_continuous) return 1;
-        return (a.start || "").localeCompare(b.start || "");
-      }).map(function (it) {
-        return (it.is_continuous ? "En continu" : PDF.formatTimeFR(it.start)) + " — " + it.name;
+    btn.addEventListener("click", openShareSheet);
+  }
+
+  // Ouverture d'un lien partagé : remplit la journée (après confirmation si
+  // elle contient déjà autre chose), puis retire le planning de l'adresse
+  // pour qu'un rechargement ne le réimporte pas.
+  function importSharedPlan() {
+    var shared = PDF.planLink.decode(location.search, state.catalogueBySlug);
+    if (!shared) return false;
+    var params = new URLSearchParams(location.search);
+    ["p", "f"].forEach(function (k) { params.delete(k); });
+    history.replaceState(null, "", location.pathname + "?" + params.toString());
+
+    var plan = planCourant(shared.dateStr);
+    var nb = shared.items.length + " spectacle" + (shared.items.length > 1 ? "s" : "");
+    function apply() {
+      var previous = { moment: plan.moment, items: plan.items };
+      plan.moment = shared.moment;
+      plan.items = shared.items.map(function (it) { return Object.assign({ uid: PDF.carnetUid() }, it); });
+      sauver();
+      renderDay();
+      PDF.toastUndo("Journée partagée importée : " + nb + ".", function () {
+        plan.moment = previous.moment;
+        plan.items = previous.items;
+        sauver();
+        renderDay();
       });
-      var texte = "Ma journée au Puy du Fou (" + PDF.formatDateLongFR(state.dateStr) + ") :\n" + lignes.join("\n");
-      if (navigator.share) {
-        navigator.share({ title: "Ma journée au Puy du Fou", text: texte }).catch(function () { /* annulé par l'utilisateur */ });
-      } else if (navigator.clipboard) {
-        navigator.clipboard.writeText(texte).then(
-          function () { PDF.toast("Copié dans le presse-papiers."); },
-          function () { PDF.toast("Impossible de copier automatiquement."); }
-        );
-      } else {
-        PDF.toast("Partage non disponible sur ce navigateur.");
-      }
-    });
+    }
+    if (!plan.items.length) { apply(); return true; }
+
+    var dlg = PDF.openSheet(
+      '<div class="sheet-drag-handle" aria-hidden="true"></div>' +
+      '<h2 id="import-sheet-title">Journée partagée</h2>' +
+      "<p>Ce lien contient une journée de " + nb + " pour le " + PDF.escapeHtml(PDF.formatDateFR(shared.dateStr)) +
+      ". Vous avez déjà " + plan.items.length + " spectacle" + (plan.items.length > 1 ? "s" : "") + " prévu" + (plan.items.length > 1 ? "s" : "") + " ce jour-là.</p>" +
+      '<div class="sheet-dialog-actions">' +
+      '<button type="button" class="btn btn-outline" data-act="keep">Garder la mienne</button>' +
+      '<button type="button" class="btn" data-act="replace">Remplacer</button>' +
+      "</div>"
+    );
+    dlg.setAttribute("aria-labelledby", "import-sheet-title");
+    dlg.querySelector('[data-act="keep"]').addEventListener("click", function () { dlg.close(); });
+    dlg.querySelector('[data-act="replace"]').addEventListener("click", function () { dlg.close(); apply(); });
+    return true;
   }
 
   /* ----------------------------------------------------------------------
@@ -922,6 +993,7 @@
     return PDF.journeePrint.buildModel({
       dateStr: state.dateStr, items: plan.items, gate: S.gate, moment: plan.moment,
       evening: opts.soiree ? eveningCandidates(plan) : [], printedOn: new Date(),
+      shareUrl: opts.qr ? shareUrl() : null,
     });
   }
 
@@ -1172,6 +1244,7 @@
     Promise.all([fetchCatalogue(), fetchDatesMap()])
       .then(function () {
         setDate(initialDate());
+        if (importSharedPlan()) return;
         // "journee.html?date=...&assistant=1" : lien "Composer
         // automatiquement" depuis l'aside du Programme (voir programme.js)
         // quand le plan du jour est vide.

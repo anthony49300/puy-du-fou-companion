@@ -19,6 +19,7 @@
     { key: "cases", label: "Cases à cocher « vu »" },
     { key: "soiree", label: "Séances encore possibles après le dernier spectacle" },
     { key: "notes", label: "Zone de notes" },
+    { key: "qr", label: "QR code pour ouvrir la journée sur un téléphone" },
     { key: "eco", label: "Économie d’encre (noir et blanc)" },
   ];
 
@@ -84,6 +85,7 @@
       longestGap: longestGap,
       freeFrom: last && last.end ? last.end : null,
       evening: (input.evening || []).slice(0, 8),
+      shareUrl: input.shareUrl || null,
       printedOn: input.printedOn || new Date(),
     };
   }
@@ -158,6 +160,12 @@
     return '<div class="pj-box pj-notes"><div class="pj-box-title">Notes</div>' + html + "</div>";
   }
 
+  function qrBlock(m) {
+    if (!m.shareUrl || !PDF.qr) return "";
+    return '<div class="pj-box pj-qr">' + PDF.qr.toSvg(m.shareUrl, { label: "QR code de la journée" }) +
+      "<div><strong>Ma journée sur le téléphone</strong><small>Scannez ce code pour ouvrir ce programme sur un autre téléphone, sans compte.</small></div></div>";
+  }
+
   function footer(m) {
     var d = m.printedOn;
     var printed = String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
@@ -182,7 +190,7 @@
         (opts.cases ? '<td><span class="pj-check"></span></td>' : "") +
         "</tr>";
     }).join("");
-    var extras = (opts.soiree ? eveningBlock(m) : "") + (opts.notes ? notesBlock(5) : "");
+    var extras = (opts.soiree ? eveningBlock(m) : "") + (opts.notes ? notesBlock(5) : "") + (opts.qr ? qrBlock(m) : "");
     return '<header class="pj-header">' + '<div>' + kicker() + '<h1 class="pj-title">' + esc(m.dateLabel) + "</h1></div></header>" +
       statsCells(m, opts) +
       (m.fixed.length ? '<table class="pj-table"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table>" : emptyRow()) +
@@ -228,7 +236,7 @@
       return '<div class="pj-mini">' + (opts.cases ? '<span class="pj-check"></span>' : "") +
         '<span class="pj-mini-time">' + esc(fr(it.start)) + "</span><span><strong>" + esc(it.name) + "</strong><small>portes " + esc(fr(it.doors)) + (it.end ? " · fin " + esc(fr(it.end)) : "") + "</small></span></div>";
     }).join("");
-    var extras = (opts.soiree ? eveningBlock(m) : "") + (opts.notes ? notesBlock(3) : "");
+    var extras = (opts.soiree ? eveningBlock(m) : "") + (opts.notes ? notesBlock(3) : "") + (opts.qr ? qrBlock(m) : "");
     var conflict = conflictText(m);
     return '<header class="pj-header pj-header--row"><div>' + kicker() + '<h1 class="pj-title">' + esc(m.dateLabel) + "</h1></div>" +
       '<div class="pj-inline-stats"><span><b>' + m.stats.count + "</b> " + (m.stats.count > 1 ? "spectacles" : "spectacle") + "</span>" +
@@ -258,7 +266,7 @@
   }
 
   function renderPoche(m, opts) {
-    var back = (opts.soiree ? eveningBlock(m) : "") + (opts.notes ? notesBlock(6) : "");
+    var back = (opts.soiree ? eveningBlock(m) : "") + (opts.notes ? notesBlock(6) : "") + (opts.qr ? qrBlock(m) : "");
     return '<div class="pj-half">' + pocketCard(m, opts) + "</div>" +
       '<div class="pj-fold"><span>' + (back ? "pliez ici" : "découpez ici · 2 exemplaires") + "</span></div>" +
       '<div class="pj-half">' + (back ? '<div class="pj-back">' + back + "</div>" + footer(m) : pocketCard(m, opts)) + "</div>";
@@ -303,6 +311,7 @@
       });
     }
     lines.push("", "Formule " + m.moment + " · portes " + m.gate + " min avant");
+    if (opts.qr && m.shareUrl) lines.push("Ouvrir cette journée : " + m.shareUrl);
     return lines.join("\n");
   }
 

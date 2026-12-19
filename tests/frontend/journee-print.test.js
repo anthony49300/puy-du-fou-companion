@@ -104,6 +104,20 @@ test("renderText lists shows with doors and end, options add transitions, checkb
   assert.match(full, /18h30 {2}Les Automates \(nouveau\)/);
 });
 
+test("qr option adds a QR code to each format and the link to the text", () => {
+  const JP = loadModule("journee-print.js");
+  const qrPath = require.resolve("../../site/js/qrcode.js");
+  delete require.cache[qrPath];
+  require(qrPath);
+  const url = "https://example.org/journee.html?date=2026-08-15&f=J&p=les-vikings.1215.1241";
+  const m = model(JP, { shareUrl: url });
+  ["route", "frise", "poche"].forEach((format) => {
+    assert.match(JP.renderHtml(m, format, { qr: true }), /pj-qr[\s\S]*<svg/, format);
+    assert.doesNotMatch(JP.renderHtml(m, format, {}), /pj-qr/, format);
+  });
+  assert.match(JP.renderText(m, { qr: true }), /Ouvrir cette journée : https:\/\/example.org/);
+});
+
 test("pageCss switches to landscape for the timeline", () => {
   const JP = loadModule("journee-print.js");
   assert.match(JP.pageCss("frise"), /landscape/);

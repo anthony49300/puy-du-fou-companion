@@ -2418,6 +2418,13 @@ table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
   [data-menu-toggle], .day-gap-row--addhere, .journee-aside { display: none !important; }
 }
 
+/* Feuille "Partager ma journée" (journee.js, openShareSheet) */
+.share-sheet { max-width: 420px; }
+.share-qr { display: flex; justify-content: center; margin: 0.75rem 0 1rem; }
+.share-qr svg { width: min(240px, 70vw); height: auto; border-radius: var(--r-md); border: 1px solid var(--line); }
+.share-link-label { display: block; font-size: 0.78rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-soft); margin-bottom: 0.3rem; }
+.share-link-input { width: 100%; box-sizing: border-box; font-size: 0.85rem; }
+
 /* Fenêtre "Exporter ma journée" (journee.js, openExportSheet) */
 .btn-export { min-height: 44px; }
 @media (max-width: 520px) {
@@ -2506,6 +2513,9 @@ table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
 .pj-evening-row:last-child { border-bottom: none; }
 .pj-evening-time { font-family: "Fraunces", Georgia, serif; font-weight: 600; width: 12mm; flex: none; font-variant-numeric: tabular-nums; }
 .pj-note-line { height: 7mm; border-bottom: 1px solid var(--pj-line); }
+.pj-qr { display: flex; gap: 4mm; align-items: center; }
+.pj-qr svg { width: 30mm; height: 30mm; flex: none; }
+.pj-qr strong { display: block; font-size: 10pt; }
 .pj-footer { display: flex; justify-content: space-between; gap: 4mm; font-size: 7.5pt; color: var(--pj-muted); border-top: 1px solid var(--pj-line); padding-top: 2mm; }
 
 /* Frise (A4 paysage) */
