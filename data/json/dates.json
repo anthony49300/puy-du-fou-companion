@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-21T16:51:51",
+  "updated_at": "2026-12-21T17:38:46",
   "dates": [
     {
       "date": "2025-04-05",
@@ -4834,21 +4834,21 @@
     {
       "date": "2026-12-22",
       "season_year": 2026,
-      "status": "ok",
-      "spectacle_count": 13,
-      "representation_count": 45,
-      "show_count": 40,
-      "show_spectacle_count": 9,
+      "status": "partial",
+      "spectacle_count": 15,
+      "representation_count": 57,
+      "show_count": 52,
+      "show_spectacle_count": 11,
       "immersive_count": 4
     },
     {
       "date": "2026-12-23",
       "season_year": 2026,
-      "status": "ok",
-      "spectacle_count": 13,
-      "representation_count": 37,
-      "show_count": 33,
-      "show_spectacle_count": 9,
+      "status": "partial",
+      "spectacle_count": 15,
+      "representation_count": 46,
+      "show_count": 42,
+      "show_spectacle_count": 11,
       "immersive_count": 4
     }
   ]
