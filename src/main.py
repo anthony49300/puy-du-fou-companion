@@ -18,7 +18,7 @@ import sys
 from datetime import date as date_cls
 from datetime import timedelta
 
-from src import config, database, exporter, season_config, statistics
+from src import config, database, exporter, manual_representations, normalizer, season_config, statistics
 from src.collector import Collector, PuyDuFouSourceAdapter
 from src.models import now_iso, today_paris
 
@@ -135,8 +135,26 @@ def _is_resolved(conn, date_str: str) -> bool:
     même une fois que le site finit par publier le vrai programme (voir la
     note dans la docstring de cmd_collect_daily)."""
     row = database.get_active_date(conn, date_str)
-    return row is not None and row["status"] in (
+    resolved = row is not None and row["status"] in (
         config.DATE_STATUS_OK, config.DATE_STATUS_CLOSED_DAY, config.DATE_STATUS_PRIVATE_EVENT,
+    )
+    return resolved and not _manual_entries_missing(conn, date_str)
+
+
+def _manual_entries_missing(conn, date_str: str) -> bool:
+    """Vrai si data/manual_representations.json contient pour ce jour une
+    séance absente de la version enregistrée (saisie ajoutée après la
+    collecte) : le jour doit alors être recollecté."""
+    entries = manual_representations.for_date(date_str)
+    if not entries:
+        return False
+    stored = {
+        (r["spectacle_slug"], r["start_time"])
+        for r in database.get_representations_for_date_str(conn, date_str)
+    }
+    return any(
+        (normalizer.resolve_spectacle(e["name"]).slug, e.get("start")) not in stored
+        for e in entries
     )
 
 

@@ -11,7 +11,7 @@ from datetime import date, timedelta
 import pytest
 
 from src import collector as collector_module
-from src import config, database, main
+from src import config, database, main, manual_representations
 from src.collector import Collector as RealCollector
 from src.collector import FetchResult, SourceAdapter
 from src.models import now_iso, today_paris
@@ -34,8 +34,11 @@ class _RecordingAdapter(SourceAdapter):
 @pytest.fixture(autouse=True)
 def _isolate_db(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "test.db")
+    monkeypatch.setattr(config, "MANUAL_REPRESENTATIONS_PATH", tmp_path / "manual.json")
+    manual_representations.clear_cache()
     _RecordingAdapter.calls = []
     yield
+    manual_representations.clear_cache()
 
 
 @pytest.fixture()
@@ -167,6 +170,45 @@ def test_collect_daily_still_skips_a_day_resolved_as_closed(fake_collector):
     main.cmd_collect_daily(None)
 
     assert fake_collector.calls == [TODAY, DAY_AFTER_TOMORROW]
+
+
+def _write_manual(date_str):
+    config.MANUAL_REPRESENTATIONS_PATH.write_text(json.dumps({
+        date_str: [{"name": "Le Mystère de Noël", "start": "18:00", "end": "18:30"}],
+    }), encoding="utf-8")
+    manual_representations.clear_cache()
+
+
+def test_collect_daily_recollects_a_known_day_missing_a_manual_entry(fake_collector):
+    # Saisie manuelle ajoutée après la collecte du jour.
+    with database.connect() as conn:
+        _seed_date(conn, TODAY.isoformat())
+        _seed_date(conn, TOMORROW.isoformat())
+        _seed_date(conn, DAY_AFTER_TOMORROW.isoformat())
+    _write_manual(TOMORROW.isoformat())
+
+    main.cmd_collect_daily(None)
+
+    assert fake_collector.calls == [TOMORROW]
+
+
+def test_collect_daily_skips_a_known_day_already_holding_its_manual_entries(fake_collector):
+    with database.connect() as conn:
+        _seed_date(conn, TODAY.isoformat())
+        date_id = _seed_date(conn, TOMORROW.isoformat())
+        _seed_date(conn, DAY_AFTER_TOMORROW.isoformat())
+        spectacle_id = database.get_or_create_spectacle(
+            conn, name="Le Mystère de Noël", slug="le-mystere-de-noel", category="spectacle",
+        )
+        database.insert_representation(
+            conn, date_id=date_id, spectacle_id=spectacle_id, start_time="18:00", end_time="18:30",
+            is_continuous=False, status=config.REPR_STATUS_SCHEDULED, source_text="",
+        )
+    _write_manual(TOMORROW.isoformat())
+
+    main.cmd_collect_daily(None)
+
+    assert fake_collector.calls == []
 
 
 def test_collect_daily_does_not_overwrite_a_backfilled_closure_with_a_redundant_collect(monkeypatch):
