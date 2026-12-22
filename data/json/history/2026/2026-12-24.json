@@ -1,0 +1,300 @@
+{
+  "date": "2026-12-24",
+  "season": {
+    "year": 2026,
+    "name": "Saison 2026",
+    "start_date": "2026-04-04",
+    "end_date": "2027-01-03"
+  },
+  "updated_at": "2026-12-22T01:23:59",
+  "status": "ok",
+  "warnings": [],
+  "source": {
+    "url": "https://www.puydufou.com/france/fr/programme-du-jour",
+    "retrieved_at": "2026-12-22T01:23:58",
+    "program_published_at": null
+  },
+  "spectacle_count": 13,
+  "representation_count": 26,
+  "nocturne": {
+    "name": "Les Noces de Feu",
+    "slug": "les-noces-de-feu",
+    "start": "17:30"
+  },
+  "spectacles": [
+    {
+      "name": "L'Épée du Roi Arthur",
+      "slug": "lepee-du-roi-arthur",
+      "category": "spectacle",
+      "representations": [
+        {
+          "start": "10:45",
+          "end": "11:07",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "L'Épée du Roi Arthur 22' 10:45-11:07"
+        },
+        {
+          "start": "12:45",
+          "end": "13:07",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "L'Épée du Roi Arthur 22' 12:45-13:07"
+        },
+        {
+          "start": "13:45",
+          "end": "14:07",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "L'Épée du Roi Arthur 22' 13:45-14:07"
+        },
+        {
+          "start": "15:45",
+          "end": "16:07",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "L'Épée du Roi Arthur 22' 15:45-16:07"
+        }
+      ]
+    },
+    {
+      "name": "La Renaissance du Château",
+      "slug": "la-renaissance-du-chateau",
+      "category": "spectacle_immersif",
+      "representations": [
+        {
+          "start": "10:30",
+          "end": "13:00",
+          "is_continuous": true,
+          "status": "scheduled",
+          "source_text": "La Renaissance du Château 30' 10:30-13:00"
+        }
+      ]
+    },
+    {
+      "name": "Le Dernier Panache",
+      "slug": "le-dernier-panache",
+      "category": "spectacle",
+      "representations": [
+        {
+          "start": "11:30",
+          "end": "12:04",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Le Dernier Panache 34' 11:30-12:04"
+        },
+        {
+          "start": "14:00",
+          "end": "14:34",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Le Dernier Panache 34' 14:00-14:34"
+        },
+        {
+          "start": "15:15",
+          "end": "15:49",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Le Dernier Panache 34' 15:15-15:49"
+        }
+      ]
+    },
+    {
+      "name": "Le Mime et l'Étoile",
+      "slug": "le-mime-et-letoile",
+      "category": "spectacle",
+      "representations": [
+        {
+          "start": "11:45",
+          "end": "12:13",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Le Mime et L'Étoile 28' 11:45-12:13"
+        },
+        {
+          "start": "13:00",
+          "end": "13:28",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Le Mime et L'Étoile 28' 13:00-13:28"
+        },
+        {
+          "start": "16:30",
+          "end": "16:58",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Le Mime et L'Étoile 28' 16:30-16:58"
+        }
+      ]
+    },
+    {
+      "name": "Le Mystère de la Pérouse",
+      "slug": "le-mystere-de-la-perouse",
+      "category": "spectacle_immersif",
+      "representations": [
+        {
+          "start": "14:00",
+          "end": "18:30",
+          "is_continuous": true,
+          "status": "scheduled",
+          "source_text": "Le Mystère de La Pérouse 20' 14:00-18:30"
+        }
+      ]
+    },
+    {
+      "name": "Le Premier Royaume",
+      "slug": "le-premier-royaume",
+      "category": "spectacle_immersif",
+      "representations": [
+        {
+          "start": "12:30",
+          "end": "17:00",
+          "is_continuous": true,
+          "status": "scheduled",
+          "source_text": "Le Premier Royaume 18' 12:30-17:00"
+        }
+      ]
+    },
+    {
+      "name": "Le Secret de la Lance",
+      "slug": "le-secret-de-la-lance",
+      "category": "spectacle",
+      "representations": [
+        {
+          "start": "13:45",
+          "end": "14:14",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Le Secret de la Lance 29' 13:45-14:14"
+        },
+        {
+          "start": "16:00",
+          "end": "16:29",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Le Secret de la Lance 29' 16:00-16:29"
+        }
+      ]
+    },
+    {
+      "name": "Les Amoureux de Verdun",
+      "slug": "les-amoureux-de-verdun",
+      "category": "spectacle_immersif",
+      "representations": [
+        {
+          "start": "14:30",
+          "end": "17:30",
+          "is_continuous": true,
+          "status": "scheduled",
+          "source_text": "Les Amoureux de Verdun 15' 14:30-17:30"
+        }
+      ]
+    },
+    {
+      "name": "Les Automates Musiciens",
+      "slug": "les-automates-musiciens",
+      "category": "spectacle",
+      "representations": [
+        {
+          "start": "10:15",
+          "end": "10:22",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Les Automates Musiciens 7' 10:15-10:22"
+        },
+        {
+          "start": "12:30",
+          "end": "12:37",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Les Automates Musiciens 7' 12:30-12:37"
+        },
+        {
+          "start": "16:30",
+          "end": "16:37",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Les Automates Musiciens 7' 16:30-16:37"
+        }
+      ]
+    },
+    {
+      "name": "Les Grandes Eaux",
+      "slug": "les-grandes-eaux",
+      "category": "spectacle",
+      "representations": [
+        {
+          "start": "11:00",
+          "end": "11:08",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Les Grandes Eaux 8' 11:00-11:08"
+        },
+        {
+          "start": "12:00",
+          "end": "12:08",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Les Grandes Eaux 8' 12:00-12:08"
+        }
+      ]
+    },
+    {
+      "name": "Les Noces de Feu",
+      "slug": "les-noces-de-feu",
+      "category": "spectacle_nocturne",
+      "representations": [
+        {
+          "start": "17:30",
+          "end": "18:00",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Les Noces de Feu 30' 17:30-18:00"
+        }
+      ]
+    },
+    {
+      "name": "Les Vikings",
+      "slug": "les-vikings",
+      "category": "spectacle",
+      "representations": [
+        {
+          "start": "11:45",
+          "end": "12:11",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Les Vikings 26' 11:45-12:11"
+        },
+        {
+          "start": "14:45",
+          "end": "15:11",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Les Vikings 26' 14:45-15:11"
+        }
+      ]
+    },
+    {
+      "name": "Mousquetaire de Richelieu",
+      "slug": "mousquetaire-de-richelieu",
+      "category": "spectacle",
+      "representations": [
+        {
+          "start": "10:45",
+          "end": "11:17",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Mousquetaire de Richelieu 32' 10:45-11:17"
+        },
+        {
+          "start": "14:30",
+          "end": "15:02",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "Mousquetaire de Richelieu 32' 14:30-15:02"
+        }
+      ]
+    }
+  ],
+  "next_opening": null
+}
