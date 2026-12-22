@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-22T01:23:58",
+  "updated_at": "2026-12-22T18:30:27",
   "categories": [
     "spectacle",
     "spectacle_nocturne",
@@ -155,10 +155,10 @@
       "former_names": [],
       "stats": {
         "today_count": 3,
-        "avg_per_day": 2.67,
-        "days_present": 6,
-        "days_absent": 184,
-        "total_representations": 16
+        "avg_per_day": 2.43,
+        "days_present": 7,
+        "days_absent": 183,
+        "total_representations": 17
       }
     },
     {
@@ -190,10 +190,10 @@
       "former_names": [],
       "stats": {
         "today_count": 9,
-        "avg_per_day": 7.83,
-        "days_present": 6,
-        "days_absent": 184,
-        "total_representations": 47
+        "avg_per_day": 7.43,
+        "days_present": 7,
+        "days_absent": 183,
+        "total_representations": 52
       }
     },
     {
