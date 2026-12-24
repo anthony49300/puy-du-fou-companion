@@ -1,6 +1,6 @@
 {
   "slug": "le-noel-du-carillon",
-  "updated_at": "2026-12-23T00:06:01",
+  "updated_at": "2026-12-24T00:06:17",
   "durations": {
     "18:00": 15,
     "19:00": 15,
@@ -1220,6 +1220,12 @@
     },
     {
       "date": "2026-12-25",
+      "count": 0,
+      "starts": [],
+      "ranges": []
+    },
+    {
+      "date": "2026-12-26",
       "count": 0,
       "starts": [],
       "ranges": []
