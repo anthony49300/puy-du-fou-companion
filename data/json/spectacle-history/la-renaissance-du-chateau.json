@@ -1,6 +1,6 @@
 {
   "slug": "la-renaissance-du-chateau",
-  "updated_at": "2026-12-24T00:06:17",
+  "updated_at": "2026-12-25T11:12:22",
   "durations": {},
   "history": [
     {
@@ -3251,6 +3251,15 @@
     },
     {
       "date": "2026-12-26",
+      "count": 2,
+      "starts": [],
+      "ranges": [
+        "09:30-13:00",
+        "15:00-17:00"
+      ]
+    },
+    {
+      "date": "2026-12-27",
       "count": 2,
       "starts": [],
       "ranges": [

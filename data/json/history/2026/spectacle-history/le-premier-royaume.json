@@ -1,6 +1,6 @@
 {
   "slug": "le-premier-royaume",
-  "updated_at": "2026-12-24T00:06:19",
+  "updated_at": "2026-12-25T11:12:23",
   "durations": {},
   "history": [
     {
@@ -1515,6 +1515,14 @@
     },
     {
       "date": "2026-12-26",
+      "count": 1,
+      "starts": [],
+      "ranges": [
+        "10:30-17:30"
+      ]
+    },
+    {
+      "date": "2026-12-27",
       "count": 1,
       "starts": [],
       "ranges": [
