@@ -1,6 +1,6 @@
 {
   "slug": "les-automates-musiciens",
-  "updated_at": "2026-12-25T11:12:22",
+  "updated_at": "2026-12-25T23:05:26",
   "durations": {
     "09:45": 7,
     "12:30": 7,
@@ -4532,12 +4532,6 @@
       "ranges": []
     },
     {
-      "date": "2026-12-25",
-      "count": 0,
-      "starts": [],
-      "ranges": []
-    },
-    {
       "date": "2026-12-26",
       "count": 6,
       "starts": [
@@ -4561,6 +4555,12 @@
         "19:00",
         "20:30"
       ],
+      "ranges": []
+    },
+    {
+      "date": "2026-12-28",
+      "count": 0,
+      "starts": [],
       "ranges": []
     }
   ]

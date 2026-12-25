@@ -1,6 +1,6 @@
 {
   "slug": "mousquetaire-de-richelieu",
-  "updated_at": "2026-12-25T11:12:22",
+  "updated_at": "2026-12-25T23:05:27",
   "durations": {
     "11:00": 32,
     "12:30": 32,
@@ -3915,12 +3915,6 @@
       "ranges": []
     },
     {
-      "date": "2026-12-25",
-      "count": 0,
-      "starts": [],
-      "ranges": []
-    },
-    {
       "date": "2026-12-26",
       "count": 4,
       "starts": [
@@ -3940,6 +3934,12 @@
         "15:45",
         "17:00"
       ],
+      "ranges": []
+    },
+    {
+      "date": "2026-12-28",
+      "count": 0,
+      "starts": [],
       "ranges": []
     }
   ]
