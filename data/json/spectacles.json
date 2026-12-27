@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-26T01:12:11",
+  "updated_at": "2026-12-27T14:34:17",
   "categories": [
     "spectacle",
     "spectacle_nocturne",
@@ -17,9 +17,9 @@
       "stats": {
         "today_count": 6,
         "avg_per_day": 5.64,
-        "days_present": 373,
+        "days_present": 374,
         "days_absent": 1,
-        "total_representations": 2105
+        "total_representations": 2111
       }
     },
     {
@@ -58,9 +58,9 @@
       "stats": {
         "today_count": 2,
         "avg_per_day": 1.84,
-        "days_present": 360,
+        "days_present": 361,
         "days_absent": 14,
-        "total_representations": 663
+        "total_representations": 665
       }
     },
     {
@@ -97,9 +97,9 @@
       "stats": {
         "today_count": 6,
         "avg_per_day": 4.54,
-        "days_present": 374,
+        "days_present": 375,
         "days_absent": 0,
-        "total_representations": 1697
+        "total_representations": 1703
       }
     },
     {
@@ -136,9 +136,9 @@
       "stats": {
         "today_count": 5,
         "avg_per_day": 4.71,
-        "days_present": 374,
+        "days_present": 375,
         "days_absent": 0,
-        "total_representations": 1762
+        "total_representations": 1767
       }
     },
     {
@@ -157,7 +157,7 @@
         "today_count": 3,
         "avg_per_day": 2.6,
         "days_present": 10,
-        "days_absent": 183,
+        "days_absent": 184,
         "total_representations": 26
       }
     },
@@ -171,9 +171,9 @@
       "stats": {
         "today_count": 1,
         "avg_per_day": 1.0,
-        "days_present": 374,
+        "days_present": 375,
         "days_absent": 0,
-        "total_representations": 374
+        "total_representations": 375
       }
     },
     {
@@ -192,7 +192,7 @@
         "today_count": 9,
         "avg_per_day": 7.9,
         "days_present": 10,
-        "days_absent": 183,
+        "days_absent": 184,
         "total_representations": 79
       }
     },
@@ -206,9 +206,9 @@
       "stats": {
         "today_count": 1,
         "avg_per_day": 1.0,
-        "days_present": 374,
+        "days_present": 375,
         "days_absent": 0,
-        "total_representations": 374
+        "total_representations": 375
       }
     },
     {
@@ -221,9 +221,9 @@
       "stats": {
         "today_count": 4,
         "avg_per_day": 2.9,
-        "days_present": 373,
+        "days_present": 374,
         "days_absent": 1,
-        "total_representations": 1081
+        "total_representations": 1085
       }
     },
     {
@@ -237,7 +237,7 @@
         "today_count": 0,
         "avg_per_day": 1.84,
         "days_present": 364,
-        "days_absent": 10,
+        "days_absent": 11,
         "total_representations": 668
       }
     },
@@ -251,9 +251,9 @@
       "stats": {
         "today_count": 1,
         "avg_per_day": 1.14,
-        "days_present": 374,
+        "days_present": 375,
         "days_absent": 0,
-        "total_representations": 425
+        "total_representations": 426
       }
     },
     {
@@ -266,9 +266,9 @@
       "stats": {
         "today_count": 6,
         "avg_per_day": 5.15,
-        "days_present": 373,
+        "days_present": 374,
         "days_absent": 1,
-        "total_representations": 1920
+        "total_representations": 1926
       }
     },
     {
@@ -281,9 +281,9 @@
       "stats": {
         "today_count": 3,
         "avg_per_day": 2.99,
-        "days_present": 340,
+        "days_present": 341,
         "days_absent": 34,
-        "total_representations": 1015
+        "total_representations": 1018
       }
     },
     {
@@ -296,9 +296,9 @@
       "stats": {
         "today_count": 1,
         "avg_per_day": 1.05,
-        "days_present": 267,
+        "days_present": 268,
         "days_absent": 107,
-        "total_representations": 280
+        "total_representations": 281
       }
     },
     {
@@ -311,9 +311,9 @@
       "stats": {
         "today_count": 4,
         "avg_per_day": 3.45,
-        "days_present": 373,
+        "days_present": 374,
         "days_absent": 1,
-        "total_representations": 1287
+        "total_representations": 1291
       }
     },
     {
@@ -326,9 +326,9 @@
       "stats": {
         "today_count": 4,
         "avg_per_day": 3.45,
-        "days_present": 374,
+        "days_present": 375,
         "days_absent": 0,
-        "total_representations": 1290
+        "total_representations": 1294
       }
     }
   ]

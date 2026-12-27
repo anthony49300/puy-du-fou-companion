@@ -1,6 +1,6 @@
 {
   "slug": "le-mystere-de-la-perouse",
-  "updated_at": "2026-12-26T01:12:12",
+  "updated_at": "2026-12-27T14:34:18",
   "durations": {},
   "history": [
     {
@@ -1525,6 +1525,14 @@
     },
     {
       "date": "2026-12-28",
+      "count": 1,
+      "starts": [],
+      "ranges": [
+        "11:00-20:00"
+      ]
+    },
+    {
+      "date": "2026-12-29",
       "count": 1,
       "starts": [],
       "ranges": [
