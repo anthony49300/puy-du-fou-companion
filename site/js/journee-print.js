@@ -15,7 +15,7 @@
   };
 
   var OPTIONS = [
-    { key: "trajets", label: "Temps de trajet entre spectacles" },
+    { key: "trajets", label: "Temps libre entre spectacles (portes comprises)" },
     { key: "cases", label: "Cases à cocher « vu »" },
     { key: "soiree", label: "Séances encore possibles après le dernier spectacle" },
     { key: "notes", label: "Zone de notes" },
@@ -57,10 +57,12 @@
       var nxt = fixed[i + 1];
       if (!nxt || !it.end) return;
       var gap = mins(nxt.start) - mins(it.end);
-      it.next = { minutes: gap, overlap: gap < 0, tight: gap >= 0 && gap < gate };
+      // Temps libre = jusqu'à l'ouverture des portes du suivant.
+      var free = gap - gate;
+      it.next = { minutes: gap, free: free, doors: nxt.doors, overlap: gap < 0, tight: gap >= 0 && free < 0 };
       if (gap < 0) overlaps++;
-      else if (gap < gate) tight++;
-      if (gap > 0 && (!longestGap || gap > longestGap.minutes)) longestGap = { start: it.end, end: nxt.start, minutes: gap };
+      else if (free < 0) tight++;
+      if (free > 0 && (!longestGap || free > longestGap.minutes)) longestGap = { start: it.end, end: nxt.doors, minutes: free };
     });
 
     var withEnd = fixed.filter(function (it) { return it.end; });
@@ -97,7 +99,11 @@
     if (!it.next) return "";
     if (it.next.overlap) return "chevauche le suivant";
     if (it.next.tight) return it.next.minutes + " min — serré";
-    return it.next.minutes + " min libres";
+    if (it.next.free === 0) return "direct aux portes";
+    return freeLabel(it.next.free) + " libre" + (it.next.free > 1 ? "s" : "");
+  }
+  function freeLabel(minutes) {
+    return minutes >= 60 ? PDF.dayPlan.formatDureeHeuresMinutes(minutes) : minutes + " min";
   }
   function nextCls(it) {
     return it.next && (it.next.overlap || it.next.tight) ? " is-tight" : "";
@@ -225,8 +231,9 @@
         var pos = nearEnd ? "right:" + (100 - parseFloat(pct(e))).toFixed(2) + "%;text-align:right" : "left:" + pct(s) + ";max-width:" + limit;
         track += '<div class="pj-show-label ' + lane + '" style="' + pos + '"><b>' + esc(fr(it.start)) + "</b><span>" + esc(it.name) + "</span></div>";
         if (opts.trajets && it.next && it.end) {
-          var ge = mins(timed[i + 1].start);
-          if (ge > e) track += '<div class="pj-gap' + nextCls(it) + '" style="left:' + pct(e) + ";width:" + w(e, ge) + '">' + it.next.minutes + " min</div>";
+          var ge = it.next.free > 0 ? mins(it.next.doors) : mins(timed[i + 1].start);
+          var gl = it.next.free > 0 ? freeLabel(it.next.free) + " libre" + (it.next.free > 1 ? "s" : "") : it.next.minutes + " min";
+          if (ge > e) track += '<div class="pj-gap' + nextCls(it) + '" style="left:' + pct(e) + ";width:" + w(e, ge) + '">' + esc(gl) + "</div>";
         }
       });
     }
