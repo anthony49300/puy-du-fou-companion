@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-28T17:48:10",
+  "updated_at": "2026-12-28T20:26:54",
   "global": {
     "total_spectacles": 19,
-    "total_representations": 9304,
-    "avg_per_day": 48.21,
+    "total_representations": 9315,
+    "avg_per_day": 48.26,
     "min_per_day": {
       "date": "2026-12-18",
       "count": 15
@@ -43,7 +43,7 @@
       {
         "slug": "le-mystere-de-noel",
         "name": "Le Mystère de Noël",
-        "count": 29
+        "count": 32
       },
       {
         "slug": "la-frairie-de-la-toussaint",
@@ -53,7 +53,7 @@
       {
         "slug": "le-noel-du-carillon",
         "name": "Le Noël du Carillon",
-        "count": 88
+        "count": 96
       },
       {
         "slug": "les-noces-de-feu",
@@ -67,7 +67,7 @@
       }
     ],
     "continuous_count": 929,
-    "nocturnal_count": 184
+    "nocturnal_count": 187
   },
   "charts": {
     "representations_per_spectacle": [
@@ -137,7 +137,7 @@
       },
       {
         "name": "Le Noël du Carillon",
-        "count": 88
+        "count": 96
       },
       {
         "name": "La Frairie de la Toussaint",
@@ -145,7 +145,7 @@
       },
       {
         "name": "Le Mystère de Noël",
-        "count": 29
+        "count": 32
       }
     ],
     "spectacles_per_day": [
@@ -919,7 +919,7 @@
       },
       {
         "date": "2026-12-30",
-        "count": 13
+        "count": 15
       }
     ],
     "seasonal_evolution": [
@@ -1693,7 +1693,7 @@
       },
       {
         "date": "2026-12-30",
-        "count": 41
+        "count": 52
       }
     ],
     "hourly_distribution": [
@@ -1707,27 +1707,27 @@
       },
       {
         "hour": "10:00",
-        "count": 1090
+        "count": 1091
       },
       {
         "hour": "11:00",
-        "count": 1249
+        "count": 1250
       },
       {
         "hour": "12:00",
-        "count": 1034
+        "count": 1035
       },
       {
         "hour": "13:00",
-        "count": 612
+        "count": 613
       },
       {
         "hour": "14:00",
-        "count": 899
+        "count": 900
       },
       {
         "hour": "15:00",
-        "count": 971
+        "count": 972
       },
       {
         "hour": "16:00",
@@ -1739,11 +1739,11 @@
       },
       {
         "hour": "18:00",
-        "count": 635
+        "count": 637
       },
       {
         "hour": "19:00",
-        "count": 441
+        "count": 443
       },
       {
         "hour": "20:00",
@@ -1751,7 +1751,7 @@
       },
       {
         "hour": "21:00",
-        "count": 85
+        "count": 86
       },
       {
         "hour": "22:00",
@@ -1803,7 +1803,7 @@
     "bottom_spectacles": [
       {
         "name": "Le Mystère de Noël",
-        "count": 29
+        "count": 32
       },
       {
         "name": "La Frairie de la Toussaint",
@@ -1811,7 +1811,7 @@
       },
       {
         "name": "Le Noël du Carillon",
-        "count": 88
+        "count": 96
       },
       {
         "name": "Les Noces de Feu",
