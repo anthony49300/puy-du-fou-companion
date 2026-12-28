@@ -1,19 +1,19 @@
 {
-  "date": "2026-12-27",
+  "date": "2026-12-28",
   "season": {
     "year": 2026,
     "name": "Saison 2026",
     "start_date": "2026-04-04",
     "end_date": "2027-01-03"
   },
-  "updated_at": "2026-12-27T14:34:17",
+  "updated_at": "2026-12-28T17:48:08",
   "status": "partial",
   "warnings": [
-    "12 représentation(s) saisie(s) à la main pour le 2026-12-27 (voir data/manual_representations.json), en plus de ce qui a été scrapé."
+    "12 représentation(s) saisie(s) à la main pour le 2026-12-28 (voir data/manual_representations.json), en plus de ce qui a été scrapé."
   ],
   "source": {
     "url": "https://www.puydufou.com/france/fr/programme-du-jour",
-    "retrieved_at": "2026-12-25T11:17:53",
+    "retrieved_at": "2026-12-26T01:12:10",
     "program_published_at": null
   },
   "spectacle_count": 15,
