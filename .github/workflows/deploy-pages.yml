@@ -4,7 +4,12 @@ name: Déploiement GitHub Pages
 # réussie, ou manuellement, ou sur un push qui touche le site ou les données
 # exportées (filet de sécurité si le déclenchement explicite échoue).
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      checked_at:
+        description: "Heure de la dernière vérification (remplie par update-programme.yml)."
+        required: false
+        default: ""
   push:
     branches: [master]
     paths:
@@ -28,6 +33,8 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Préparer le répertoire de publication
+        env:
+          CHECKED_AT: ${{ inputs.checked_at }}
         run: |
           mkdir -p _site
           # On reproduit la même structure relative que dans le dépôt
@@ -37,6 +44,9 @@ jobs:
           cp -r site _site/site
           mkdir -p _site/data
           cp -r data/json _site/data/json
+          if [ -n "$CHECKED_AT" ]; then
+            jq -n --arg t "$CHECKED_AT" '{last_checked_at: $t}' > _site/data/json/meta.json
+          fi
 
           # Redirection depuis la racine du site déployé vers site/index.html,
           # pour que l'URL de la Page GitHub ouvre directement l'application.
