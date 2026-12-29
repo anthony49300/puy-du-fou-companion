@@ -68,6 +68,7 @@
 <script src="js/icons.js"></script>
 <script src="js/app.js"></script>
 <script src="js/schedule-stats.js"></script>
+<script src="js/season-story.js"></script>
 <script>
   (function () {
     "use strict";
@@ -233,6 +234,12 @@
         ? '<a class="btn" href="journee.html?date=' + encodeURIComponent(next) + '">Préparer ma visite</a>' +
           '<button type="button" class="btn btn-outline" id="btn-download-reopening-ics">' + PDF.icon("calendar") + " Agenda .ics</button>"
         : "";
+      if (closed.offSeason) {
+        var visites = [];
+        try { visites = (PDF.loadCarnetState() || {}).visites || []; } catch (e) { /* stockage bloqué */ }
+        var myYear = PDF.seasonStory.yearsWithVisits(visites, closed.seasons)[0];
+        if (myYear) actionsHtml += '<a class="btn btn-outline" href="ma-saison.html?annee=' + myYear + '">Revivre ma saison ' + myYear + "</a>";
+      }
       el.innerHTML =
         PDF.reopeningCardHtml(next, openingSeason && openingSeason.end_date >= (next || "") ? openingSeason.end_date : null, actionsHtml) +
         (season
@@ -381,13 +388,13 @@
       .then(function (seasons) {
         var todayStr = PDF.parisDateToday();
         var off = PDF.offSeasonInfo(seasons, todayStr);
-        if (off) return off;
+        if (off) return Object.assign({ seasons: seasons }, off);
         return PDF.fetchDay(PDF.isoDateToday())
           .catch(function (err) { if (err.notFound && err.latest) return err.latest; throw err; })
           .then(function (today) {
             // seasons.json missing: the payload may still say it.
             var fallback = PDF.offSeasonInfo(seasons, todayStr, today);
-            if (fallback) return fallback;
+            if (fallback) return Object.assign({ seasons: seasons }, fallback);
             renderToday(today, seasons);
             return null;
           });
@@ -395,7 +402,7 @@
       .then(function (off) {
         if (!off) return;
         setHeader(PDF.parisDateToday(), true, false);
-        renderClosedDay({ season: off.previous, nextOpening: off.nextOpening, nextSeason: off.next });
+        renderClosedDay({ offSeason: true, seasons: off.seasons, season: off.previous, nextOpening: off.nextOpening, nextSeason: off.next });
       })
       .catch(function (err) {
         PDF.renderErrorMessage(

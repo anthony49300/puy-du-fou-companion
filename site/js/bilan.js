@@ -44,6 +44,7 @@
     document.getElementById("bilan-content").innerHTML =
       "<h2>" + PDF.escapeHtml(recap.season_name || ("Saison " + recap.year)) + "</h2>" +
       '<p class="text-muted">' + PDF.formatDateFR(recap.start_date) + " → " + PDF.formatDateFR(recap.end_date) + "</p>" +
+      '<p><a class="btn btn-outline" href="ma-saison.html?annee=' + recap.year + '">Ma saison ' + recap.year + "</a></p>" +
       banner +
       '<div class="stat-grid">' +
       tile("Spectacles distincts", recap.total_spectacles) +

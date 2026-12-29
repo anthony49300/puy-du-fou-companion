@@ -45,7 +45,7 @@
         <button type="button" class="btn btn-outline" id="btnAddVisit">Ajouter une visite</button>
       </div>
       <p class="text-muted">Cliquez « Modifier » sur une visite pour la modifier en détail, ou directement une case de la grille pour marquer un spectacle vu (un clic = vu, deux = deux fois, trois = efface).</p>
-      <div class="visit-grid-wrap"><table class="visit-grid" id="tblVisites"></table></div>
+      <div class="visit-grid-wrap" tabindex="0" role="region" aria-label="Spectacles vus par visite"><table class="visit-grid" id="tblVisites"></table></div>
 
       <div class="card" id="visitDetailWrap" style="margin-top:1.25rem" hidden>
         <div class="flex-between">
@@ -75,7 +75,8 @@
 
     <!-- ========== Onglet Bilan ========== -->
     <section class="tabpane" id="tab-bilan" role="tabpanel" aria-labelledby="tab-btn-bilan" hidden>
-      <h2>Ma saison en chiffres</h2>
+      <h2>Mes visites en chiffres</h2>
+      <p class="season-select-row" id="bilanSaisons"></p>
       <div class="stat-grid" id="bilanKpis"></div>
 
       <div class="card" style="margin-top:1.25rem">
@@ -161,6 +162,7 @@
 <script src="js/app.js"></script>
 <script src="js/ratings.js"></script>
 <script src="js/carnet-stats.js"></script>
+<script src="js/season-story.js"></script>
 <script src="js/carnet.js"></script>
 </body>
 </html>

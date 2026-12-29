@@ -385,8 +385,18 @@
     }).join("") + "</div>";
   }
 
+  // Un lien vers "Ma saison" par saison visitée.
+  function renderSeasonLinks() {
+    PDF.fetchSeasonsOnce().then(function (seasons) {
+      $("bilanSaisons").innerHTML = PDF.seasonStory.yearsWithVisits(S.visites, seasons).map(function (year) {
+        return '<a class="btn btn-outline" href="ma-saison.html?annee=' + year + '">Ma saison ' + year + "</a>";
+      }).join("");
+    });
+  }
+
   function renderBilan() {
     var st = computeStats();
+    renderSeasonLinks();
     $("bilanKpis").innerHTML = [
       ["Visites", st.vs.length],
       ["Séances", st.seances],
