@@ -122,8 +122,9 @@ jobs:
           git config user.name "Le Crieur du Parc"
           git config user.email "noreply@example.invalid"
           git add data/programmes.db data/json .github/ISSUE_TEMPLATE/horaires.yml
-          if git diff --cached --quiet; then
-            echo "Aucun changement à committer."
+          changed=$(python scripts/data_changed.py)
+          if [ "$changed" = "false" ]; then
+            echo "Programme inchangé : pas de commit."
           else
             git commit -m "Relevé des horaires du $(TZ=Europe/Paris date +'%d/%m/%Y (%Hh%M)')"
             git push
@@ -132,4 +133,7 @@ jobs:
       - name: Déclencher le déploiement GitHub Pages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run deploy-pages.yml --ref "${{ github.ref_name }}"
+        # L'heure de vérification est transmise : elle n'est pas toujours committée.
+        run: |
+          checked_at=$(python -c "import json; print(json.load(open('data/json/meta.json'))['last_checked_at'])")
+          gh workflow run deploy-pages.yml --ref "${{ github.ref_name }}" -f checked_at="$checked_at"

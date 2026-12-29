@@ -527,8 +527,11 @@ Deux workflows dans `.github/workflows/` :
   des 3 jours). Le workflow installe Python, installe
   les dépendances, régénère les JSON, exécute les tests (`pytest`), affiche
   un résumé dans les logs (`$GITHUB_STEP_SUMMARY`), committe
-  `data/programmes.db` et `data/json/**` s'il y a des changements, les
-  pousse, puis déclenche explicitement `deploy-pages.yml`.
+  `data/programmes.db` et `data/json/**` si le programme ou les données ont
+  changé (`scripts/data_changed.py`), les pousse, puis déclenche explicitement
+  `deploy-pages.yml`. Sans changement, pas de commit : l'heure « Vérifié le »
+  est transmise au déploiement, et le journal du passage reste dans l'onglet
+  Actions.
   Il se lance aussi à chaque push sur `master` modifiant un fichier saisi à
   la main (`data/manual_representations.json`, `data/planned_closures.json`,
   `data/known_private_events.json`, `data/known_spectacles.json`,
@@ -625,7 +628,8 @@ Voir les fichiers eux-mêmes pour le détail complet des champs ; résumé :
 - `dates.json` : résumé (nb spectacles/représentations, statut) de chaque
   date active — alimente le calendrier de la page Historique.
 - `meta.json` : `last_checked_at`, fin de la dernière collecte ayant réellement
-  interrogé la source (un simple export ne la change pas)
+  interrogé la source (un simple export ne la change pas) ; la version en
+  ligne peut être plus récente que celle du dépôt
 - `stats.json` : statistiques globales, par saison, et données prêtes à
   l'emploi pour les graphiques Chart.js.
 - `history/{année}/{date}.json` : le détail complet (même format que
