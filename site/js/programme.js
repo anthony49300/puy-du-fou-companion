@@ -17,6 +17,7 @@
     calendar: null, // résolu une fois (voir PDF.fetchCalendarOnce), null si absent
     isProbable: false, // la vue actuelle montre-t-elle une estimation (voir tryProbableProgramme) ?
     probable: null, // dernier résultat de PDF.scheduleStats.probableProgramme (pour re-rendre après un ajout, sans refetch)
+    showGates: {}, // {slug: minutes} portes propres à un spectacle (voir PDF.showGates)
     slotShares: null, // {slug: {"HH:MM": part des jours comparables}} du jour affiché (voir computeSlotShares)
   };
 
@@ -475,14 +476,12 @@
     setTimeout(function () { t.remove(); }, 2600);
   }
 
-  // Marge "portes" du planificateur (Ma journée/Carnet, voir S.gate) : même
-  // réglage partagé, pas une valeur propre à cette page. 30 min par défaut,
-  // comme PDF.carnetEtatInitial().
-  function planGate() {
-    try {
-      var s = PDF.loadCarnetState();
-      return s && s.gate != null ? s.gate : 30;
-    } catch (e) { return 30; }
+  // Portes du planificateur (Ma journée) : mêmes réglages partagés, pas une
+  // valeur propre à cette page.
+  function planGates() {
+    var carnet = null;
+    try { carnet = PDF.loadCarnetState(); } catch (e) { /* stockage indisponible */ }
+    return dayPlan.gateSettings(carnet, state.showGates);
   }
 
   // Autres horaires officiels connus du même spectacle aujourd'hui (hors
@@ -508,7 +507,7 @@
   // marge avec la précédente. Reprend PDF.dayPlan (conflits/marge), partagé
   // avec Ma journée (site/js/journee.js) plutôt qu'une logique propre à
   // cette page.
-  function fixedItemNotes(fixes, conflits, gate, allSlots) {
+  function fixedItemNotes(fixes, conflits, gates, allSlots) {
     return fixes.map(function (it, i) {
       var autreConflit = dayPlan.conflitChevauchementAvec(it, conflits);
       if (autreConflit) {
@@ -519,9 +518,9 @@
         return { kind: "conflict", text: "Chevauche " + autreConflit.name + altText };
       }
       if (it.category === "spectacle_nocturne") return { kind: "night", text: "Spectacle nocturne" };
-      if (i === 0) return { kind: "ok", text: "Portes " + gate + " min avant" };
+      if (i === 0) return { kind: "ok", text: "Portes " + dayPlan.gateFor(it, gates) + " min avant" };
       var marge = dayPlan.margeMinutes(fixes[i - 1], it);
-      var tendu = marge < gate;
+      var tendu = marge < dayPlan.gateFor(it, gates);
       return { kind: tendu ? "warn" : "ok", text: marge + " min " + (tendu ? "pour rejoindre — serré" : "de marge") };
     });
   }
@@ -606,10 +605,10 @@
       return;
     }
 
-    var gate = planGate();
+    var gates = planGates();
     var fixes = dayPlan.itemsFixesTries(items);
-    var conflits = dayPlan.detecterConflits(fixes, gate);
-    var notes = fixedItemNotes(fixes, conflits, gate, allSlots);
+    var conflits = dayPlan.detecterConflits(fixes, gates);
+    var notes = fixedItemNotes(fixes, conflits, gates, allSlots);
     var noteByUid = {};
     fixes.forEach(function (it, i) { noteByUid[it.uid] = notes[i]; });
     var hasOverlap = conflits.some(function (c) { return c.chevauchement; });
@@ -652,7 +651,6 @@
   function resolveConflict(dateStr, fixes, conflits, allSlots) {
     var pair = conflits.filter(function (c) { return c.chevauchement; })[0];
     if (!pair) return;
-    var gate = planGate();
 
     function essaieDeplacer(cible, autres) {
       var alternatives = officialStartsForSlug(allSlots, cible.slug || cible.name, cible.start);
@@ -1275,6 +1273,12 @@
 
     renderDaySelect();
     renderFilterChips();
+
+    // Sans le catalogue, la valeur générale s'applique à tous.
+    PDF.fetchJSON("spectacles.json").then(function (data) {
+      state.showGates = PDF.showGates(data.spectacles);
+      if (state.today && !state.isProbable) renderProgramme();
+    }).catch(function () { /* valeur générale */ });
 
     // "programme.html?date=2026-07-22" présélectionne cette date au lieu
     // d'aujourd'hui (ex: lien "Choisir dans le programme" depuis une

@@ -223,8 +223,10 @@ def compute_spectacle_stats(
 
     today_str = today_paris().isoformat()
     today_count = per_day_count.get(today_str, 0)
+    gate_minutes = normalizer.get_gate_minutes(slug)
 
     return {
+        **({} if gate_minutes is None else {"gate_minutes": gate_minutes}),
         "slug": slug,
         "name": spectacle["name"],
         "category": spectacle["category"],

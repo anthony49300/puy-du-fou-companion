@@ -96,6 +96,16 @@ def get_former_names(slug: str) -> list[str]:
     return list(_load_known_spectacles().get(slug, {}).get("former_names", []))
 
 
+def get_gate_minutes(slug: str) -> Optional[int]:
+    """Minutes entre l'ouverture des portes et le début de la séance, ou
+    None (réglage général du visiteur)."""
+    return _load_known_spectacles().get(slug, {}).get("gate_minutes")
+
+
+def all_gate_minutes() -> dict[str, object]:
+    return {slug: info["gate_minutes"] for slug, info in _load_known_spectacles().items() if "gate_minutes" in info}
+
+
 def all_active_periods() -> dict[str, list[tuple[str, str]]]:
     """{slug: [(from, to), ...]} pour tous les spectacles ayant au moins une
     active_period configurée (les autres, permanents, sont omis) — utilisé

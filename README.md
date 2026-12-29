@@ -388,7 +388,9 @@ reste dans `localStorage` (même clé que l'onglet "Visites" du Carnet, voir
 
 - **En-tête compact** : chips "date" (calendrier, panneau ancré en desktop/
   feuille en mobile) et "formule" (Jour/Après-midi/Soirée), réglages
-  (portes ouvertes) en feuille modale, programme officiel chargé
+  (portes ouvertes : valeur générale, puis par spectacle — `gate_minutes`
+  dans `data/known_spectacles.json`, que le visiteur peut remplacer ; règle
+  unique : `PDF.dayPlan.gateFor`) en feuille modale, programme officiel chargé
   automatiquement dès la date choisie.
 - **Résumé en une ligne** : nombre de spectacles, temps de spectacle total,
   et — distinction volontaire — un **chevauchement réel** (deux séances qui

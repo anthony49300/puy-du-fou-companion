@@ -14,7 +14,7 @@ function items() {
 
 function model(JP, extra) {
   return JP.buildModel(Object.assign({
-    dateStr: "2026-08-15", items: items(), gate: 30, moment: "Jour", printedOn: new Date(2026, 11, 19),
+    dateStr: "2026-08-15", items: items(), gates: 30, moment: "Jour", printedOn: new Date(2026, 11, 19),
   }, extra || {}));
 }
 
@@ -40,7 +40,7 @@ test("buildModel sorts fixed shows and computes doors, gaps and stats", () => {
 
 test("buildModel flags overlaps separately from tight transitions", () => {
   const JP = loadModule("journee-print.js");
-  const m = JP.buildModel({ dateStr: "2026-08-15", gate: 30, items: [
+  const m = JP.buildModel({ dateStr: "2026-08-15", gates: 30, items: [
     { name: "A", start: "10:00", end: "10:40" },
     { name: "B", start: "10:30", end: "11:00" },
   ] });
@@ -89,7 +89,7 @@ test("pocket format prints two copies unless the back side has content", () => {
 
 test("renderHtml escapes show names", () => {
   const JP = loadModule("journee-print.js");
-  const m = JP.buildModel({ dateStr: "2026-08-15", gate: 30, items: [{ name: "<b>x</b>", start: "10:00", end: "10:30" }] });
+  const m = JP.buildModel({ dateStr: "2026-08-15", gates: 30, items: [{ name: "<b>x</b>", start: "10:00", end: "10:30" }] });
   assert.doesNotMatch(JP.renderHtml(m, "frise", {}), /<b>x<\/b>/);
 });
 

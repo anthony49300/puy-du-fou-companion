@@ -76,6 +76,42 @@
    * Plan du jour : tri, conflits
    * -------------------------------------------------------------------- */
 
+  // Minutes entre l'ouverture des portes et le début de la séance. Priorité :
+  // réglage du visiteur pour ce spectacle, valeur du spectacle, réglage
+  // général. `settings` : voir gateSettings, ou un simple nombre de minutes.
+  function gateFor(item, settings) {
+    if (settings == null || typeof settings === "number") return settings || 0;
+    var slug = item && item.slug;
+    if (!slug) return settings.general;
+    var own = validGate(settings.own[slug]);
+    if (own != null) return own;
+    var show = validGate(settings.shows[slug]);
+    return show != null ? show : settings.general;
+  }
+
+  function validGate(value) {
+    return typeof value === "number" && isFinite(value) && value >= 0 ? value : null;
+  }
+
+  // `carnet` : état partagé (`gate`, `gateBySlug` facultatif) ; `shows` :
+  // {slug: minutes} publié avec le catalogue.
+  function gateSettings(carnet, shows) {
+    var general = validGate(carnet && carnet.gate);
+    return { general: general == null ? 30 : general, own: (carnet && carnet.gateBySlug) || {}, shows: shows || {} };
+  }
+
+  // Résumé court : "30 min avant, sauf spectacles courts".
+  function gateSummary(items, settings) {
+    var general = gateFor(null, settings);
+    var others = items.filter(function (it) { return !it.is_continuous && gateFor(it, settings) !== general; });
+    var text = general + " min avant";
+    if (!others.length) return text;
+    var onlyShort = others.every(function (it) {
+      return validGate(settings.own[it.slug]) == null && gateFor(it, settings) < general;
+    });
+    return text + (onlyShort ? ", sauf spectacles courts" : ", sauf réglages par spectacle");
+  }
+
   function itemsFixesTries(items) {
     return items
       .filter(function (it) { return !it.is_continuous && it.start && it.end; })
@@ -92,7 +128,7 @@
       var a = fixes[i], b = fixes[i + 1];
       var finA = PDF.timeToMinutes(a.end);
       var debB = PDF.timeToMinutes(b.start);
-      var portesB = debB - gate;
+      var portesB = debB - gateFor(b, gate);
       if (finA > debB) out.push({ a: a, b: b, chevauchement: true });
       else if (finA > portesB) out.push({ a: a, b: b, chevauchement: false });
     }
@@ -129,12 +165,12 @@
   }
 
   // Deux séances à heure fixe sont compatibles si l'une se termine avant
-  // l'ouverture des portes de l'autre (marge `gate` incluse) — peu importe
-  // laquelle des deux vient en premier.
+  // l'ouverture des portes de l'autre — peu importe laquelle des deux vient
+  // en premier : seules comptent les portes de la seconde.
   function seancesCompatibles(a, b, gate) {
     var avant = a.start <= b.start ? a : b;
     var apres = avant === a ? b : a;
-    return PDF.timeToMinutes(avant.end) <= PDF.timeToMinutes(apres.start) - gate;
+    return PDF.timeToMinutes(avant.end) <= PDF.timeToMinutes(apres.start) - gateFor(apres, gate);
   }
 
   // Chevauchement réel entre deux séances, indépendamment de la marge des
@@ -217,7 +253,7 @@
     var lo = PDF.timeToMinutes(pause.from), hi = PDF.timeToMinutes(pause.to);
     var libreDebut = -Infinity;
     for (var i = 0; i <= choix.length; i++) {
-      var libreFin = i < choix.length ? PDF.timeToMinutes(choix[i].start) - gate : Infinity;
+      var libreFin = i < choix.length ? PDF.timeToMinutes(choix[i].start) - gateFor(choix[i], gate) : Infinity;
       if (Math.min(libreFin, hi) - Math.max(libreDebut, lo) >= pause.minutes) return true;
       if (i < choix.length) libreDebut = PDF.timeToMinutes(choix[i].end);
     }
@@ -245,7 +281,7 @@
     var meilleur = { score: -1, choix: [] };
     debuts.forEach(function (d) {
       var compatibles = fixes.filter(function (s) {
-        return PDF.timeToMinutes(s.end) <= d || PDF.timeToMinutes(s.start) - gate >= d + p.minutes;
+        return PDF.timeToMinutes(s.end) <= d || PDF.timeToMinutes(s.start) - gateFor(s, gate) >= d + p.minutes;
       });
       var r = chercherPlan(compatibles, gate, sansPause);
       if (r.score > meilleur.score) meilleur = r;
@@ -254,11 +290,16 @@
   }
 
   function chercherPlan(fixes, gate, options) {
-    var ecart = gate + (options.margeEnPlus || 0);
-    var seances = fixes.slice().sort(function (a, b) { return a.start.localeCompare(b.start) || a.end.localeCompare(b.end); });
+    var marge = options.margeEnPlus || 0;
+    function ouverture(s) { return PDF.timeToMinutes(s.start) - gateFor(s, gate) - marge; }
+    // Tri par ouverture des portes : avec des portes différentes selon les
+    // spectacles, trier par début ne permettrait plus la recherche dichotomique.
+    var seances = fixes.slice().sort(function (a, b) {
+      return ouverture(a) - ouverture(b) || a.start.localeCompare(b.start) || a.end.localeCompare(b.end);
+    });
     var n = seances.length;
-    var debut = seances.map(function (s) { return PDF.timeToMinutes(s.start); });
-    var fin = seances.map(function (s) { return PDF.timeToMinutes(s.end); });
+    var portes = seances.map(ouverture);
+    var fin = seances.map(function (s) { return PDF.timeToMinutes(s.start) + dureeSeance(s); });
     var valeur = seances.map(function (s) { return valeurSeance(s, options.poids); });
 
     // Un bit par spectacle : l'état "déjà pris" tient dans un entier.
@@ -276,7 +317,7 @@
     // après la fin de j.
     var suivant = fin.map(function (f) {
       var lo = 0, hi = n;
-      while (lo < hi) { var mid = (lo + hi) >> 1; if (debut[mid] - ecart < f) lo = mid + 1; else hi = mid; }
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (portes[mid] < f) lo = mid + 1; else hi = mid; }
       return lo;
     });
 
@@ -458,18 +499,16 @@
    * (avant la première, après la dernière) sont toujours proposés, sans
    * seuil : "Après-midi libre" reste pertinent même pour 15 minutes.
    *
-   * `gateMin` (portes) et `marginMin` (marche à pied, distinct du délai de
-   * portes) s'additionnent : une séance candidate doit laisser au moins
-   * gateMin + marginMin de battement de CHAQUE côté — exactement la même
-   * marge que seancesCompatibles quand marginMin vaut 0 (rétro-compatible
-   * avec le seul réglage "Portes ouvertes" déjà existant).
+   * `gates` (voir gateFor) et `marginMin` (marche à pied, distinct du délai
+   * de portes) s'additionnent : avant la séance candidate comptent SES portes,
+   * après elle celles de la séance suivante — la même règle que
+   * seancesCompatibles quand marginMin vaut 0.
    * -------------------------------------------------------------------- */
   function findFittingShowings(planItems, daySlots, options) {
     options = options || {};
-    var gateMin = options.gateMin || 0;
     var marginMin = options.marginMin || 0;
     var minGapMin = options.minGapMin != null ? options.minGapMin : 20;
-    var buffer = gateMin + marginMin;
+    function buffer(item) { return gateFor(item, options.gates) + marginMin; }
 
     var fixed = itemsFixesTries(planItems || []);
     var candidates = (daySlots || []).filter(function (s) {
@@ -478,15 +517,15 @@
     var plannedStartBySlug = {};
     (planItems || []).forEach(function (it) { if (it.slug && it.start) plannedStartBySlug[it.slug] = it.start; });
 
-    function fits(c, lowerAnchor, upperAnchor) {
-      if (lowerAnchor != null && PDF.timeToMinutes(c.start) - buffer < PDF.timeToMinutes(lowerAnchor)) return false;
-      if (upperAnchor != null && PDF.timeToMinutes(c.end) + buffer > PDF.timeToMinutes(upperAnchor)) return false;
+    function fits(c, lowerAnchor, next) {
+      if (lowerAnchor != null && PDF.timeToMinutes(c.start) - buffer(c) < PDF.timeToMinutes(lowerAnchor)) return false;
+      if (next && PDF.timeToMinutes(c.end) + buffer(next) > PDF.timeToMinutes(next.start)) return false;
       return true;
     }
 
-    function candidatesFitting(lowerAnchor, upperAnchor) {
+    function candidatesFitting(lowerAnchor, next) {
       return candidates
-        .filter(function (c) { return fits(c, lowerAnchor, upperAnchor); })
+        .filter(function (c) { return fits(c, lowerAnchor, next); })
         .map(function (c) {
           var duration = PDF.timeToMinutes(c.end) - PDF.timeToMinutes(c.start);
           if (duration < 0) duration += 24 * 60;
@@ -506,7 +545,7 @@
     gaps.push({
       afterUid: null, beforeUid: fixed[0].uid,
       start: null, end: fixed[0].start, gapMinutes: null,
-      candidates: candidatesFitting(null, fixed[0].start),
+      candidates: candidatesFitting(null, fixed[0]),
     });
 
     for (var i = 0; i < fixed.length - 1; i++) {
@@ -516,7 +555,7 @@
         gaps.push({
           afterUid: a.uid, beforeUid: b.uid,
           start: a.end, end: b.start, gapMinutes: gapMinutes,
-          candidates: candidatesFitting(a.end, b.start),
+          candidates: candidatesFitting(a.end, b),
         });
       }
     }
@@ -607,7 +646,7 @@
       var fin = it.end || minutesToHHMM(PDF.timeToMinutes(it.start) + 30);
       var description = it.is_continuous
         ? "Accès en continu."
-        : "Ouverture des portes : " + PDF.formatTimeFR(minutesToHHMM(PDF.timeToMinutes(it.start) - gate)) + ".";
+        : "Ouverture des portes : " + PDF.formatTimeFR(minutesToHHMM(PDF.timeToMinutes(it.start) - gateFor(it, gate))) + ".";
       description += "\nAjouté depuis Mon carnet — Puy du Fou (non officiel).";
 
       lignes.push("BEGIN:VEVENT");
@@ -622,7 +661,7 @@
         lignes.push("BEGIN:VALARM");
         lignes.push("ACTION:DISPLAY");
         lignes.push("DESCRIPTION:Ouverture des portes");
-        lignes.push("TRIGGER:-PT" + Math.max(0, gate) + "M");
+        lignes.push("TRIGGER:-PT" + gateFor(it, gate) + "M");
         lignes.push("END:VALARM");
       }
       lignes.push("END:VEVENT");
@@ -634,6 +673,9 @@
   var dayPlan = {
     realDayToSlots: realDayToSlots,
     probableToSlots: probableToSlots,
+    gateFor: gateFor,
+    gateSettings: gateSettings,
+    gateSummary: gateSummary,
     itemsFixesTries: itemsFixesTries,
     detecterConflits: detecterConflits,
     severiteConflit: severiteConflit,
