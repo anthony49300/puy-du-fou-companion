@@ -510,17 +510,16 @@ python -m http.server 8000
 
 Deux workflows dans `.github/workflows/` :
 
-- **`update-programme.yml`** : déclenché une fois par jour le matin (cron
-  ~09h13 Europe/Paris), et via `workflow_dispatch` (lancement manuel, avec
-  des paramètres `date`/`source` optionnels). Le programme d'aujourd'hui,
+- **`update-programme.yml`** : lancé quatre fois par jour via
+  `workflow_dispatch`, avec des paramètres `date`/`source` optionnels. Le
+  programme d'aujourd'hui,
   demain ET après-demain sont déjà publiés à cette heure-là en pratique
   (`timelineSchedule.dates_open`), donc ce seul run couvre **les 3 jours**
   (`collect-daily`, voir "Lancer une collecte" plus haut). `collect-daily`
   ne recollecte chaque jour que s'il est encore inconnu : en régime stable,
   seul "après-demain" (le nouveau jour de la fenêtre) l'est réellement —
   "aujourd'hui"/"demain" ne redeviennent utiles à recollecter que si un run
-  précédent a été manqué (ex: cron GitHub Actions retardé au point de
-  sauter un jour). Aucune réécriture/commit inutile n'a lieu quand rien n'a
+  précédent a été manqué. Aucune réécriture/commit inutile n'a lieu quand rien n'a
   changé (voir `exporter._write_json`, qui ignore les horodatages pour
   décider si un fichier JSON a réellement changé). Avec une date précisée
   dans `workflow_dispatch`, seule cette date est recollectée (pas le combo
@@ -787,8 +786,6 @@ touchant le site et conserve les captures d'écran ; elles ne sont pas comparée
 - **`data/calendar.json` maintenu à la main** : voir "Distribution horaire
   et programme probable" ci-dessus — pas de calcul automatique des vacances
   scolaires/jours fériés, à mettre à jour chaque saison.
-- **Une exécution cron par jour** (le matin) ne garantit pas une fraîcheur
-  à la minute (l'heure réelle de déclenchement d'un cron GitHub Actions
-  peut varier de plusieurs heures selon la charge de la plateforme) :
+- **Quatre relevés par jour** ne garantissent pas une fraîcheur à la minute :
   utilisez `workflow_dispatch` pour forcer une collecte immédiate si
   besoin.
