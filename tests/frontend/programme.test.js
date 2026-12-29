@@ -95,3 +95,47 @@ test("mergeContinuousByShow merges several ranges of the same show into one row"
   ]);
   assert.strictEqual(groups[1].ranges.length, 1);
 });
+
+/* gridBlockState: plan membership and overlap are two separate facts. */
+function planItem(name, start, end, opts) {
+  return Object.assign({ slug: name, name: name, start: start, end: end, is_continuous: false }, opts || {});
+}
+
+test("gridBlockState: planned showing without overlap is myday", () => {
+  const p = loadModule("programme.js");
+  assert.strictEqual(p.gridBlockState(slot("a", "10:00", "10:30"), [planItem("a", "10:00", "10:30")], true, 500), "myday");
+});
+
+test("gridBlockState: two planned showings overlapping each other are both conflicts", () => {
+  const p = loadModule("programme.js");
+  const plan = [planItem("a", "10:00", "10:30"), planItem("b", "10:15", "10:45")];
+  assert.strictEqual(p.gridBlockState(slot("a", "10:00", "10:30"), plan, true, 500), "conflict");
+  assert.strictEqual(p.gridBlockState(slot("b", "10:15", "10:45"), plan, true, 500), "conflict");
+});
+
+test("gridBlockState: unplanned showing overlapping the plan is incompatible, or past once finished", () => {
+  const p = loadModule("programme.js");
+  const plan = [planItem("a", "10:00", "10:30")];
+  assert.strictEqual(p.gridBlockState(slot("b", "10:15", "10:45"), plan, true, 500), "incompatible");
+  assert.strictEqual(p.gridBlockState(slot("b", "10:15", "10:45"), plan, true, 645), "past");
+  assert.strictEqual(p.gridBlockState(slot("b", "10:15", "10:45"), plan, false, null), "incompatible");
+});
+
+test("gridBlockState: anything else is neutral, including back-to-back showings", () => {
+  const p = loadModule("programme.js");
+  assert.strictEqual(p.gridBlockState(slot("b", "10:30", "11:00"), [planItem("a", "10:00", "10:30")], true, 500), "neutral");
+});
+
+test("gridBlockState: continuous access never creates a conflict", () => {
+  const p = loadModule("programme.js");
+  const plan = [planItem("a", "10:00", "10:30"), planItem("c", "09:00", "18:00", { is_continuous: true })];
+  assert.strictEqual(p.gridBlockState(slot("a", "10:00", "10:30"), plan, true, 500), "myday");
+  assert.strictEqual(p.gridBlockState(slot("c", "09:00", "18:00", { is_continuous: true }), plan, true, 500), "myday");
+  assert.strictEqual(p.gridBlockState(slot("d", "09:00", "18:00", { is_continuous: true }), plan, true, 500), "neutral");
+});
+
+test("gridBlockClass keeps finished planned showings recognisable as planned", () => {
+  const p = loadModule("programme.js");
+  assert.strictEqual(p.gridBlockClass("myday", "cat", true), "hgrid-block hgrid-block--myday is-past");
+  assert.strictEqual(p.gridBlockClass("incompatible", "cat", false), "hgrid-block cat hgrid-block--incompatible");
+});

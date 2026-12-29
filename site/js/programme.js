@@ -321,27 +321,44 @@
     return plan ? plan.items.slice() : [];
   }
 
-  // État visuel d'un créneau dans la grille : un conflit avec le plan du
-  // jour prime sur "dans ma journée" (qui prime lui-même sur "passé").
+  function isSameShowing(slot, item) {
+    return (item.slug || item.name) === (slot.spectacle.slug || slot.spectacle.name) && item.start === slot.rep.start;
+  }
+
+  // First planned fixed-time item overlapping this slot (itself excluded).
+  function overlappingPlanItem(slot, planItems) {
+    if (slot.rep.is_continuous) return null;
+    return planItems.filter(function (it) {
+      return !it.is_continuous && !isSameShowing(slot, it) && timeRangesOverlap(slot.rep.start, slot.rep.end, it.start, it.end);
+    })[0] || null;
+  }
+
+  function isSlotFinished(slot, isToday, nowMinutes) {
+    if (!isToday || slot.rep.is_continuous || nowMinutes == null) return false;
+    var end = PDF.timeToMinutes(slot.rep.end);
+    return end != null && end <= nowMinutes;
+  }
+
+  // "conflict" is reserved for planned showings; a showing that merely
+  // overlaps the plan without being in it is "incompatible".
   function gridBlockState(slot, planItems, isToday, nowMinutes) {
-    var key = slot.spectacle.slug || slot.spectacle.name;
-    var conflict = !slot.rep.is_continuous && slot.rep.start && slot.rep.end && planItems.some(function (it) {
-      if ((it.slug || it.name) === key && it.start === slot.rep.start) return false; // lui-même
-      return !it.is_continuous && it.start && it.end && timeRangesOverlap(slot.rep.start, slot.rep.end, it.start, it.end);
-    });
-    if (conflict) return "conflict";
-    var inDay = planItems.some(function (it) { return (it.slug || it.name) === key && it.start === slot.rep.start; });
-    if (inDay) return "myday";
-    if (isToday && !slot.rep.is_continuous && nowMinutes != null) {
-      var end = PDF.timeToMinutes(slot.rep.end);
-      if (end != null && end <= nowMinutes) return "past";
-    }
-    return "neutral";
+    var planned = planItems.some(function (it) { return isSameShowing(slot, it); });
+    var overlaps = !!overlappingPlanItem(slot, planItems);
+    if (planned) return overlaps ? "conflict" : "myday";
+    if (isSlotFinished(slot, isToday, nowMinutes)) return "past";
+    return overlaps ? "incompatible" : "neutral";
+  }
+
+  function gridBlockClass(blockState, categoryClass, finished) {
+    if (blockState === "neutral") return "hgrid-block " + categoryClass;
+    if (blockState === "incompatible") return "hgrid-block " + categoryClass + " hgrid-block--incompatible";
+    var planned = blockState === "myday" || blockState === "conflict";
+    return "hgrid-block hgrid-block--" + blockState + (planned && finished ? " is-past" : "");
   }
 
   // Texte/teinte de la ligne de catégorie sous le nom du spectacle, et
   // classe de teinte par défaut du bloc (avant tout état "ma journée"/
-  // "conflit"/"passé", voir hgridBlockClasses) — propres à cette grille,
+  // "conflit"/"passé", voir gridBlockClass) — propres à cette grille,
   // pas PDF.categoryLabel() (libellés génériques réutilisés ailleurs).
   function hgridCategoryInfo(category) {
     if (category === "spectacle_nocturne") return { label: "Nocturne", cls: "is-night", block: "hgrid-block--night" };
@@ -376,10 +393,17 @@
 
     var ticks = [];
     for (var t = axisStart; t <= axisEnd; t += 60) ticks.push(t);
+    var statesShown = {};
+    slots.forEach(function (s) {
+      if (PDF.timeToMinutes(s.rep.start) != null) statesShown[gridBlockState(s, planItems, isToday, nowMinutes)] = true;
+    });
     var legend =
       '<div class="hgrid-legend">' +
-      '<span class="hgrid-legend-item"><span class="hgrid-legend-swatch hgrid-legend-swatch--myday"></span>Ma journée</span>' +
-      '<span class="hgrid-legend-item"><span class="hgrid-legend-swatch hgrid-legend-swatch--conflict"></span>Conflit</span>' +
+      [["myday", "Ma journée"], ["conflict", "Conflit"], ["incompatible", "Incompatible"]]
+        .filter(function (l) { return l[0] === "myday" || statesShown[l[0]]; })
+        .map(function (l) {
+          return '<span class="hgrid-legend-item"><span class="hgrid-legend-swatch hgrid-legend-swatch--' + l[0] + '"></span>' + l[1] + "</span>";
+        }).join("") +
       "</div>";
     // L'axe horaire EN HAUT de la grille (pas en bas, voir maquette
     // "Programme") : premier/dernier libellé clampés pour rester entièrement
@@ -404,13 +428,14 @@
         var left = ((Math.max(a, axisStart) - axisStart) / span) * 100;
         var width = Math.max(1.2, ((Math.min(bb, axisEnd) - Math.max(a, axisStart)) / span) * 100);
         var overlay = gridBlockState(s, planItems, isToday, nowMinutes);
-        var cls = "hgrid-block " + (overlay === "neutral" ? info.block : "hgrid-block--" + overlay);
+        var cls = gridBlockClass(overlay, info.block, isSlotFinished(s, isToday, nowMinutes));
         var label = s.spectacle.name + ", " + PDF.formatTimeFR(s.rep.start) + (s.rep.end ? "–" + PDF.formatTimeFR(s.rep.end) : "");
+        if (overlay === "incompatible" || overlay === "conflict") label += ", chevauche " + overlappingPlanItem(s, planItems).name;
         return (
           '<button type="button" class="' + cls + '" style="left:' + left + "%;width:" + width + '%" ' +
           'title="' + PDF.escapeHtml(label) + '" aria-label="' + PDF.escapeHtml(label) + '" ' +
           'data-slug="' + PDF.escapeHtml(s.spectacle.slug || "") + '" data-name="' + PDF.escapeHtml(s.spectacle.name) + '" ' +
-          'data-category="' + PDF.escapeHtml(s.spectacle.category || "") + '" data-start="' + s.rep.start + '" data-end="' + (s.rep.end || "") + '"></button>'
+          'data-category="' + PDF.escapeHtml(s.spectacle.category || "") + '" data-start="' + s.rep.start + '" data-end="' + (s.rep.end || "") + '" data-continuous="' + !!s.rep.is_continuous + '"></button>'
         );
       }).join("");
       // Étiquette "14h20" de la ligne "maintenant" sous la DERNIÈRE ligne
@@ -438,7 +463,7 @@
         try { already = PDF.isInPlan(dateStr, slug || name, start); } catch (e) { /* ignore */ }
         try {
           if (already) PDF.removeFromPlan(dateStr, slug || name, start);
-          else PDF.addToPlan(dateStr, { slug: slug, name: name, category: btn.getAttribute("data-category") || null, start: start, end: btn.getAttribute("data-end") || null, is_continuous: false });
+          else PDF.addToPlan(dateStr, { slug: slug, name: name, category: btn.getAttribute("data-category") || null, start: start, end: btn.getAttribute("data-end") || null, is_continuous: btn.getAttribute("data-continuous") === "true" });
         } catch (e) { /* stockage indisponible : ignoré */ }
         renderProgramme();
       });
@@ -1275,6 +1300,8 @@
       groupConsecutiveByStart: groupConsecutiveByStart,
       mergeContinuousByShow: mergeContinuousByShow,
       rareSlotBadgeHtml: rareSlotBadgeHtml,
+      gridBlockState: gridBlockState,
+      gridBlockClass: gridBlockClass,
       _state: state,
     };
   }

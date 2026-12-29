@@ -184,7 +184,7 @@
             '<div class="list-row">' +
             '<span class="list-row-time">' + PDF.formatTimeFR(item.start) + "</span>" +
             '<span class="list-row-main"><span class="list-row-name">' + PDF.escapeHtml(item.name) + "</span>" +
-            (meta ? '<span class="list-row-meta' + (isLast ? " is-warn" : "") + '"> · ' + PDF.escapeHtml(meta) + "</span>" : "") +
+            (meta ? '<span class="list-row-meta' + (isLast ? " is-warn" : "") + '">' + PDF.escapeHtml(meta) + "</span>" : "") +
             "</span>" +
             '<button type="button" class="add-to-day-btn add-to-day-trigger' + (already ? " is-added" : "") + '" ' +
             'data-slug="' + PDF.escapeHtml(item.slug || "") + '" data-name="' + PDF.escapeHtml(item.name) + '" ' +

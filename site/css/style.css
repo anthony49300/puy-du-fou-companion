@@ -879,7 +879,7 @@ main { flex: 1; }
 }
 .list-row:last-child { border-bottom: none; }
 .list-row .list-row-time { font-weight: 600; color: var(--accent-text); min-width: 3.4rem; }
-.list-row .list-row-main { flex: 1; min-width: 0; }
+.list-row .list-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .list-row .list-row-name { font-weight: 600; }
 .list-row .list-row-meta { font-size: 0.8rem; color: var(--muted); }
 .list-row .list-row-meta.is-warn { color: var(--warn); font-weight: 600; }
@@ -1107,7 +1107,7 @@ input[type="text"]:focus, select:focus { border-color: var(--accent-2); outline:
    que rows + axisRow) et assez de marge basse pour l'étiquette "maintenant"
    sous la dernière ligne (voir .hgrid-now-label). */
 .hgrid-wrap { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); overflow-x: auto; }
-.hgrid { min-width: 760px; padding: 1rem 1.125rem 1.75rem; }
+.hgrid { --hatch: repeating-linear-gradient(135deg, var(--muted) 0 1px, transparent 1px 5px); min-width: 760px; padding: 1rem 1.125rem 1.75rem; }
 .hgrid-row { display: grid; grid-template-columns: 210px 1fr; align-items: center; gap: 0.75rem; min-height: 2.5rem; border-bottom: 1px solid var(--line-soft); }
 .hgrid-row:last-child { border-bottom: none; }
 .hgrid-axis { border-bottom-color: var(--line); }
@@ -1124,6 +1124,7 @@ input[type="text"]:focus, select:focus { border-color: var(--accent-2); outline:
 .hgrid-legend-swatch { width: 0.6rem; height: 0.6rem; border-radius: 3px; flex: none; }
 .hgrid-legend-swatch--myday { background: var(--accent-fill); }
 .hgrid-legend-swatch--conflict { background: var(--danger); }
+.hgrid-legend-swatch--incompatible { background: var(--hatch), var(--block); border: 1px dashed var(--muted); }
 .hgrid-tick {
   position: absolute;
   top: 0;
@@ -1153,6 +1154,9 @@ input[type="text"]:focus, select:focus { border-color: var(--accent-2); outline:
 .hgrid-block--past { background: var(--past); border-color: var(--line); }
 .hgrid-block--myday { background: var(--accent-fill); border-color: var(--accent-fill); }
 .hgrid-block--conflict { background: var(--danger); border-color: var(--danger); }
+/* Not in the plan but overlapping it: keeps the category fill underneath. */
+.hgrid-block--incompatible { background-image: var(--hatch); border-style: dashed; border-color: var(--muted); }
+.hgrid-block.is-past { opacity: 0.5; }
 .hgrid-block:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hgrid-now-line { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); opacity: 0.85; }
 /* Étiquette "14h20" : seule la ligne marquée --labeled (la dernière ligne de
