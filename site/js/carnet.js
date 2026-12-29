@@ -228,15 +228,15 @@
         '<tr><td class="visit-date-col">' + PDF.escapeHtml(PDF.formatDateLongFR(v.date)) +
         '<span class="visit-note">' + PDF.escapeHtml(v.moment || "Jour") + "</span>" +
         (v.com ? '<span class="visit-note">' + PDF.escapeHtml(v.com) + "</span>" : "") +
-        ' <button type="button" class="visit-date-link" data-editv="' + vi + '">✏️ Modifier</button>' +
+        ' <button type="button" class="visit-date-link" data-editv="' + vi + '">' + PDF.icon("pencil") + "Modifier</button>" +
         "</td>" +
         cols.map(function (c) {
           var n = v.seen[c.key] || 0;
           var cls = n === 1 ? "is-seen" : n > 1 ? "is-seen-twice" : "";
-          var label = n === 0 ? "" : n === 1 ? "✓" : "×" + n;
-          return '<td class="visit-cell ' + cls + '"><button type="button" data-cell="' + vi + "|" + c.key + '">' + label + "</button></td>";
+          var label = n === 0 ? "" : n === 1 ? PDF.icon("check") : "×" + n;
+          return '<td class="visit-cell ' + cls + '"><button type="button" aria-label="' + PDF.escapeHtml(c.name + seenLabel(n)) + '" data-cell="' + vi + "|" + c.key + '">' + label + "</button></td>";
         }).join("") +
-        '<td class="no-print"><button type="button" class="btn btn-outline" data-delv="' + vi + '" aria-label="Supprimer">✕</button></td></tr>'
+        '<td class="no-print"><button type="button" class="btn btn-outline" data-delv="' + vi + '" aria-label="Supprimer">' + PDF.icon("x") + "</button></td></tr>"
       );
     }).join("") : (
       '<tr><td colspan="' + (cols.length + 2) + '" class="text-muted" style="padding:1.5rem;text-align:center">' +
@@ -292,6 +292,8 @@
     $("visitDetailWrap").hidden = true;
   }
 
+  function seenLabel(n) { return n === 0 ? " : pas vu" : " : vu " + n + " fois"; }
+
   function renderVisitChecklist() {
     var visite = state.currentVisit;
     if (!visite) return;
@@ -299,10 +301,10 @@
     $("visitChecklist").innerHTML = cols.map(function (c) {
       var n = visite.seen[c.key] || 0;
       var cls = n === 1 ? "is-seen" : n > 1 ? "is-seen-twice" : "";
-      var label = n === 0 ? "—" : n === 1 ? "✓" : "×" + n;
+      var label = n === 0 ? "—" : n === 1 ? PDF.icon("check") : "×" + n;
       return (
         '<div class="visit-check-item">' +
-        '<button type="button" class="visit-check-btn ' + cls + '" data-checkkey="' + c.key + '">' + label + "</button>" +
+        '<button type="button" class="visit-check-btn ' + cls + '" aria-label="' + PDF.escapeHtml(c.name + seenLabel(n)) + '" data-checkkey="' + c.key + '">' + label + "</button>" +
         '<span class="visit-check-name">' + PDF.escapeHtml(c.name) + "</span>" +
         "</div>"
       );

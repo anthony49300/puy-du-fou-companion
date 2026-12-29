@@ -230,3 +230,125 @@ test("icsEscape treats null/undefined as an empty string", () => {
   assert.strictEqual(PDF.icsEscape(null), "");
   assert.strictEqual(PDF.icsEscape(undefined), "");
 });
+
+/* ----------------------------------------------------------------------
+ * unusualTodayItems : compared with the same day type within ±21 days
+ * -------------------------------------------------------------------- */
+// `count` weekdays (Mon-Fri) ending the day before `beforeDate`, all with `starts`.
+function weekdays(beforeDate, count, starts) {
+  const days = {};
+  const d = new Date(beforeDate + "T12:00:00Z");
+  while (Object.keys(days).length < count) {
+    d.setUTCDate(d.getUTCDate() - 1);
+    if (d.getUTCDay() % 6 !== 0) days[d.toISOString().slice(0, 10)] = starts;
+  }
+  return days;
+}
+
+function unusualFor(days, todayStarts) {
+  loadModule("schedule-stats.js");
+  const PDF = global.window.PDF;
+  const today = {
+    date: "2026-12-29", // Tuesday
+    spectacles: [{ slug: "show", name: "Show", representations: todayStarts.map((s) => ({ start: s, is_continuous: false })) }],
+  };
+  return PDF.unusualTodayItems(today, { spectacles: { show: { name: "Show", days } } }, null).map((i) => i.kind + "@" + i.time);
+}
+
+test("unusualTodayItems ignores a pattern that only existed in another part of the season", () => {
+  const days = Object.assign(weekdays("2026-08-31", 60, "09:45"), weekdays("2026-12-29", 7, "11:00"));
+  assert.deepStrictEqual(unusualFor(days, ["11:00"]), []);
+});
+
+test("unusualTodayItems reports a genuine anomaly against nearby days", () => {
+  assert.deepStrictEqual(unusualFor(weekdays("2026-12-29", 7, "11:00"), ["18:45"]), ["missing@11:00", "unexpected@18:45"]);
+});
+
+test("unusualTodayItems needs at least 5 comparable days", () => {
+  assert.deepStrictEqual(unusualFor(weekdays("2026-12-29", 4, "11:00"), ["18:45"]), []);
+  assert.strictEqual(unusualFor(weekdays("2026-12-29", 5, "11:00"), ["18:45"]).length, 2);
+});
+
+test("unusualBannerHtml lists at most 3 items under a single title", () => {
+  const PDF = loadModule("app.js");
+  const items = ["18:45", "19:00", "20:00", "21:00"].map((time) => ({ name: "Les Noces de Feu", kind: "unexpected", time }));
+  const html = PDF.unusualBannerHtml(items, "2026-12-29");
+  assert.strictEqual(html.match(/<li>/g).length, 3);
+  assert.match(html, /<li>Les Noces de Feu : séance ajoutée à 18h45<\/li>/);
+  assert.strictEqual(html.match(/Inhabituel aujourd'hui/g).length, 1);
+  assert.match(html, /data-dismiss-unusual/);
+});
+
+/* ----------------------------------------------------------------------
+ * Timestamps (always shown in Paris time) and freshness sentence
+ * -------------------------------------------------------------------- */
+test("formatDateTimeFR shows Paris time in winter and summer, with or without offset", () => {
+  const PDF = loadModule("app.js");
+  assert.strictEqual(PDF.formatDateTimeFR("2026-12-29T20:14:56+00:00"), "29/12/2026 à 21h14");
+  assert.strictEqual(PDF.formatDateTimeFR("2026-12-29T20:14:56"), "29/12/2026 à 21h14");
+  assert.strictEqual(PDF.formatDateTimeFR("2026-07-14T20:14:56"), "14/07/2026 à 22h14");
+  assert.strictEqual(PDF.formatDateTimeFR("2026-07-14T22:14:56+02:00"), "14/07/2026 à 22h14");
+  assert.strictEqual(PDF.formatDateTimeFR("2026-12-31T23:30:00Z"), "01/01/2027 à 00h30");
+});
+
+test("timestamps: a date alone does not shift, an invalid value is not displayed", () => {
+  const PDF = loadModule("app.js");
+  assert.strictEqual(PDF.formatDateTimeFR("2026-12-29"), "29/12/2026");
+  assert.strictEqual(PDF.shortDateTimeFR("2026-07-14"), "14/07");
+  assert.strictEqual(PDF.formatDateTimeFR("n'importe quoi"), "—");
+  assert.strictEqual(PDF.formatDateTimeFR(null), "—");
+});
+
+test("freshnessText combines last check and last change, without repeating the same day", () => {
+  const PDF = loadModule("app.js");
+  const meta = { last_checked_at: "2026-12-29T20:14:56+00:00" };
+  assert.strictEqual(PDF.freshnessText(meta, "2026-12-27T19:16:27"), "Vérifié le 29/12 à 21h14 · programme inchangé depuis le 27/12");
+  assert.strictEqual(PDF.freshnessText(meta, "2026-12-29T02:24:08"), "Vérifié le 29/12 à 21h14");
+  assert.strictEqual(PDF.freshnessText(meta, null), "Vérifié le 29/12 à 21h14");
+});
+
+test("freshnessText never claims a check without meta.json", () => {
+  const PDF = loadModule("app.js");
+  assert.strictEqual(PDF.freshnessText(null, "2026-12-27T19:16:27"), "Programme récupéré le 27/12/2026 à 20h16");
+  assert.strictEqual(PDF.freshnessText(null, null), "");
+});
+
+/* ----------------------------------------------------------------------
+ * Shared UI markup
+ * -------------------------------------------------------------------- */
+test("statusBannerHtml stays silent when all is well and keeps the other states", () => {
+  const PDF = loadModule("app.js");
+  const today = PDF.isoDateToday();
+  assert.strictEqual(PDF.statusBannerHtml("ok", today, true, true), "");
+  assert.strictEqual(PDF.statusBannerHtml("partial", today, true, true), "");
+  assert.match(PDF.statusBannerHtml("ok", "2020-01-01", true, true), /pas celles d'aujourd'hui/);
+  ["error", "stale", "closed_day", "out_of_season", "private_event"].forEach((status) => {
+    assert.match(PDF.statusBannerHtml(status, today, true, true), /<svg class="icon"/, status);
+  });
+});
+
+test("addToDayButtonHtml reflects the plan and escapes names", () => {
+  const PDF = loadModule("app.js");
+  withMemoryLocalStorage();
+  const showing = { slug: "a", name: 'L\'"A"', category: "spectacle", start: "14:00", end: "14:30" };
+  assert.match(PDF.addToDayButtonHtml("2026-12-29", showing), /aria-pressed="false"/);
+  assert.match(PDF.addToDayButtonHtml("2026-12-29", showing), /data-name="L&#39;&quot;A&quot;"/);
+  PDF.addToPlan("2026-12-29", showing);
+  assert.match(PDF.addToDayButtonHtml("2026-12-29", showing), /is-added.*aria-pressed="true"/);
+});
+
+test("the site markup contains no emoji (icons.js instead)", () => {
+  const fs = require("fs");
+  const path = require("path");
+  const site = path.join(__dirname, "..", "..", "site");
+  const files = fs.readdirSync(site).filter((f) => f.endsWith(".html")).map((f) => path.join(site, f))
+    .concat(fs.readdirSync(path.join(site, "js")).map((f) => path.join(site, "js", f)));
+  // ☐ is allowed: checkbox of the plain-text export.
+  const emoji = /[\u{1F000}-\u{1FFFF}\u2139\u231A-\u23FF\u2600-\u260F\u2611-\u27BF\u2B00-\u2BFF]/u;
+  files.forEach((file) => {
+    fs.readFileSync(file, "utf-8").split("\n").forEach((line, i) => {
+      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+      assert.ok(!emoji.test(line.replace(/☐/g, "")), path.basename(file) + ":" + (i + 1));
+    });
+  });
+});

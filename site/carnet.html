@@ -28,7 +28,7 @@
 <main>
   <div class="container">
     <section class="page-hero">
-      <h1>🗂️ Mon carnet</h1>
+      <h1>Mon carnet</h1>
       <p class="lede">Gardez le carnet des spectacles vus au fil de vos visites, et suivez la rentabilité de votre pass. Tout reste enregistré dans <strong>ce navigateur uniquement</strong> — rien n'est envoyé ni stocké sur le serveur.</p>
     </section>
 
@@ -44,13 +44,13 @@
         <h2>Mes visites</h2>
         <button type="button" class="btn btn-outline" id="btnAddVisit">Ajouter une visite</button>
       </div>
-      <p class="text-muted">Cliquez « ✏️ » sur une visite pour la modifier en détail, ou directement une case de la grille pour marquer un spectacle vu (un clic = vu, deux = deux fois, trois = efface).</p>
+      <p class="text-muted">Cliquez « Modifier » sur une visite pour la modifier en détail, ou directement une case de la grille pour marquer un spectacle vu (un clic = vu, deux = deux fois, trois = efface).</p>
       <div class="visit-grid-wrap"><table class="visit-grid" id="tblVisites"></table></div>
 
       <div class="card" id="visitDetailWrap" style="margin-top:1.25rem" hidden>
         <div class="flex-between">
           <h3 class="mt-0" id="visitDetailTitle">Visite</h3>
-          <button type="button" class="btn btn-outline" id="btnCloseVisitDetail">Fermer ✕</button>
+          <button type="button" class="btn btn-outline" id="btnCloseVisitDetail"><span class="btn-icon" data-icon="x"></span>Fermer</button>
         </div>
         <div class="season-select-row">
           <label for="visitDate">Date
@@ -133,12 +133,12 @@
       </div>
     </section>
 
-    <div class="decorative-rule">⚜ ⚜ ⚜</div>
+    <div class="decorative-rule" aria-hidden="true"></div>
 
     <section class="section no-print">
       <h2>Sauvegarde</h2>
       <div class="status-banner status-ok">
-        <span aria-hidden="true">🔒</span>
+        <span data-icon="lock"></span>
         <span>Données 100% locales : elles ne quittent jamais votre appareil, y compris votre journée composée dans <a href="journee.html">Ma journée</a>. Pensez à <strong>exporter</strong> une sauvegarde de temps en temps si vous changez de navigateur ou d'appareil.</span>
       </div>
       <p class="text-muted">Vider le cache ou naviguer en mode privé effacerait ces données. Exportez régulièrement une sauvegarde.</p>

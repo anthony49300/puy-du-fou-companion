@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date as date_cls
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo
 
@@ -119,8 +119,18 @@ class ParseResult:
 
 
 def now_iso() -> str:
-    """Horodatage ISO 8601 avec secondes, sans dépendre du fuseau système."""
-    return datetime.now().isoformat(timespec="seconds")
+    """Horodatage ISO 8601 en UTC, décalage explicite ("...T20:14:56+00:00").
+
+    Les valeurs enregistrées avant ce format n'ont pas de décalage : voir
+    parse_timestamp avant de comparer ou trier."""
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def parse_timestamp(value: str) -> datetime:
+    """Horodatage avec ou sans décalage -> datetime UTC (sans décalage = UTC,
+    l'horloge des runners qui ont produit les anciennes valeurs)."""
+    parsed = datetime.fromisoformat(value)
+    return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
 
 
 def today_paris() -> date_cls:

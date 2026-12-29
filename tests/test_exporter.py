@@ -616,3 +616,31 @@ def test_former_names_are_exposed_and_resolved(tmp_path, monkeypatch):
         assert normalizer.resolve_spectacle("FRAIRIE 2025").slug == "la-frairie"
     finally:
         normalizer._build_alias_index.cache_clear()
+
+
+def _log(conn, status, finished_at):
+    log_id = database.log_collection_start(conn, "https://example.test")
+    conn.execute(
+        "UPDATE collection_logs SET finished_at = ?, status = ? WHERE id = ?", (finished_at, status, log_id)
+    )
+
+
+def test_export_meta_uses_latest_real_check_across_old_and_new_formats(conn, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "META_JSON", tmp_path / "meta.json")
+    _log(conn, "success", "2026-12-29T19:00:00")
+    _log(conn, "no_change", "2026-12-29T21:14:56+01:00")  # = 20:14:56 UTC, plus récent
+    _log(conn, "error", "2026-12-29T22:00:00+00:00")
+    _log(conn, "out_of_season", "2026-12-29T23:00:00+00:00")
+    exporter.export_meta(conn)
+    assert json.loads(config.META_JSON.read_text(encoding="utf-8")) == {"last_checked_at": "2026-12-29T20:14:56+00:00"}
+
+
+def test_export_meta_is_untouched_by_a_plain_export(conn, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "META_JSON", tmp_path / "meta.json")
+    assert exporter.export_meta(conn) is None
+    assert not config.META_JSON.exists()
+    _log(conn, "success", "2026-12-29T19:00:00")
+    exporter.export_meta(conn)
+    before = config.META_JSON.read_bytes()
+    exporter.export_meta(conn)
+    assert config.META_JSON.read_bytes() == before

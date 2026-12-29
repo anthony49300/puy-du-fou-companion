@@ -121,16 +121,10 @@
 
   function addButtonHtml(slot) {
     if (slot.rep.is_continuous || !slot.rep.start || !state.today) return "";
-    var already = false;
-    try { already = PDF.isInPlan(state.today.date, slot.spectacle.slug || slot.spectacle.name, slot.rep.start); } catch (e) { /* ignore */ }
-    return (
-      '<button type="button" class="add-to-day-btn add-to-day-trigger' + (already ? " is-added" : "") + '" ' +
-      'data-slug="' + PDF.escapeHtml(slot.spectacle.slug || "") + '" data-name="' + PDF.escapeHtml(slot.spectacle.name) + '" ' +
-      'data-category="' + PDF.escapeHtml(slot.spectacle.category || "") + '" data-start="' + slot.rep.start + '" data-end="' + (slot.rep.end || "") + '" ' +
-      'aria-label="' + (already ? "Déjà dans ma journée" : "Ajouter à ma journée") + '" aria-pressed="' + already + '">' +
-      PDF.icon(already ? "check" : "plus") +
-      "</button>"
-    );
+    return PDF.addToDayButtonHtml(state.today.date, {
+      slug: slot.spectacle.slug, name: slot.spectacle.name, category: slot.spectacle.category,
+      start: slot.rep.start, end: slot.rep.end,
+    });
   }
 
   // Un seul horaire affiché par groupe de lignes consécutives qui partagent
@@ -321,27 +315,44 @@
     return plan ? plan.items.slice() : [];
   }
 
-  // État visuel d'un créneau dans la grille : un conflit avec le plan du
-  // jour prime sur "dans ma journée" (qui prime lui-même sur "passé").
+  function isSameShowing(slot, item) {
+    return (item.slug || item.name) === (slot.spectacle.slug || slot.spectacle.name) && item.start === slot.rep.start;
+  }
+
+  // First planned fixed-time item overlapping this slot (itself excluded).
+  function overlappingPlanItem(slot, planItems) {
+    if (slot.rep.is_continuous) return null;
+    return planItems.filter(function (it) {
+      return !it.is_continuous && !isSameShowing(slot, it) && timeRangesOverlap(slot.rep.start, slot.rep.end, it.start, it.end);
+    })[0] || null;
+  }
+
+  function isSlotFinished(slot, isToday, nowMinutes) {
+    if (!isToday || slot.rep.is_continuous || nowMinutes == null) return false;
+    var end = PDF.timeToMinutes(slot.rep.end);
+    return end != null && end <= nowMinutes;
+  }
+
+  // "conflict" is reserved for planned showings; a showing that merely
+  // overlaps the plan without being in it is "incompatible".
   function gridBlockState(slot, planItems, isToday, nowMinutes) {
-    var key = slot.spectacle.slug || slot.spectacle.name;
-    var conflict = !slot.rep.is_continuous && slot.rep.start && slot.rep.end && planItems.some(function (it) {
-      if ((it.slug || it.name) === key && it.start === slot.rep.start) return false; // lui-même
-      return !it.is_continuous && it.start && it.end && timeRangesOverlap(slot.rep.start, slot.rep.end, it.start, it.end);
-    });
-    if (conflict) return "conflict";
-    var inDay = planItems.some(function (it) { return (it.slug || it.name) === key && it.start === slot.rep.start; });
-    if (inDay) return "myday";
-    if (isToday && !slot.rep.is_continuous && nowMinutes != null) {
-      var end = PDF.timeToMinutes(slot.rep.end);
-      if (end != null && end <= nowMinutes) return "past";
-    }
-    return "neutral";
+    var planned = planItems.some(function (it) { return isSameShowing(slot, it); });
+    var overlaps = !!overlappingPlanItem(slot, planItems);
+    if (planned) return overlaps ? "conflict" : "myday";
+    if (isSlotFinished(slot, isToday, nowMinutes)) return "past";
+    return overlaps ? "incompatible" : "neutral";
+  }
+
+  function gridBlockClass(blockState, categoryClass, finished) {
+    if (blockState === "neutral") return "hgrid-block " + categoryClass;
+    if (blockState === "incompatible") return "hgrid-block " + categoryClass + " hgrid-block--incompatible";
+    var planned = blockState === "myday" || blockState === "conflict";
+    return "hgrid-block hgrid-block--" + blockState + (planned && finished ? " is-past" : "");
   }
 
   // Texte/teinte de la ligne de catégorie sous le nom du spectacle, et
   // classe de teinte par défaut du bloc (avant tout état "ma journée"/
-  // "conflit"/"passé", voir hgridBlockClasses) — propres à cette grille,
+  // "conflit"/"passé", voir gridBlockClass) — propres à cette grille,
   // pas PDF.categoryLabel() (libellés génériques réutilisés ailleurs).
   function hgridCategoryInfo(category) {
     if (category === "spectacle_nocturne") return { label: "Nocturne", cls: "is-night", block: "hgrid-block--night" };
@@ -376,10 +387,17 @@
 
     var ticks = [];
     for (var t = axisStart; t <= axisEnd; t += 60) ticks.push(t);
+    var statesShown = {};
+    slots.forEach(function (s) {
+      if (PDF.timeToMinutes(s.rep.start) != null) statesShown[gridBlockState(s, planItems, isToday, nowMinutes)] = true;
+    });
     var legend =
       '<div class="hgrid-legend">' +
-      '<span class="hgrid-legend-item"><span class="hgrid-legend-swatch hgrid-legend-swatch--myday"></span>Ma journée</span>' +
-      '<span class="hgrid-legend-item"><span class="hgrid-legend-swatch hgrid-legend-swatch--conflict"></span>Conflit</span>' +
+      [["myday", "Ma journée"], ["conflict", "Conflit"], ["incompatible", "Incompatible"]]
+        .filter(function (l) { return l[0] === "myday" || statesShown[l[0]]; })
+        .map(function (l) {
+          return '<span class="hgrid-legend-item"><span class="hgrid-legend-swatch hgrid-legend-swatch--' + l[0] + '"></span>' + l[1] + "</span>";
+        }).join("") +
       "</div>";
     // L'axe horaire EN HAUT de la grille (pas en bas, voir maquette
     // "Programme") : premier/dernier libellé clampés pour rester entièrement
@@ -404,13 +422,14 @@
         var left = ((Math.max(a, axisStart) - axisStart) / span) * 100;
         var width = Math.max(1.2, ((Math.min(bb, axisEnd) - Math.max(a, axisStart)) / span) * 100);
         var overlay = gridBlockState(s, planItems, isToday, nowMinutes);
-        var cls = "hgrid-block " + (overlay === "neutral" ? info.block : "hgrid-block--" + overlay);
+        var cls = gridBlockClass(overlay, info.block, isSlotFinished(s, isToday, nowMinutes));
         var label = s.spectacle.name + ", " + PDF.formatTimeFR(s.rep.start) + (s.rep.end ? "–" + PDF.formatTimeFR(s.rep.end) : "");
+        if (overlay === "incompatible" || overlay === "conflict") label += ", chevauche " + overlappingPlanItem(s, planItems).name;
         return (
           '<button type="button" class="' + cls + '" style="left:' + left + "%;width:" + width + '%" ' +
           'title="' + PDF.escapeHtml(label) + '" aria-label="' + PDF.escapeHtml(label) + '" ' +
           'data-slug="' + PDF.escapeHtml(s.spectacle.slug || "") + '" data-name="' + PDF.escapeHtml(s.spectacle.name) + '" ' +
-          'data-category="' + PDF.escapeHtml(s.spectacle.category || "") + '" data-start="' + s.rep.start + '" data-end="' + (s.rep.end || "") + '"></button>'
+          'data-category="' + PDF.escapeHtml(s.spectacle.category || "") + '" data-start="' + s.rep.start + '" data-end="' + (s.rep.end || "") + '" data-continuous="' + !!s.rep.is_continuous + '"></button>'
         );
       }).join("");
       // Étiquette "14h20" de la ligne "maintenant" sous la DERNIÈRE ligne
@@ -438,7 +457,7 @@
         try { already = PDF.isInPlan(dateStr, slug || name, start); } catch (e) { /* ignore */ }
         try {
           if (already) PDF.removeFromPlan(dateStr, slug || name, start);
-          else PDF.addToPlan(dateStr, { slug: slug, name: name, category: btn.getAttribute("data-category") || null, start: start, end: btn.getAttribute("data-end") || null, is_continuous: false });
+          else PDF.addToPlan(dateStr, { slug: slug, name: name, category: btn.getAttribute("data-category") || null, start: start, end: btn.getAttribute("data-end") || null, is_continuous: btn.getAttribute("data-continuous") === "true" });
         } catch (e) { /* stockage indisponible : ignoré */ }
         renderProgramme();
       });
@@ -688,14 +707,14 @@
 
     if (allSlots.length === 0) {
       container.innerHTML =
-        '<div class="empty-state"><div class="empty-icon" aria-hidden="true">🌙</div>' +
+        '<div class="empty-state"><div class="empty-icon">' + PDF.icon("moon") + "</div>" +
         "<p>Aucun spectacle programmé ce jour-là.</p></div>";
       renderHourNav([]);
       return;
     }
     if (slots.length === 0) {
       container.innerHTML =
-        '<div class="empty-state"><div class="empty-icon" aria-hidden="true">🔍</div>' +
+        '<div class="empty-state"><div class="empty-icon">' + PDF.icon("search") + "</div>" +
         "<p>Aucune représentation ne correspond à votre recherche ou à ce filtre.</p></div>";
       renderHourNav([]);
       return;
@@ -859,19 +878,6 @@
     loadDay(0);
   }
 
-  // "26/08/2026T08:15:00" -> "26/08 à 08:15" (pas d'année, voir maquette
-  // "Programme" : note de fraîcheur courte sous le titre).
-  function shortDateTimeFR(isoStr) {
-    if (!isoStr) return "";
-    var d = new Date(isoStr);
-    if (isNaN(d.getTime())) return "";
-    var dd = String(d.getDate()).padStart(2, "0");
-    var mm = String(d.getMonth() + 1).padStart(2, "0");
-    var hh = String(d.getHours()).padStart(2, "0");
-    var min = String(d.getMinutes()).padStart(2, "0");
-    return dd + "/" + mm + " à " + hh + ":" + min;
-  }
-
   function updateCustomDateBounds(payload) {
     var input = document.getElementById("custom-date-input");
     if (!input || !payload || !payload.season) return;
@@ -899,7 +905,8 @@
       ? (seasonBanner || PDF.statusBannerHtml(payload.status, payload.date, (payload.representation_count || 0) > 0, offset === 0))
       : "";
     var freshnessEl = document.getElementById("programme-freshness");
-    if (freshnessEl) freshnessEl.textContent = showBigBanner ? "" : "Données du " + shortDateTimeFR(payload.updated_at) + ".";
+    if (showBigBanner) PDF.clearFreshness(freshnessEl);
+    else PDF.renderFreshness(freshnessEl, payload);
     var hasSlots = (payload.spectacles || []).length > 0;
     var filterChips = document.getElementById("category-filter-chips");
     if (filterChips) filterChips.hidden = !hasSlots;
@@ -941,7 +948,7 @@
     document.getElementById("status-banner-slot").innerHTML = "";
     document.getElementById("unusual-banner-slot").innerHTML = "";
     document.getElementById("continuous-gantt-slot").innerHTML = "";
-    document.getElementById("programme-freshness").textContent = "";
+    PDF.clearFreshness(document.getElementById("programme-freshness"));
     var promise = offset === 0
       ? PDF.fetchJSON("today.json")
       : PDF.fetchJSON(PDF.historyJsonPath(dateForOffset(offset)));
@@ -952,7 +959,7 @@
         if (err.notFound && offset > 0) {
           document.getElementById("programme-meta").textContent = "";
           document.getElementById("programme-content").innerHTML =
-            '<div class="empty-state"><div class="empty-icon" aria-hidden="true">🌙</div>' +
+            '<div class="empty-state"><div class="empty-icon">' + PDF.icon("moon") + "</div>" +
             "<p>Programme pas encore publié pour ce jour.</p></div>";
           var filterChips = document.getElementById("category-filter-chips");
           if (filterChips) filterChips.hidden = true;
@@ -978,7 +985,7 @@
     document.getElementById("status-banner-slot").innerHTML = "";
     document.getElementById("unusual-banner-slot").innerHTML = "";
     document.getElementById("continuous-gantt-slot").innerHTML = "";
-    document.getElementById("programme-freshness").textContent = "";
+    PDF.clearFreshness(document.getElementById("programme-freshness"));
     // La vue desktop (grille horaire + volet "Ma journée") ne sait pas
     // encore représenter un programme probable (seule la liste l'affiche,
     // voir renderProbableProgramme) : on la vide plutôt que de laisser un
@@ -1015,7 +1022,7 @@
   function renderProbableUnavailable() {
     document.getElementById("programme-meta").textContent = "";
     document.getElementById("programme-content").innerHTML =
-      '<div class="empty-state"><div class="empty-icon" aria-hidden="true">🌙</div>' +
+      '<div class="empty-state"><div class="empty-icon">' + PDF.icon("moon") + "</div>" +
       "<p>Programme pas encore publié pour ce jour, et aucune estimation n'est disponible.</p></div>";
     var filterChips = document.getElementById("category-filter-chips");
     if (filterChips) filterChips.hidden = true;
@@ -1048,8 +1055,6 @@
     var pct = Math.round(item.confidence * 100);
     var low = item.confidence < 0.5;
     var start = item.starts[0] || null;
-    var already = false;
-    if (start) { try { already = PDF.isInPlan(dateStr, item.slug, start); } catch (e) { /* ignore */ } }
     var metaRowHtml =
       '<div class="prog-row-meta-row"><span class="prog-row-meta' + (low ? " is-last" : "") + '">' +
       (low ? PDF.icon("alert-triangle") + " " : "") + "probable " + pct + "%</span>" +
@@ -1060,11 +1065,7 @@
       '<span class="prog-row-main"><span class="prog-row-name">' + PDF.escapeHtml(item.name) + "</span>" + metaRowHtml + "</span>" +
       '<span class="prog-row-actions">' +
       (start
-        ? '<button type="button" class="add-to-day-btn add-to-day-trigger' + (already ? " is-added" : "") + '" ' +
-          'data-slug="' + PDF.escapeHtml(item.slug) + '" data-name="' + PDF.escapeHtml(item.name) + '" ' +
-          'data-category="' + PDF.escapeHtml(item.category || "") + '" data-start="' + start + '" data-end="" data-estimated="true" ' +
-          'aria-label="' + (already ? "Déjà dans ma journée" : "Ajouter à ma journée (estimation)") + '" aria-pressed="' + already + '">' +
-          PDF.icon(already ? "check" : "plus") + "</button>"
+        ? PDF.addToDayButtonHtml(dateStr, { slug: item.slug, name: item.name, category: item.category, start: start, estimated: true })
         : "") +
       "</span></div>"
     );
@@ -1275,6 +1276,8 @@
       groupConsecutiveByStart: groupConsecutiveByStart,
       mergeContinuousByShow: mergeContinuousByShow,
       rareSlotBadgeHtml: rareSlotBadgeHtml,
+      gridBlockState: gridBlockState,
+      gridBlockClass: gridBlockClass,
       _state: state,
     };
   }

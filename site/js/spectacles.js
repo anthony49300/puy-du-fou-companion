@@ -15,7 +15,8 @@
     selectedSlug: null,
     years: [],
     year: null,
-    todayClosed: false, // voir fetchTodayStatus : "Aujourd'hui : 0" ne veut rien dire un jour de fermeture
+    today: null, // today.json, null si indisponible
+    scheduleIndex: null, // jours joués par spectacle (saison en cours), null si absent
     currentHistory: null, // historique du spectacle actuellement affiché (voir loadSpectacleHistory) — pour un redessin sans refetch (ex: pdf:themechange)
     scheduleDayType: "all", // "all" | "weekday" | "weekend" — filtre "Horaires habituels"
     schedulePeriod: "all", // "all" | "holidays" | "school" | "month:N" | "custom"
@@ -45,30 +46,71 @@
     return list;
   }
 
+  // Is the season on screen the one being played today?
+  function isCurrentSeason() {
+    return !!state.today && state.today.status !== "out_of_season" && PDF.isDataForToday(state.today.date) &&
+      !!state.today.season && state.today.season.year === state.year;
+  }
+
+  // Permanent shows have no active_periods (see data/known_spectacles.json).
+  function isInPeriod(s, dateStr) {
+    if (s.active === false) return false;
+    var periods = s.active_periods || [];
+    return !periods.length || periods.some(function (p) { return p.from <= dateStr && dateStr <= p.to; });
+  }
+
+  function averageLine(s) {
+    if (s.category === "spectacle_immersif") return "Accès continu";
+    var avg = s.stats && s.stats.avg_per_day;
+    if (avg == null) return "";
+    return PDF.formatNumberFR(avg, { maximumFractionDigits: 1 }) + (avg >= 2 ? " séances" : " séance") + " / jour en moyenne";
+  }
+
+  // "6 séances aujourd'hui · prochaine à 16h30"
+  function todayLine(representations, nowMinutes) {
+    var reps = representations || [];
+    if (!reps.length) return "Pas de séance aujourd'hui";
+    var fixed = reps.filter(function (r) { return !r.is_continuous && r.start; });
+    if (!fixed.length) {
+      return "Accès continu aujourd'hui · " + reps.filter(function (r) { return r.start; }).map(function (r) {
+        return PDF.formatTimeFR(r.start) + (r.end ? "–" + PDF.formatTimeFR(r.end) : "");
+      }).join(", ");
+    }
+    var next = fixed.map(function (r) { return r.start; }).sort().filter(function (t) { return PDF.timeToMinutes(t) >= nowMinutes; })[0];
+    return fixed.length + (fixed.length > 1 ? " séances" : " séance") + " aujourd'hui · " +
+      (next ? "prochaine à " + PDF.formatTimeFR(next) : "plus de séance à venir");
+  }
+
+  // Out-of-run show: last day it played, or its next opening.
+  function outOfPeriodLine(s, daysPlayed, dateStr) {
+    var shortDate = function (d) { return d.slice(8, 10) + "/" + d.slice(5, 7); };
+    var last = (daysPlayed || []).filter(function (d) { return d <= dateStr; }).sort().pop();
+    if (last) return "Vu pour la dernière fois le " + shortDate(last);
+    var next = (s.active_periods || []).map(function (p) { return p.from; }).filter(function (d) { return d > dateStr; }).sort()[0];
+    return next ? "À partir du " + shortDate(next) : averageLine(s);
+  }
+
+  function infoLine(s) {
+    if (!isCurrentSeason()) return averageLine(s);
+    var today = state.today.date;
+    if (!isInPeriod(s, today)) {
+      var entry = state.scheduleIndex && state.scheduleIndex.spectacles && state.scheduleIndex.spectacles[s.slug];
+      return outOfPeriodLine(s, entry && Object.keys(entry.days || {}), today);
+    }
+    if (state.today.status === "closed_day") return averageLine(s); // "0 séance" says nothing on a closed day
+    var sp = (state.today.spectacles || []).filter(function (x) { return x.slug === s.slug; })[0];
+    var now = new Date();
+    return todayLine(sp && sp.representations, now.getHours() * 60 + now.getMinutes());
+  }
+
   function renderCard(s) {
-    var stats = s.stats || {};
-    var selectedCls = s.slug === state.selectedSlug ? " is-selected" : "";
-    var inactiveCls = s.active === false ? " is-inactive" : "";
-    // Un jour de fermeture, "Aujourd'hui : 0" ne veut rien dire (0 partout,
-    // sans rapport avec la popularité du spectacle) : on masque la ligne
-    // plutôt que d'afficher un remplaçant ("Fermé") qui prendrait quand
-    // même la place d'une vraie donnée.
-    var todayLabel = state.todayClosed
-      ? ""
-      : "<span>Aujourd'hui : <strong>" + (stats.today_count != null ? stats.today_count : "—") + "</strong></span>";
+    var selected = s.slug === state.selectedSlug;
     return (
-      '<div class="card spectacle-card' + selectedCls + inactiveCls + '" data-slug="' + PDF.escapeHtml(s.slug) + '" tabindex="0" role="button" aria-pressed="' + (s.slug === state.selectedSlug) + '">' +
-      '<div class="spectacle-card-head"><h3>' + PDF.escapeHtml(s.name) + "</h3>" +
-      formerNameMatchHtml(s) +
+      '<div class="card spectacle-card' + (selected ? " is-selected" : "") + '" data-slug="' + PDF.escapeHtml(s.slug) + '" tabindex="0" role="button" aria-pressed="' + selected + '">' +
       PDF.categoryBadgeHtml(s.category) +
-      "</div>" +
-      (s.active === false ? '<span class="badge badge-default">Inactif</span>' : "") +
-      '<div class="spectacle-stats-mini">' +
-      todayLabel +
-      '<span>Moyenne/jour : <strong>' + PDF.formatNumberFR(stats.avg_per_day) + "</strong></span>" +
-      '<span>Jours présents : <strong>' + (stats.days_present != null ? stats.days_present : "—") + "</strong></span>" +
-      '<span>Jours absents : <strong>' + (stats.days_absent != null ? stats.days_absent : "—") + "</strong></span>" +
-      "</div>" +
+      '<h3 class="spectacle-card-name">' + PDF.escapeHtml(s.name) + "</h3>" +
+      formerNameMatchHtml(s) +
+      '<p class="spectacle-card-info">' + PDF.escapeHtml(infoLine(s)) + "</p>" +
       "</div>"
     );
   }
@@ -93,11 +135,21 @@
     var list = filteredSpectacles();
     if (list.length === 0) {
       grid.innerHTML =
-        '<div class="empty-state" style="grid-column:1/-1;"><div class="empty-icon" aria-hidden="true">🔍</div>' +
+        '<div class="empty-state"><div class="empty-icon">' + PDF.icon("search") + "</div>" +
         "<p>Aucun spectacle ne correspond à votre recherche.</p></div>";
       return;
     }
-    grid.innerHTML = list.map(renderCard).join("");
+    var cards = function (items) { return '<div class="spectacle-grid">' + items.map(renderCard).join("") + "</div>"; };
+    if (isCurrentSeason()) {
+      var inPeriod = function (s) { return isInPeriod(s, state.today.date); };
+      var running = list.filter(inPeriod);
+      var out = list.filter(function (s) { return !inPeriod(s); });
+      grid.innerHTML =
+        (running.length ? '<section class="spectacle-group"><h2>À l\'affiche</h2>' + cards(running) + "</section>" : "") +
+        (out.length ? '<section class="spectacle-group is-muted"><h2>Hors période</h2>' + cards(out) + "</section>" : "");
+    } else {
+      grid.innerHTML = cards(list);
+    }
     grid.querySelectorAll(".spectacle-card").forEach(function (card) {
       card.addEventListener("click", function () {
         selectSpectacle(card.getAttribute("data-slug"));
@@ -173,7 +225,7 @@
       '<div class="detail-panel-head">' +
       "<div><h2>" + PDF.escapeHtml(s.name) + "</h2>" + PDF.categoryBadgeHtml(s.category) +
       activePeriodsBadgeHtml(s.active_periods) + formerNamesHtml(s) + "</div>" +
-      '<button type="button" class="btn btn-outline" id="close-detail">Fermer ✕</button>' +
+      '<button type="button" class="btn btn-outline" id="close-detail">' + PDF.icon("x") + "Fermer</button>" +
       "</div>" +
       '<div class="stat-grid">' +
       '<div class="stat-tile"><div class="stat-label">Représentations totales</div><div class="stat-value">' + (stats.total_representations != null ? stats.total_representations : "—") + "</div></div>" +
@@ -783,14 +835,10 @@
     });
   }
 
-  // "Aujourd'hui : 0" sur chaque carte n'a aucun sens un jour de fermeture
-  // (0 partout, sans rapport avec la popularité du spectacle) : on vérifie
-  // le statut du jour une fois, à part du reste (indépendant de la saison
-  // affichée par le sélecteur d'année).
-  function fetchTodayClosedStatus() {
-    return PDF.fetchJSON("today.json")
-      .then(function (today) { state.todayClosed = today.status === "closed_day" || today.status === "out_of_season"; })
-      .catch(function () { state.todayClosed = false; });
+  // Today's programme and the days played this season, both optional.
+  function fetchTodayContext() {
+    return Promise.all([PDF.fetchJSON("today.json").catch(function () { return null; }), PDF.fetchScheduleIndexOnce()])
+      .then(function (results) { state.today = results[0]; state.scheduleIndex = results[1]; });
   }
 
   // Ouvre directement le spectacle désigné par l'ancre de l'URL (lien
@@ -820,13 +868,12 @@
           .sort(function (a, b) { return b - a; });
         state.year = state.years[0] || null;
         renderYearSelect();
-        return loadYear(state.year);
       }),
-      fetchTodayClosedStatus(),
+      fetchTodayContext(),
     ])
+      .then(function () { return loadYear(state.year); })
       .then(function () {
         populateCategoryFilter(); // catégories identiques quelle que soit la saison : une seule fois suffit
-        renderGrid(); // re-rendu : fetchTodayClosedStatus peut avoir résolu après le premier rendu de loadYear
         openFromHash();
       })
       .catch(function (err) {
@@ -844,4 +891,9 @@
   }
 
   document.addEventListener("DOMContentLoaded", init);
+
+  // Exposé pour les tests (tests/frontend/) — no-op dans un navigateur.
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = { isInPeriod: isInPeriod, todayLine: todayLine, averageLine: averageLine, outOfPeriodLine: outOfPeriodLine };
+  }
 })();

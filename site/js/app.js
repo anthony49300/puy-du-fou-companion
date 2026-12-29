@@ -86,17 +86,75 @@
     });
   }
 
-  // ISO datetime ("2026-08-26T08:15:00+02:00") -> "26/08/2026 à 08:15"
+  // ISO date or date-time -> {year, month, day, hour, minute} in Paris time,
+  // or null. No offset means UTC (timestamps written by the older exports);
+  // a date alone is kept as is, without hour.
+  function parseTimestampParis(isoStr) {
+    const str = String(isoStr || "");
+    const dateOnly = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dateOnly) return { year: dateOnly[1], month: dateOnly[2], day: dateOnly[3], hour: null, minute: null };
+    const d = new Date(/(Z|[+-]\d{2}:?\d{2})$/i.test(str) ? str : str + "Z");
+    if (!str || isNaN(d.getTime())) return null;
+    const parts = {};
+    new Intl.DateTimeFormat("fr-FR", {
+      timeZone: "Europe/Paris", hourCycle: "h23",
+      year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    }).formatToParts(d).forEach((p) => { parts[p.type] = p.value; });
+    return parts;
+  }
+
+  function timestampTimeFR(p) {
+    return p.hour == null ? "" : " à " + p.hour + "h" + p.minute;
+  }
+
+  // "2026-08-26T08:15:00+02:00" -> "26/08/2026 à 08h15"
   function formatDateTimeFR(isoStr) {
-    if (!isoStr) return "—";
-    const d = new Date(isoStr);
-    if (isNaN(d.getTime())) return "—";
-    const dd = String(d.getDate()).padStart(2, "0");
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const yyyy = d.getFullYear();
-    const hh = String(d.getHours()).padStart(2, "0");
-    const min = String(d.getMinutes()).padStart(2, "0");
-    return dd + "/" + mm + "/" + yyyy + " à " + hh + ":" + min;
+    const p = parseTimestampParis(isoStr);
+    return p ? p.day + "/" + p.month + "/" + p.year + timestampTimeFR(p) : "—";
+  }
+
+  // Same without the year: "26/08 à 08h15"
+  function shortDateTimeFR(isoStr) {
+    const p = parseTimestampParis(isoStr);
+    return p ? p.day + "/" + p.month + timestampTimeFR(p) : "";
+  }
+
+  // The one freshness sentence of the site. `meta` = meta.json (or null):
+  // only last_checked_at proves the source was queried, so nothing else may
+  // produce "Vérifié".
+  function freshnessText(meta, retrievedAt) {
+    const checked = parseTimestampParis(meta && meta.last_checked_at);
+    const retrieved = parseTimestampParis(retrievedAt);
+    if (!checked) return retrieved ? "Programme récupéré le " + formatDateTimeFR(retrievedAt) : "";
+    const dayKey = (p) => p.year + p.month + p.day;
+    const unchanged = retrieved && dayKey(retrieved) < dayKey(checked);
+    return "Vérifié le " + shortDateTimeFR(meta.last_checked_at) +
+      (unchanged ? " · programme inchangé depuis le " + retrieved.day + "/" + retrieved.month : "");
+  }
+
+  let _metaPromise = null;
+  function fetchMetaOnce() {
+    if (!_metaPromise) _metaPromise = fetchJSON("meta.json").catch(() => null);
+    return _metaPromise;
+  }
+
+  // Fills `el` for a today.json/history payload. Past days are no longer
+  // checked: only their retrieval date is meaningful.
+  function renderFreshness(el, payload) {
+    if (!el) return;
+    el.textContent = "";
+    const retrievedAt = payload && payload.source && payload.source.retrieved_at;
+    const isPast = payload && payload.date < isoDateToday();
+    const token = (el._freshnessToken = {});
+    (isPast ? Promise.resolve(null) : fetchMetaOnce()).then((meta) => {
+      if (el._freshnessToken === token) el.textContent = freshnessText(meta, retrievedAt);
+    });
+  }
+
+  function clearFreshness(el) {
+    if (!el) return;
+    el._freshnessToken = null;
+    el.textContent = "";
   }
 
   // "11:30" ou "11:30:00" -> "11h30"
@@ -372,29 +430,25 @@
     // plus en plus périmée.
     if (checkFreshness && (status === "ok" || status === "partial") && !isDataForToday(dateStr)) {
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🕰️</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("clock") +
         "<span>Dernières données disponibles : " + dateFR +
         " — pas celles d'aujourd'hui (" + formatDateFR(isoDateToday()) +
         "). La collecte automatique n'a pas tourné depuis.</span></div>"
       );
     }
-    if (status === "ok" || status === "partial") {
-      return (
-        '<div class="status-banner status-ok"><span aria-hidden="true">✅</span>' +
-        "<span>Collecte à jour — données du " + dateFR + ".</span></div>"
-      );
-    }
+    // Nothing to report: the freshness line (renderFreshness) is enough.
+    if (status === "ok" || status === "partial") return "";
     if (status === "error") {
       if (hasData) {
         return (
-          '<div class="status-banner status-error"><span aria-hidden="true">⚠️</span>' +
+          '<div class="status-banner status-error">' + PDF.icon("alert-triangle") +
           "<span>Dernière collecte en erreur — affichage des dernières données fiables du " +
           dateFR +
           ".</span></div>"
         );
       }
       return (
-        '<div class="status-banner status-error"><span aria-hidden="true">⏳</span>' +
+        '<div class="status-banner status-error">' + PDF.icon("clock") +
         "<span>Aucune collecte n'a encore été effectuée pour le moment. Revenez après la prochaine " +
         "exécution automatique du programme.</span></div>"
       );
@@ -406,7 +460,7 @@
       // ne sert que si l'appelant utilise statusBannerHtml directement
       // sans passer par seasonClosedBannerHtml.
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🌙</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("moon") +
         "<span>Parc fermé pour la saison — dernières données du " + dateFR + ".</span></div>"
       );
     }
@@ -416,7 +470,7 @@
       // côté backend. À distinguer de "out_of_season" (plage de dates
       // configurée) même si le rendu est volontairement similaire.
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🚧</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("ban") +
         "<span>Le Puy du Fou est fermé le " + dateFR + ".</span></div>"
       );
     }
@@ -425,13 +479,13 @@
       // les appelants qui n'utilisent pas seasonClosedBannerHtml (ex: une
       // date passée consultée sur la page Historique).
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🎪</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("lock") +
         "<span>Le " + dateFR + ", le parc n'est normalement pas ouvert au public à cette période — probable privatisation. Exclu des statistiques officielles.</span></div>"
       );
     }
     if (status === "stale") {
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🕰️</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("clock") +
         "<span>Données potentiellement périmées — dernière mise à jour connue du " +
         dateFR +
         ".</span></div>"
@@ -455,7 +509,7 @@
         ? "Saison terminée — réouverture prévue le " + formatDateLongFR(payload.next_opening) + "."
         : "Saison terminée — date de réouverture pas encore annoncée.";
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🌙</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("moon") +
         "<span>" + escapeHtml(message) + "</span></div>"
       );
     }
@@ -468,7 +522,7 @@
         ? "Fermé le " + formatDateLongFR(payload.date) + " — prochaine ouverture le " + formatDateLongFR(payload.next_opening) + "."
         : "Le Puy du Fou est fermé le " + formatDateLongFR(payload.date) + ".";
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🚧</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("ban") +
         "<span>" + escapeHtml(message) + "</span></div>"
       );
     }
@@ -489,7 +543,7 @@
         ? "Le " + formatDateFR(payload.date) + ", le parc n'est normalement pas ouvert au public à cette période — probable privatisation (événement privé). Programme réel ci-dessous, mais exclu des statistiques officielles."
         : "Le " + formatDateFR(payload.date) + ", le parc est privatisé (événement privé) — aucun programme public n'a été annoncé pour cette date. Exclu des statistiques officielles.";
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🎪</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("lock") +
         "<span>" + escapeHtml(message) + "</span></div>"
       );
     }
@@ -630,7 +684,7 @@
   function buildHeaderHtml(activePage) {
     const isExploreActive = NAV_EXPLORE.some((item) => item.page === activePage);
     const exploreHtml = NAV_EXPLORE.map((item) => exploreItemHtml(item, activePage)).join("");
-    const brandLink = '<a href="index.html" class="brand">' + PDF.icon("castle", "brand-emblem") + '<span class="brand-text">Puy du Fou Companion</span></a>';
+    const brandLink = '<a href="index.html" class="brand" aria-label="Puy du Fou Companion">' + PDF.icon("castle", "brand-emblem") + '<span class="brand-text">Puy du Fou Companion</span></a>';
     const themeBtn = (idSuffix) =>
       '<button type="button" class="icon-btn theme-toggle" id="theme-toggle' + idSuffix + '" ' +
       'aria-label="Basculer le mode sombre / clair" title="Mode sombre / clair"></button>';
@@ -651,7 +705,6 @@
       '<div class="nav-group">' + exploreToggleBtn("-desktop", true) + "</div>" +
       "</nav>" +
       '<div class="header-actions">' +
-      '<span class="freshness-note" id="freshness-note"></span>' +
       themeBtn("-desktop") +
       "</div>" +
       "</div>" +
@@ -710,15 +763,6 @@
     });
   }
 
-  // Texte "Non officiel · données du JJ/MM à HH:MM" du header desktop,
-  // alimenté par chaque page une fois son today.json/stats chargé (le
-  // header, lui, est injecté sans connaître ces données).
-  function setFreshnessNote(dateTimeIso) {
-    const el = document.getElementById("freshness-note");
-    if (!el) return;
-    el.textContent = dateTimeIso ? "Non officiel · données du " + formatDateTimeFR(dateTimeIso) : "Non officiel";
-  }
-
   function injectHeaderFooter(activePage) {
     const headerEl = document.getElementById("site-header");
     const footerEl = document.getElementById("site-footer");
@@ -756,9 +800,8 @@
       toggles.forEach((t) => t.setAttribute("aria-expanded", "false"));
     }
     // `right: 1.25rem` (CSS) suppose que le bouton est collé au bord droit
-    // de .header-inner — faux en desktop dès que la note de fraîcheur (sa
-    // largeur varie selon la page/les données) s'intercale avant le bouton
-    // thème. On recalcule donc l'écart réel au clic plutôt que de fixer une
+    // de .header-inner — faux en desktop, où le bouton thème le suit.
+    // On recalcule donc l'écart réel au clic plutôt que de fixer une
     // valeur CSS qui ne vaudrait que par coïncidence.
     function open(fromToggle) {
       if (fromToggle && fromToggle.id === "nav-explore-toggle-desktop") {
@@ -1055,6 +1098,21 @@
     return true;
   }
 
+  // "+" / "✓" button shared by the home page and the Programme lists.
+  // `showing`: {slug, name, category, start, end, estimated}
+  function addToDayButtonHtml(dateStr, showing) {
+    let already = false;
+    try { already = isInPlan(dateStr, showing.slug || showing.name, showing.start); } catch (e) { /* stockage indisponible */ }
+    const label = already ? "Déjà dans ma journée" : "Ajouter à ma journée" + (showing.estimated ? " (estimation)" : "");
+    return (
+      '<button type="button" class="add-to-day-btn add-to-day-trigger' + (already ? " is-added" : "") + '" ' +
+      'data-slug="' + escapeHtml(showing.slug || "") + '" data-name="' + escapeHtml(showing.name) + '" ' +
+      'data-category="' + escapeHtml(showing.category || "") + '" data-start="' + escapeHtml(showing.start) + '" data-end="' + escapeHtml(showing.end || "") + '" ' +
+      (showing.estimated ? 'data-estimated="true" ' : "") +
+      'aria-label="' + label + '" aria-pressed="' + already + '">' + PDF.icon(already ? "check" : "plus") + "</button>"
+    );
+  }
+
   /* ----------------------------------------------------------------------
    * 8quater. Export .ics (RFC 5545) : utilitaires partagés
    *          carnet.js construit un .ics à plusieurs événements (un par
@@ -1128,9 +1186,7 @@
 
   // `today` = payload today.json. `index`/`calendar` = schedule-index.json/
   // calendar.json (déjà résolus via fetchScheduleIndexOnce/fetchCalendarOnce),
-  // ou null : dans ce cas on ne devine rien, liste vide. Un spectacle avec
-  // moins de 10 jours comparables (saison tout juste commencée) est ignoré :
-  // pas assez de recul pour qualifier un horaire d'"habituel".
+  // ou null : dans ce cas on ne devine rien, liste vide.
   //
   // Itère sur TOUS les spectacles connus de l'index (pas seulement ceux du
   // programme officiel du jour) : un spectacle qui ne joue normalement pas
@@ -1139,6 +1195,13 @@
   // justement le cas le plus "inhabituel" qui soit — il serait invisible
   // si on ne parcourait que today.spectacles (qui, par définition, ne le
   // contient pas).
+  //
+  // Only days of the same type within ±UNUSUAL_WINDOW_DAYS are comparable:
+  // schedules change with the season. This also leaves out ephemeral shows
+  // outside their run, which have no day in the window.
+  const UNUSUAL_WINDOW_DAYS = 21;
+  const UNUSUAL_MIN_DAYS = 5;
+
   function unusualTodayItems(today, index, calendar) {
     if (!today || !index || !index.spectacles || !PDF.scheduleStats) return [];
     const dayType = PDF.scheduleStats.classifyDate(today.date, calendar).dayType;
@@ -1153,19 +1216,12 @@
       const todayStarts = sp
         ? (sp.representations || []).filter((r) => !r.is_continuous && r.start).map((r) => r.start)
         : [];
-      const allDays = PDF.scheduleStats.indexEntryToDays(entry).filter((d) => d.date !== today.date);
-      // Protection spectacles éphémères (même principe que
-      // probableProgramme) : hors de sa période réelle, un spectacle n'a
-      // tout simplement aucune occurrence proche d'aujourd'hui dans
-      // l'index — ne pas le signaler "absent" dans ce cas, ce serait
-      // juste qu'il n'est pas (encore/plus) en saison.
-      const hasRecentOccurrence = allDays.some((d) => {
-        const diffDays = Math.abs((todayDate - parseISODate(d.date)) / 86400000);
-        return diffDays <= 21;
+      const nearbyDays = PDF.scheduleStats.indexEntryToDays(entry).filter((d) => {
+        const diffDays = Math.round(Math.abs(todayDate - parseISODate(d.date)) / 86400000);
+        return diffDays > 0 && diffDays <= UNUSUAL_WINDOW_DAYS;
       });
-      if (!hasRecentOccurrence) return;
-      const filtered = PDF.scheduleStats.filterDays(allDays, calendar, { dayType });
-      if (filtered.length < 10) return;
+      const filtered = PDF.scheduleStats.filterDays(nearbyDays, calendar, { dayType });
+      if (filtered.length < UNUSUAL_MIN_DAYS) return;
       const result = PDF.scheduleStats.unusualToday(todayStarts, filtered);
       const name = (sp && sp.name) || entry.name;
       result.missing.forEach((m) => missing.push({ slug, name, kind: "missing", time: m.time, share: m.share }));
@@ -1182,15 +1238,14 @@
   }
 
   function unusualBannerHtml(items, dateStr) {
-    const lines = items.map((it) => {
-      return it.kind === "missing"
-        ? "pas de séance de " + formatTimeFR(it.time) + " pour " + escapeHtml(it.name) + " aujourd'hui"
-        : "séance de " + formatTimeFR(it.time) + " ajoutée pour " + escapeHtml(it.name) + " aujourd'hui";
+    const lines = items.slice(0, 3).map((it) => {
+      return "<li>" + escapeHtml(it.name) + " : " +
+        (it.kind === "missing" ? "pas de séance à " : "séance ajoutée à ") + formatTimeFR(it.time) + "</li>";
     });
     return (
       '<div class="status-banner status-warn unusual-banner">' +
-      '<span aria-hidden="true">⚠️</span>' +
-      "<span>Inhabituel : " + lines.join(" · ") + ".</span>" +
+      PDF.icon("alert-triangle") +
+      '<div class="unusual-banner-body"><strong>Inhabituel aujourd\'hui</strong><ul>' + lines.join("") + "</ul></div>" +
       '<button type="button" class="icon-btn no-print" data-dismiss-unusual="' + escapeHtml(dateStr) + '" ' +
       'aria-label="Masquer cet avertissement pour aujourd\'hui">' + PDF.icon("x") + "</button>" +
       "</div>"
@@ -1316,7 +1371,7 @@
     const wrap = document.createElement("div");
     wrap.className = "search-input-wrap";
     wrap.innerHTML =
-      '<span class="search-icon" aria-hidden="true">🔎</span>' +
+      '<span class="search-icon">' + PDF.icon("search") + "</span>" +
       '<input type="search" class="search-input" placeholder="' +
       escapeHtml(options.placeholder || "Rechercher un spectacle…") +
       '" aria-label="Rechercher un spectacle">';
@@ -1342,7 +1397,7 @@
    * -------------------------------------------------------------------- */
   function renderErrorMessage(container, message) {
     container.innerHTML =
-      '<div class="empty-state"><div class="empty-icon" aria-hidden="true">🛑</div>' +
+      '<div class="empty-state"><div class="empty-icon">' + PDF.icon("alert-triangle") + "</div>" +
       "<p>" +
       escapeHtml(message) +
       "</p></div>";
@@ -1370,6 +1425,10 @@
     formatDateFR,
     formatDateLongFR,
     formatDateTimeFR,
+    shortDateTimeFR,
+    freshnessText,
+    renderFreshness,
+    clearFreshness,
     formatTimeFR,
     formatNumberFR,
     historyJsonPath,
@@ -1399,7 +1458,6 @@
     renderErrorMessage,
     renderLoading,
     initThemeToggle,
-    setFreshnessNote,
     CARNET_STORAGE_KEY,
     carnetUid,
     loadCarnetState,
@@ -1408,6 +1466,7 @@
     addToPlan,
     isInPlan,
     removeFromPlan,
+    addToDayButtonHtml,
     toggleFavorite,
     isFavorite,
     fetchCalendarOnce,
@@ -1433,5 +1492,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     const page = document.body.getAttribute("data-page") || "";
     injectHeaderFooter(page);
+    // Icons of the static markup: <span data-icon="name"></span>
+    document.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = PDF.icon(el.getAttribute("data-icon")); });
   });
 })(window);

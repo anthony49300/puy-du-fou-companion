@@ -6,7 +6,7 @@ name: Déploiement GitHub Pages
 on:
   workflow_dispatch: {}
   push:
-    branches: [main]
+    branches: [master]
     paths:
       - "site/**"
       - "data/json/**"

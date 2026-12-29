@@ -420,6 +420,7 @@ def test_max_shows_schedulable_picks_non_overlapping_maximum():
 # ---------------------------------------------------------------------------
 
 def test_export_all_produces_valid_json(sample_conn, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "META_JSON", tmp_path / "meta.json")
     monkeypatch.setattr(config, "TODAY_JSON", tmp_path / "today.json")
     monkeypatch.setattr(config, "SPECTACLES_JSON", tmp_path / "spectacles.json")
     monkeypatch.setattr(config, "DATES_JSON", tmp_path / "dates.json")

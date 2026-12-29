@@ -350,7 +350,7 @@
     var record = state.datesMap[dateStr];
     var isClosed = record && (record.status === "closed_day" || record.status === "out_of_season");
     $("jour-closed-banner").innerHTML = isClosed
-      ? '<div class="status-banner status-stale"><span aria-hidden="true">🚧</span><span>Le Puy du Fou est fermé le ' +
+      ? '<div class="status-banner status-stale">' + PDF.icon("ban") + '<span>Le Puy du Fou est fermé le ' +
         PDF.escapeHtml(PDF.formatDateFR(dateStr)) + ".</span></div>"
       : "";
   }
@@ -830,7 +830,7 @@
   function fixedCardHtml(it, conflits) {
     var sev = dayPlan.severiteConflit(it, conflits);
     var autreConflit = sev === "error" ? dayPlan.conflitChevauchementAvec(it, conflits) : null;
-    var cls = "day-card day-card--oneline" +
+    var cls = "day-card" +
       (it.category === "spectacle_nocturne" ? " day-card--night" : "") +
       (autreConflit ? " day-card--danger" : "");
     var dotCls = "day-timeline-dot" + (autreConflit ? " is-danger" : sev === "warn" ? " is-warn" : "");
@@ -852,10 +852,9 @@
       (it.end ? '<span class="card-time-end">' + PDF.escapeHtml(PDF.formatTimeFR(it.end)) + "</span>" : "") + "</div>" +
       '<div class="day-timeline-rail"><span class="' + dotCls + '"></span></div>' +
       '<div class="' + cls + '">' +
-      '<div class="day-card-main"><span class="day-card-name">' + PDF.escapeHtml(it.name) + '</span><div class="day-card-badges">' + badges + "</div></div>" +
+      '<div class="day-card-main"><div class="day-card-title"><span class="day-card-name">' + PDF.escapeHtml(it.name) + "</span>" + badges + "</div>" + gateNote + "</div>" +
       cardMenuHtml(it, { allowSwap: true }) +
       (autreConflit ? '<div class="day-card-conflict">Chevauche ' + PDF.escapeHtml(autreConflit.name) + "</div>" : "") +
-      gateNote +
       swapChipsBlockHtml(it, autoShowSwap) +
       "</div>" +
       "</li>"
@@ -907,10 +906,10 @@
 
   // Toujours déplié (pas de clic pour révéler) : un creux assez grand pour
   // qu'une séance y tienne entièrement mérite de le montrer directement.
+  // Rien à dire sinon : la ligne de marge suffit.
   function gapRowWithAddHereHtml(gap) {
-    var inner = gap.candidates.length
-      ? '<span class="day-gap-addhere-label">' + PDF.escapeHtml(gapLabel(gap)) + " — ça tient :</span>" + gap.candidates.map(fittingCandidateRowHtml).join("")
-      : '<span class="day-gap-addhere-label">Aucune séance ne tient entièrement dans ce créneau (' + PDF.escapeHtml(gapLabel(gap).toLowerCase()) + ").</span>";
+    if (!gap.candidates.length) return "";
+    var inner = '<span class="day-gap-addhere-label">' + PDF.escapeHtml(gapLabel(gap)) + " — ça tient :</span>" + gap.candidates.map(fittingCandidateRowHtml).join("");
     return '<li class="day-gap-row day-gap-row--addhere"><div></div><div></div><div class="day-gap-addhere">' + inner + "</div></li>";
   }
 
@@ -1368,4 +1367,9 @@
   }
 
   document.addEventListener("DOMContentLoaded", init);
+
+  // Exposé pour les tests (tests/frontend/) — no-op dans un navigateur.
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = { gapRowWithAddHereHtml: gapRowWithAddHereHtml, fixedCardHtml: fixedCardHtml };
+  }
 })();

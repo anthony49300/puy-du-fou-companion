@@ -229,7 +229,7 @@
     var panel = document.getElementById("day-detail");
     panel.innerHTML =
       "<h3>" + PDF.formatDateLongFR(dateStr) + "</h3>" +
-      '<div class="status-banner status-stale"><span aria-hidden="true">ℹ️</span><span>' +
+      '<div class="status-banner status-stale">' + PDF.icon("info") + '<span>' +
       PDF.escapeHtml(extraMsg || "Détail non disponible pour cette date dans l'export JSON, seule la vue résumée (dates.json) est affichée.") +
       "</span></div>" +
       '<div class="stat-grid">' +
@@ -358,7 +358,7 @@
     if (!dayData) {
       return (
         '<div class="compare-col"><h4>' + PDF.formatDateFR(dateStr) + "</h4>" +
-        '<div class="status-banner status-stale"><span aria-hidden="true">ℹ️</span><span>Détail indisponible — résumé uniquement.</span></div>' +
+        '<div class="status-banner status-stale">' + PDF.icon("info") + '<span>Détail indisponible — résumé uniquement.</span></div>' +
         "<p>Spectacles : <strong>" + (record.spectacle_count != null ? record.spectacle_count : "—") + "</strong></p>" +
         "<p>Représentations : <strong>" + (record.representation_count != null ? record.representation_count : "—") + "</strong></p>" +
         "</div>"
@@ -405,9 +405,9 @@
         html +=
           '<div class="card" style="margin-top:1rem;"><h4>Différences</h4>' +
           "<p>Spectacles présents le " + PDF.formatDateFR(dateA) + " mais absents le " + PDF.formatDateFR(dateB) + " :</p>" +
-          '<ul class="diff-list">' + (onlyInA.length ? onlyInA.map(function (n) { return "<li>➕ " + PDF.escapeHtml(n) + "</li>"; }).join("") : '<li class="text-muted">Aucun</li>') + "</ul>" +
+          '<ul class="diff-list">' + (onlyInA.length ? onlyInA.map(function (n) { return "<li>" + PDF.icon("plus") + PDF.escapeHtml(n) + "</li>"; }).join("") : '<li class="text-muted">Aucun</li>') + "</ul>" +
           "<p>Spectacles présents le " + PDF.formatDateFR(dateB) + " mais absents le " + PDF.formatDateFR(dateA) + " :</p>" +
-          '<ul class="diff-list">' + (onlyInB.length ? onlyInB.map(function (n) { return "<li>➕ " + PDF.escapeHtml(n) + "</li>"; }).join("") : '<li class="text-muted">Aucun</li>') + "</ul>" +
+          '<ul class="diff-list">' + (onlyInB.length ? onlyInB.map(function (n) { return "<li>" + PDF.icon("plus") + PDF.escapeHtml(n) + "</li>"; }).join("") : '<li class="text-muted">Aucun</li>') + "</ul>" +
           "</div>";
 
         var commonNames = Object.keys(namesA).filter(function (n) { return namesB[n]; }).sort();
@@ -431,7 +431,7 @@
           "</tbody></table></div></div>";
       } else {
         html +=
-          '<div class="status-banner status-stale" style="margin-top:1rem;"><span aria-hidden="true">⚠️</span>' +
+          '<div class="status-banner status-stale" style="margin-top:1rem;">' + PDF.icon("alert-triangle") +
           "<span>Comparaison détaillée (spectacles présents/absents, horaires) limitée : le détail JSON n'est disponible que pour certaines dates. Seuls les chiffres résumés (dates.json) sont fiables pour les dates sans export détaillé.</span></div>";
       }
 

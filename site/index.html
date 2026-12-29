@@ -20,6 +20,7 @@
         <div>
           <p class="label-upper" id="today-date-label">&nbsp;</p>
           <h1 id="today-title">Aujourd'hui</h1>
+          <p class="prog-freshness" id="today-freshness"></p>
         </div>
         <span id="status-pill-slot"></span>
       </div>
@@ -32,30 +33,28 @@
       <div class="card"><div class="skeleton" style="height:9rem;"></div></div>
     </div>
 
-    <p class="text-muted" id="source-line" style="margin-top:1rem"></p>
-
-    <div class="decorative-rule">⚜ ⚜ ⚜</div>
+    <div class="decorative-rule" aria-hidden="true"></div>
 
     <section class="section explore-section">
       <h2>Explorer le site</h2>
       <div class="card-grid explore-grid">
         <a class="card nav-card" href="programme.html">
-          <span class="nav-card-icon" aria-hidden="true">📜</span>
+          <span class="nav-card-icon" data-icon="scroll"></span>
           <h3>Programme du jour</h3>
           <p>Toutes les représentations d'aujourd'hui, triées par heure, avec recherche et filtres.</p>
         </a>
         <a class="card nav-card" href="spectacles.html">
-          <span class="nav-card-icon" aria-hidden="true">🎭</span>
+          <span class="nav-card-icon" data-icon="masks"></span>
           <h3>Spectacles</h3>
           <p>La liste complète des spectacles avec leurs statistiques et leur historique.</p>
         </a>
         <a class="card nav-card" href="statistiques.html">
-          <span class="nav-card-icon" aria-hidden="true">📊</span>
+          <span class="nav-card-icon" data-icon="chart-bar"></span>
           <h3>Statistiques</h3>
           <p>Graphiques et chiffres clés sur l'ensemble de la saison et des saisons passées.</p>
         </a>
         <a class="card nav-card" href="historique.html">
-          <span class="nav-card-icon" aria-hidden="true">📅</span>
+          <span class="nav-card-icon" data-icon="calendar"></span>
           <h3>Historique</h3>
           <p>Un calendrier pour retrouver le programme d'une date passée et comparer deux jours.</p>
         </a>
@@ -137,7 +136,7 @@
         "</div>" +
         '<div class="hero-actions">' +
         (isMyDay
-          ? '<button type="button" class="btn btn-on-primary" disabled>Déjà dans ma journée ✓</button>'
+          ? '<button type="button" class="btn btn-on-primary" disabled>' + PDF.icon("check") + "Déjà dans ma journée</button>"
           : '<button type="button" class="btn btn-on-primary add-to-day-trigger" data-slug="' + PDF.escapeHtml(item.slug || "") + '" ' +
             'data-name="' + PDF.escapeHtml(item.name) + '" data-category="' + PDF.escapeHtml(item.category || "") + '" ' +
             'data-start="' + item.start + '" data-end="' + (item.end || "") + '">Ajouter à ma journée</button>') +
@@ -178,20 +177,13 @@
           var isLast = lastShowingSlugs.indexOf(item.slug) !== -1;
           var dur = durationLabel(item.start, item.end);
           var meta = isLast ? "Dernière séance" + (dur ? " · " + dur : "") : dur;
-          var already = false;
-          try { already = PDF.isInPlan(dateStr, item.slug || item.name, item.start); } catch (e) { /* ignore */ }
           return (
             '<div class="list-row">' +
             '<span class="list-row-time">' + PDF.formatTimeFR(item.start) + "</span>" +
             '<span class="list-row-main"><span class="list-row-name">' + PDF.escapeHtml(item.name) + "</span>" +
-            (meta ? '<span class="list-row-meta' + (isLast ? " is-warn" : "") + '"> · ' + PDF.escapeHtml(meta) + "</span>" : "") +
+            (meta ? '<span class="list-row-meta' + (isLast ? " is-warn" : "") + '">' + PDF.escapeHtml(meta) + "</span>" : "") +
             "</span>" +
-            '<button type="button" class="add-to-day-btn add-to-day-trigger' + (already ? " is-added" : "") + '" ' +
-            'data-slug="' + PDF.escapeHtml(item.slug || "") + '" data-name="' + PDF.escapeHtml(item.name) + '" ' +
-            'data-category="' + PDF.escapeHtml(item.category || "") + '" data-start="' + item.start + '" data-end="' + (item.end || "") + '" ' +
-            'aria-label="' + (already ? "Déjà dans ma journée" : "Ajouter à ma journée") + '" aria-pressed="' + already + '">' +
-            (already ? "✓" : "+") +
-            "</button>" +
+            PDF.addToDayButtonHtml(dateStr, item) +
             "</div>"
           );
         }).join("") +
@@ -375,11 +367,8 @@
           PDF.seasonClosedBannerHtml(today) ||
           PDF.statusBannerHtml(today.status, today.date, (today.representation_count || 0) > 0, true);
 
-        var src = today.source || {};
-        document.getElementById("source-line").textContent = src.retrieved_at
-          ? "Source : programme officiel du Puy du Fou — récupéré le " + PDF.formatDateTimeFR(src.retrieved_at)
-          : "";
-        PDF.setFreshnessNote(src.retrieved_at || today.updated_at);
+        // Elsewhere the stale/error/closed banner already says it.
+        if (isOpen && latestIsToday) PDF.renderFreshness(document.getElementById("today-freshness"), today);
 
         if (isOpen && latestIsToday) {
           renderOpenDay(today);
