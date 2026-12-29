@@ -576,23 +576,43 @@ Voir les fichiers eux-mêmes pour le détail complet des champs ; résumé :
   d'accumuler des milliers de fichiers en vrac dans un seul dossier au fil
   des saisons) — permet à la page Historique d'afficher le programme de
   n'importe quel jour passé.
+- `seasons.json` : dates d'ouverture et creux planifiés de chaque saison.
 - `history/{année}/recap.json` : bilan d'une saison (voir "Saisons" plus
   haut) — provisoire (`final: false`) et mis à jour ~mensuellement tant
   que la saison est en cours, figé (`final: true`) une fois terminée.
 
 ## Ajouter une nouvelle saison
 
-Rien à faire manuellement pour la saison elle-même : dès qu'une collecte
-réussit pour une date appartenant à une nouvelle année, `get_or_create_season`
-crée automatiquement la saison correspondante (`src/database.py`). Les
-données de toutes les saisons restent en base indéfiniment ; les
-statistiques par saison (`compute_stats_by_season`, `compare_seasons`) et
-les graphiques d'évolution en tiennent compte nativement.
+Le passage d'une saison à l'autre se prépare **avant** la fermeture, pour que
+le site annonce la réouverture dès le lendemain du dernier jour :
 
-Pensez en revanche à renseigner ses dates d'ouverture/fermeture dès
-qu'elles sont officielles (`python -m src.main set-season-dates ...`, voir
-"Saisons" plus haut) — sans ça, la collecte continuera de tourner toute
-l'année sans distinguer "parc fermé" d'un vrai échec.
+1. `data/seasons.json` : ajouter l'année avec `start_date` et `end_date`
+   (calendrier de puydufou.com). `end_date` peut tomber en janvier suivant.
+2. `data/planned_closures.json` : le creux d'automne, entre la fin de la
+   saison principale et l'ouverture de Noël.
+3. `data/calendar.json` : vacances scolaires zone B
+   ([data.education.gouv.fr](https://data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire/))
+   et jours fériés.
+4. `data/known_spectacles.json` : une nouvelle plage dans `active_periods`
+   pour **chaque** spectacle qui en a déjà (Toussaint, Noël, mais aussi Le Bal
+   des Oiseaux Fantômes et Le Grand Carillon). Sans elle, la page Spectacles
+   les classe « Hors période » toute la saison. Ajouter les nouveautés une
+   fois leur date connue.
+5. `python -m pytest -q`, puis pousser sur `master` : la collecte se lance.
+
+Rien d'autre à faire :
+
+- une date est rattachée à la saison dont la **plage** la contient, pas à son
+  année : le 2 janvier 2027 appartient à la saison 2026 ;
+- hors saison, `today.json` décrit le jour demandé (aucun spectacle), avec
+  `next_opening` et `last_programme_date` ; le site s'appuie sur
+  `seasons.json` et bascule donc à minuit, sans attendre d'export ;
+- le bilan de la saison terminée est figé au premier export qui suit
+  (`python -m src.main season-recap 2026` pour le régénérer) ;
+- la nouvelle saison apparaît dans les pages dès son premier jour collecté.
+
+Pour vérifier avant l'heure : `python -m src.main export --date 2027-01-04`
+sur une copie du dépôt.
 
 Si vous voulez nommer une saison différemment (ex: "Saison des 30 ans"),
 modifiez la ligne correspondante dans la table `seasons` ou étendez

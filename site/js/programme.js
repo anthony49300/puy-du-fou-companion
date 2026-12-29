@@ -7,7 +7,8 @@
   var dayPlan = PDF.dayPlan;
 
   var state = {
-    today: null,
+    today: null, // payload of the date on screen, null when there is none
+    loadToken: null, // identifies the last request: a late answer for another date is dropped
     query: "",
     filter: "tout", // "tout" | "spectacle" | "spectacle_immersif" | "spectacle_nocturne" | "favoris"
     dayOffset: 0, // 0 = aujourd'hui, 1 = demain, 2 = après-demain ; null si une date libre est choisie
@@ -692,6 +693,7 @@
    * Rendu principal
    * ---------------------------------------------------------------- */
   function renderProgramme() {
+    if (!state.today || state.isProbable) return; // no official programme on screen
     var container = document.getElementById("programme-content");
     var allSlots = buildSlots(state.today);
     var slots = allSlots.filter(slotMatchesFilters);
@@ -878,14 +880,18 @@
     loadDay(0);
   }
 
-  function updateCustomDateBounds(payload) {
+  // Every known season stays reachable, including during the off-season.
+  function updateCustomDateBounds(seasons) {
     var input = document.getElementById("custom-date-input");
-    if (!input || !payload || !payload.season) return;
-    if (payload.season.start_date) input.min = payload.season.start_date;
-    if (payload.season.end_date) input.max = payload.season.end_date;
+    var starts = seasons.map(function (x) { return x.start_date; }).filter(Boolean).sort();
+    var ends = seasons.map(function (x) { return x.end_date; }).filter(Boolean).sort();
+    if (!input) return;
+    if (starts.length) input.min = starts[0];
+    if (ends.length) input.max = ends[ends.length - 1];
   }
 
   function applyPayload(payload, offset) {
+    document.body.classList.remove("no-official-programme");
     state.today = payload;
     state.query = "";
     state.isProbable = false;
@@ -910,7 +916,6 @@
     var hasSlots = (payload.spectacles || []).length > 0;
     var filterChips = document.getElementById("category-filter-chips");
     if (filterChips) filterChips.hidden = !hasSlots;
-    updateCustomDateBounds(payload);
     renderProgramme();
     scheduleAutoRefresh();
     renderUnusualBanner(payload, offset);
@@ -942,104 +947,140 @@
       .catch(function () { /* analytique secondaire : jamais bloquant pour le programme officiel */ });
   }
 
-  function loadDay(offset) {
+  // Empties everything tied to the previous day: nothing of it may stay on
+  // screen next to another date. `listOnly`: no official grid for this day,
+  // the message or estimate then uses the full width (see .no-official-programme).
+  function resetDayView(listOnly) {
+    if (state.refreshTimer) { clearInterval(state.refreshTimer); state.refreshTimer = null; }
+    state.today = null;
+    state.isProbable = false;
+    state.probable = null;
+    ["status-banner-slot", "unusual-banner-slot", "continuous-gantt-slot", "hgrid", "aside-next-slot", "aside-myday-slot"].forEach(function (id) {
+      document.getElementById(id).innerHTML = "";
+    });
+    document.getElementById("programme-meta").textContent = "";
+    PDF.clearFreshness(document.getElementById("programme-freshness"));
+    document.getElementById("category-filter-chips").hidden = true;
+    document.body.classList.toggle("no-official-programme", listOnly);
+    renderHourNav([]);
+  }
+
+  function renderDayMessage(message, extraHtml) {
+    resetDayView(true);
+    document.getElementById("programme-content").innerHTML =
+      '<div class="empty-state"><div class="empty-icon">' + PDF.icon("moon") + "</div><p>" + PDF.escapeHtml(message) + "</p>" + (extraHtml || "") + "</div>";
+  }
+
+  function lastProgrammeLinkHtml(dateStr) {
+    if (!dateStr) return "";
+    var d = PDF.parseISODate(dateStr);
+    return '<a class="btn btn-outline" href="programme.html?date=' + encodeURIComponent(dateStr) + '">Voir le dernier programme (' +
+      PDF.escapeHtml(d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })) + ")</a>";
+  }
+
+  // Off-season day: reopening card only, no list, grid or filter.
+  function renderOffSeason(dateStr, off, isCurrent) {
+    if (!off.nextOpening || off.nextOpening >= PDF.parisDateToday()) {
+      resetDayView(true);
+      var content = document.getElementById("programme-content");
+      var render = function (last) {
+        if (!isCurrent()) return;
+        content.innerHTML = PDF.reopeningCardHtml(off.nextOpening, off.next && off.next.end_date, lastProgrammeLinkHtml(last));
+      };
+      PDF.fetchJSON("today.json").then(PDF.lastProgrammeDate).catch(function () { return null; }).then(render);
+      return;
+    }
+    renderClosedForDate(dateStr); // a past winter: nothing to announce
+  }
+
+  // Shows exactly `dateStr`, whichever control asked for it. `offset`: tab
+  // index, or null for a free date.
+  function showDate(dateStr, offset) {
+    var token = (state.loadToken = {});
+    var isCurrent = function () { return state.loadToken === token; };
+    resetDayView(offset === null);
     document.getElementById("programme-content").innerHTML =
       '<div class="empty-state"><div class="skeleton" style="height:2.4rem;max-width:420px;margin:0 auto;"></div></div>';
-    document.getElementById("status-banner-slot").innerHTML = "";
-    document.getElementById("unusual-banner-slot").innerHTML = "";
-    document.getElementById("continuous-gantt-slot").innerHTML = "";
-    PDF.clearFreshness(document.getElementById("programme-freshness"));
-    var promise = offset === 0
-      ? PDF.fetchJSON("today.json")
-      : PDF.fetchJSON(PDF.historyJsonPath(dateForOffset(offset)));
 
-    return promise
-      .then(function (payload) { applyPayload(payload, offset); })
-      .catch(function (err) {
-        if (err.notFound && offset > 0) {
-          document.getElementById("programme-meta").textContent = "";
-          document.getElementById("programme-content").innerHTML =
-            '<div class="empty-state"><div class="empty-icon">' + PDF.icon("moon") + "</div>" +
-            "<p>Programme pas encore publié pour ce jour.</p></div>";
-          var filterChips = document.getElementById("category-filter-chips");
-          if (filterChips) filterChips.hidden = true;
-          renderHourNav([]);
-          return;
+    return PDF.fetchSeasonsOnce().then(function (seasons) {
+      if (!isCurrent()) return;
+      state.seasons = seasons;
+      updateCustomDateBounds(seasons);
+      var off = PDF.offSeasonInfo(seasons, dateStr);
+      if (off) { renderOffSeason(dateStr, off, isCurrent); return; }
+
+      return PDF.fetchDay(dateStr).then(
+        function (payload) {
+          if (!isCurrent()) return;
+          var fallback = PDF.offSeasonInfo(seasons, dateStr, payload);
+          if (fallback) renderOffSeason(dateStr, fallback, isCurrent);
+          else applyPayload(payload, offset);
+        },
+        function (err) {
+          if (!isCurrent()) return;
+          if (!err.notFound) {
+            resetDayView(true);
+            PDF.renderErrorMessage(
+              document.getElementById("programme-content"),
+              "Impossible de charger le programme (" + err.message + "). Vérifiez votre connexion ou réessayez plus tard."
+            );
+            return;
+          }
+          if (PDF.isInPlannedClosure(seasons, dateStr)) { renderClosedForDate(dateStr); return; }
+          if (offset === 0) { renderTodayMissing(err.latest); return; }
+          if (offset !== null) { renderDayMessage("Programme pas encore publié pour ce jour."); return; }
+          tryProbableProgramme(dateStr, isCurrent);
         }
-        document.getElementById("programme-meta").textContent = "";
-        PDF.renderErrorMessage(
-          document.getElementById("programme-content"),
-          "Impossible de charger le programme (" + err.message + "). Vérifiez votre connexion ou réessayez plus tard."
-        );
-      });
+      );
+    });
   }
+
+  // During the season, today's programme was never collected: say so, and
+  // only link to the last known one.
+  function renderTodayMissing(latest) {
+    renderDayMessage("Programme d'aujourd'hui indisponible pour le moment.", lastProgrammeLinkHtml(PDF.lastProgrammeDate(latest)));
+    if (latest && latest.date !== PDF.isoDateToday()) {
+      document.getElementById("status-banner-slot").innerHTML = PDF.statusBannerHtml("ok", latest.date, true, true);
+    }
+  }
+
+  function loadDay(offset) { return showDate(dateForOffset(offset), offset); }
 
   /* ------------------------------------------------------------------
    * Date libre : programme officiel s'il existe déjà, sinon "programme
    * probable" (voir PDF.scheduleStats.probableProgramme) — jamais pour
    * une date exclue (fermeture/privatisation) ou hors de la saison.
    * ---------------------------------------------------------------- */
-  function loadCustomDate(dateStr) {
-    document.getElementById("programme-content").innerHTML =
-      '<div class="empty-state"><div class="skeleton" style="height:2.4rem;max-width:420px;margin:0 auto;"></div></div>';
-    document.getElementById("status-banner-slot").innerHTML = "";
-    document.getElementById("unusual-banner-slot").innerHTML = "";
-    document.getElementById("continuous-gantt-slot").innerHTML = "";
-    PDF.clearFreshness(document.getElementById("programme-freshness"));
-    // La vue desktop (grille horaire + volet "Ma journée") ne sait pas
-    // encore représenter un programme probable (seule la liste l'affiche,
-    // voir renderProbableProgramme) : on la vide plutôt que de laisser un
-    // autre jour affiché, trompeur, à côté.
-    document.getElementById("hgrid").innerHTML = "";
-    document.getElementById("aside-next-slot").innerHTML = "";
-    document.getElementById("aside-myday-slot").innerHTML = "";
-    var seasonYear = state.today && state.today.season ? state.today.season.year : null;
-    PDF.fetchJSON(PDF.historyJsonPath(dateStr, seasonYear))
-      .then(function (payload) { applyPayload(payload, null); })
-      .catch(function (err) {
-        if (err.notFound) { tryProbableProgramme(dateStr); return; }
-        document.getElementById("programme-meta").textContent = "";
-        PDF.renderErrorMessage(
-          document.getElementById("programme-content"),
-          "Impossible de charger le programme (" + err.message + ")."
-        );
-      });
-  }
+  function loadCustomDate(dateStr) { return showDate(dateStr, null); }
 
-  function tryProbableProgramme(dateStr) {
+  function tryProbableProgramme(dateStr, isCurrent) {
     Promise.all([PDF.fetchScheduleIndexOnce(), PDF.fetchCalendarOnce()])
       .then(function (results) {
+        if (!isCurrent()) return;
         var index = results[0];
         state.calendar = results[1];
         if (!index) { renderProbableUnavailable(); return; }
         var probable = PDF.scheduleStats.probableProgramme(index, state.calendar, dateStr);
-        if (!probable) { renderClosedForDate(dateStr); return; }
+        if (!probable) {
+          // Excluded date = known closure; otherwise the date is simply
+          // beyond what the index covers.
+          if ((index.excluded_dates || []).indexOf(dateStr) !== -1) renderClosedForDate(dateStr);
+          else renderProbableUnavailable();
+          return;
+        }
         renderProbableProgramme(dateStr, probable);
       })
-      .catch(function () { renderProbableUnavailable(); });
+      .catch(function () { if (isCurrent()) renderProbableUnavailable(); });
   }
 
   function renderProbableUnavailable() {
-    document.getElementById("programme-meta").textContent = "";
-    document.getElementById("programme-content").innerHTML =
-      '<div class="empty-state"><div class="empty-icon">' + PDF.icon("moon") + "</div>" +
-      "<p>Programme pas encore publié pour ce jour, et aucune estimation n'est disponible.</p></div>";
-    var filterChips = document.getElementById("category-filter-chips");
-    if (filterChips) filterChips.hidden = true;
-    renderHourNav([]);
+    renderDayMessage("Programme pas encore publié pour ce jour, et aucune estimation n'est disponible.");
   }
 
-  // Date exclue (fermeture, privatisation…) ou hors des bornes connues de
-  // l'index : même traitement visuel qu'un jour officiellement fermé,
-  // sans prétendre savoir LAQUELLE de ces deux raisons s'applique ici
-  // (probableProgramme ne fait pas la différence, voir schedule-stats.js).
   function renderClosedForDate(dateStr) {
-    document.getElementById("programme-meta").textContent = "";
+    resetDayView(true);
     document.getElementById("status-banner-slot").innerHTML = PDF.statusBannerHtml("closed_day", dateStr, false, false);
     document.getElementById("programme-content").innerHTML = "";
-    var filterChips = document.getElementById("category-filter-chips");
-    if (filterChips) filterChips.hidden = true;
-    renderHourNav([]);
   }
 
   function probableRowTimeLabel(item) {
@@ -1072,6 +1113,7 @@
   }
 
   function renderProbableProgramme(dateStr, probable) {
+    resetDayView(true);
     state.isProbable = true;
     state.probable = probable;
     // Repère minimal pour que le reste (bouton "+", favoris) continue de
@@ -1085,11 +1127,6 @@
       "<span>Programme probable — estimation basée sur " + n + " journée" + (n > 1 ? "s" : "") +
       " comparable" + (n > 1 ? "s" : "") + " (" + PDF.escapeHtml(probable.basis.rule) + "). " +
       "Le programme officiel est publié environ 2 jours avant.</span></div>";
-
-    var filterChips = document.getElementById("category-filter-chips");
-    if (filterChips) filterChips.hidden = true; // recherche/filtres/favoris ne s'appliquent pas à cette vue simplifiée
-    document.getElementById("continuous-gantt-slot").innerHTML = "";
-    renderHourNav([]);
 
     if (!probable.spectacles.length) {
       document.getElementById("programme-content").innerHTML = '<div class="empty-state"><p>Aucune estimation fiable pour cette date.</p></div>';

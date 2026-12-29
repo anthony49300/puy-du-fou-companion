@@ -504,6 +504,11 @@
     });
   }
 
+  // A dated season without any day collected yet has nothing to show.
+  function seasonsWithData(bySeason) {
+    return (bySeason || []).filter(function (s) { return s.days_collected > 0; });
+  }
+
   function init() {
     buildChartCards();
     initScheduleSections();
@@ -519,11 +524,12 @@
 
     PDF.fetchJSON("stats.json")
       .then(function (globalData) {
-        renderSeasonTable(globalData.by_season || []);
+        var seasons = seasonsWithData(globalData.by_season);
+        renderSeasonTable(seasons);
         // "Comparaison des saisons" reste global ; les tuiles/graphiques,
         // eux, démarrent sur la saison la plus récente (en cours) par
         // défaut — pas sur un mélange de toutes les saisons.
-        state.years = (globalData.by_season || [])
+        state.years = seasons
           .map(function (s) { return s.year; })
           .sort(function (a, b) { return b - a; });
 
@@ -557,6 +563,6 @@
 
   // Exposé pour les tests (tests/frontend/) — no-op dans un navigateur.
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { filterByPeriod: filterByPeriod, buildXTicks: buildXTicks, state: state };
+    module.exports = { filterByPeriod: filterByPeriod, buildXTicks: buildXTicks, seasonsWithData: seasonsWithData, state: state };
   }
 })();

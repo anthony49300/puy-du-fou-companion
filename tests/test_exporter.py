@@ -171,9 +171,12 @@ def test_export_today_reports_after_season_with_next_opening(conn, tmp_path, mon
 
     assert payload["status"] == config.DATE_STATUS_OUT_OF_SEASON
     assert payload["next_opening"] == "2027-04-10"
-    # Repli sur les dernières données fiables connues malgré le statut hors saison.
-    assert payload["date"] == "2026-08-26"
-    assert payload["spectacles"]
+    # Describes the requested day; the last programme is only referenced.
+    assert payload["date"] == "2026-12-01"
+    assert payload["spectacles"] == [] and payload["nocturne"] is None
+    assert payload["representation_count"] == payload["spectacle_count"] == 0
+    assert payload["last_programme_date"] == "2026-08-26"
+    assert payload["season"]["year"] == 2026
 
 
 def test_export_today_after_season_without_known_next_opening(conn, tmp_path, monkeypatch):
@@ -202,6 +205,81 @@ def test_out_of_season_info_handles_season_spanning_new_year(conn):
     assert out is True
     assert window == {"start": "2026-04-04", "end": "2027-01-03"}
     assert next_opening is None
+
+
+@pytest.fixture()
+def _winter_seasons(conn, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "TODAY_JSON", tmp_path / "today.json")
+    database.set_season_dates(conn, 2026, start_date="2026-04-04", end_date="2027-01-03")
+    database.set_season_dates(conn, 2027, start_date="2027-03-27", end_date="2028-01-02")
+
+
+def test_export_today_around_the_season_limits(conn, _winter_seasons):
+    _add_day(conn, "2027-01-03")
+    season_config.sync_all_to_database(conn)
+
+    last_day = exporter.export_today(conn, reference_date="2027-01-03")
+    assert last_day["status"] == "ok" and last_day["season"]["year"] == 2026
+    assert last_day["spectacles"]
+
+    day_after = exporter.export_today(conn, reference_date="2027-01-04")
+    assert (day_after["date"], day_after["status"]) == ("2027-01-04", config.DATE_STATUS_OUT_OF_SEASON)
+    assert day_after["season"]["year"] == 2026
+    assert day_after["spectacles"] == []
+    assert day_after["next_opening"] == "2027-03-27"
+    assert day_after["last_programme_date"] == "2027-01-03"
+
+    _add_day(conn, "2027-03-27")
+    # A programme already collected for the opening day is not "the last one".
+    eve = exporter.export_today(conn, reference_date="2027-03-26")
+    assert (eve["status"], eve["last_programme_date"]) == (config.DATE_STATUS_OUT_OF_SEASON, "2027-01-03")
+
+    opening = exporter.export_today(conn, reference_date="2027-03-27")
+    assert opening["status"] == "ok" and opening["season"]["year"] == 2027
+
+
+def test_export_today_before_the_first_season_has_no_season(conn, _winter_seasons):
+    payload = exporter.export_today(conn, reference_date="2026-01-15")
+    assert payload["date"] == "2026-01-15" and payload["season"] is None
+    assert payload["next_opening"] == "2026-04-04" and payload["last_programme_date"] is None
+
+
+def test_export_today_keeps_the_stale_fallback_during_the_season(conn, _winter_seasons):
+    _add_day(conn, "2026-12-31")
+    payload = exporter.export_today(conn, reference_date="2027-01-02")
+    assert payload["status"] == config.DATE_STATUS_STALE
+    assert payload["date"] == "2026-12-31" and payload["spectacles"]
+
+
+def test_early_january_moves_back_to_the_season_it_ends(conn, _winter_seasons, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "HISTORY_JSON_DIR", tmp_path / "history")
+    _add_day(conn, "2027-01-02")  # stored under 2027, as the old collector did
+    exporter.export_history(conn)
+    assert (tmp_path / "history" / "2027" / "2027-01-02.json").exists()
+
+    season_config.sync_all_to_database(conn)
+    exporter.export_history(conn)
+
+    assert (tmp_path / "history" / "2026" / "2027-01-02.json").exists()
+    assert not (tmp_path / "history" / "2027" / "2027-01-02.json").exists()
+    assert database.list_active_dates(conn, 2027) == []
+
+
+def test_export_seasons_lists_bounds_and_planned_closures(conn, _winter_seasons, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "SEASONS_JSON", tmp_path / "seasons.json")
+    monkeypatch.setattr(exporter.planned_closures, "all_gaps", lambda: {"2027": [("2027-11-08", "2027-11-26")]})
+    seasons = exporter.export_seasons(conn)["seasons"]
+    assert [s["year"] for s in seasons] == [2026, 2027]
+    assert seasons[0]["planned_closures"] == []
+    assert seasons[1]["planned_closures"] == [{"from": "2027-11-08", "to": "2027-11-26"}]
+
+
+def test_per_year_views_exist_as_soon_as_the_opening_day_is_collected(conn, _winter_seasons, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "HISTORY_JSON_DIR", tmp_path / "history")
+    _add_day(conn, "2026-08-01")
+    assert exporter.export_per_year_views(conn, today="2027-03-25") == [2026]
+    _add_day(conn, "2027-03-27")
+    assert exporter.export_per_year_views(conn, today="2027-03-25") == [2026, 2027]
 
 
 def test_export_today_unaffected_when_season_dates_unknown(conn, tmp_path, monkeypatch):

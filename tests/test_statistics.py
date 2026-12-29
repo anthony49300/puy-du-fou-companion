@@ -316,6 +316,29 @@ def test_compute_spectacle_stats_ignores_an_active_period_from_another_season(sa
     assert len(stats_2025["history"]) == 1  # et non 0 (voir la régression ci-dessus)
 
 
+def test_periods_follow_the_season_across_new_year(conn, _with_active_periods):
+    rep = ("20:00", None, False, config.REPR_STATUS_SCHEDULED)
+    database.set_season_dates(conn, 2026, start_date="2026-04-04", end_date="2027-01-03")
+    database.set_season_dates(conn, 2027, start_date="2027-03-27", end_date="2028-01-02")
+    noel = ("Noël", "noel", "spectacle", *rep)
+    ete = ("Été", "ete", "spectacle", *rep)
+    _add_day(conn, "2026-08-01", [ete])
+    _add_day(conn, "2027-01-02", [noel])
+    _add_day(conn, "2027-04-01", [ete])
+    database.reattach_dates_to_seasons(conn)
+    _with_active_periods({
+        "noel": {"name": "Noël", "category": "spectacle", "aliases": [], "active_periods": [{"from": "2026-12-18", "to": "2027-01-03"}]},
+        "ete": {"name": "Été", "category": "spectacle", "aliases": [], "active_periods": [{"from": "2026-04-04", "to": "2026-11-01"}]},
+    })
+
+    noel_2026 = statistics.compute_spectacle_stats(conn, "noel", 2026)
+    assert [h["date"] for h in noel_2026["history"]] == ["2027-01-02"]
+    assert statistics.compute_spectacle_stats(conn, "noel", 2027)["active_periods"] == []
+    # A January day of season 2026 is outside the run of a summer show.
+    assert statistics.compute_spectacle_stats(conn, "ete", 2026)["stats"]["days_absent"] == 0
+    assert [h["date"] for h in statistics.compute_spectacle_stats(conn, "ete")["history"]] == ["2026-08-01", "2027-04-01"]
+
+
 def test_compute_spectacle_stats_global_view_keeps_years_without_a_configured_period(sample_conn, _with_active_periods):
     # Régression constatée en pratique (Le Grand Carillon, qui ne joue pas
     # pendant Noël SEULEMENT à partir de 2026) : sur la vue GLOBALE (toutes
@@ -421,6 +444,8 @@ def test_max_shows_schedulable_picks_non_overlapping_maximum():
 
 def test_export_all_produces_valid_json(sample_conn, tmp_path, monkeypatch):
     monkeypatch.setattr(config, "META_JSON", tmp_path / "meta.json")
+    monkeypatch.setattr(config, "SEASONS_JSON", tmp_path / "seasons.json")
+    monkeypatch.setattr(config, "CALENDAR_JSON", tmp_path / "calendar.json")
     monkeypatch.setattr(config, "TODAY_JSON", tmp_path / "today.json")
     monkeypatch.setattr(config, "SPECTACLES_JSON", tmp_path / "spectacles.json")
     monkeypatch.setattr(config, "DATES_JSON", tmp_path / "dates.json")

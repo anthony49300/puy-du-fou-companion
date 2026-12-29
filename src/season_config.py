@@ -85,5 +85,8 @@ def sync_all_to_database(conn: sqlite3.Connection) -> None:
     an, auquel cas la seule année de la date recherchée ne suffit pas à
     retrouver la bonne saison si elle n'a encore jamais été synchronisée.
     """
+    from src import database
+
     for year in configured_years():
         sync_to_database(conn, year)
+    database.reattach_dates_to_seasons(conn)

@@ -75,6 +75,7 @@
     var refreshTimer = null;
     var latestToday = null;
     var latestIsToday = false;
+    var refreshable = false; // open day on screen (a closed day has no live content)
 
     /* ------------------------------------------------------------------
      * Utilitaires d'affichage
@@ -222,53 +223,39 @@
     /* ------------------------------------------------------------------
      * Jour FERMÉ / hors saison
      * ---------------------------------------------------------------- */
-    function daysUntil(targetIso) {
-      var a = PDF.parseISODate(PDF.isoDateToday());
-      var b = PDF.parseISODate(targetIso);
-      if (!a || !b) return null;
-      return Math.round((b - a) / 86400000);
-    }
-
-    function renderClosedDay(today) {
+    // `closed`: {season, nextOpening, nextSeason} — a closed day during the
+    // season, or the off-season (then season = the one that just ended).
+    function renderClosedDay(closed) {
       var el = document.getElementById("today-content");
-      var n = today.next_opening ? daysUntil(today.next_opening) : null;
-      var seasonEnd = today.season && today.season.end_date;
-
-      var numberHtml = n != null && n >= 0
-        ? '<div class="reopen-number">' + n + "</div><p>Réouverture dans " + (n === 0 ? "0 jour (aujourd'hui !)" : n + (n > 1 ? " jours" : " jour")) + "</p>"
-        : "<p>Date de réouverture pas encore annoncée.</p>";
-      var dateHtml = today.next_opening
-        ? '<p class="reopen-sub">' + PDF.escapeHtml(PDF.formatDateLongFR(today.next_opening)) +
-          (seasonEnd ? " · saison jusqu'au " + PDF.escapeHtml(PDF.formatDateFR(seasonEnd)) : "") + "</p>"
+      var season = closed.season, next = closed.nextOpening;
+      var openingSeason = closed.nextSeason || season;
+      var actionsHtml = next
+        ? '<a class="btn" href="journee.html?date=' + encodeURIComponent(next) + '">Préparer ma visite</a>' +
+          '<button type="button" class="btn btn-outline" id="btn-download-reopening-ics">' + PDF.icon("calendar") + " Agenda .ics</button>"
         : "";
-      var actionsHtml = '<div class="reopen-actions">';
-      if (today.next_opening) {
-        actionsHtml +=
-          '<a class="btn" href="carnet.html?date=' + encodeURIComponent(today.next_opening) + '#journee">Préparer ma visite</a>' +
-          '<button type="button" class="btn btn-outline" id="btn-download-reopening-ics">' + PDF.icon("external-link") + " Agenda .ics</button>";
-      }
-      actionsHtml += "</div>";
-
       el.innerHTML =
-        '<div class="card reopen-card">' + numberHtml + dateHtml + actionsHtml + "</div>" +
-        '<section class="section"><h2>La saison ' + (today.season ? today.season.year : "") + "</h2>" +
-        '<div class="stat-grid" id="season-kpis"><div class="stat-tile"><div class="skeleton" style="height:2.2rem"></div></div></div>' +
-        "</section>";
+        PDF.reopeningCardHtml(next, openingSeason && openingSeason.end_date >= (next || "") ? openingSeason.end_date : null, actionsHtml) +
+        (season
+          ? '<section class="section"><div class="flex-between"><h2>La saison ' + season.year + "</h2>" +
+            '<a class="btn btn-outline" href="bilan.html">Voir le bilan</a></div>' +
+            '<div class="stat-grid" id="season-kpis"><div class="stat-tile"><div class="skeleton" style="height:2.2rem"></div></div></div>' +
+            "</section>"
+          : "");
 
       var btn = document.getElementById("btn-download-reopening-ics");
       if (btn) {
         btn.addEventListener("click", function () {
           var ics = PDF.buildAllDayIcs(
-            today.next_opening,
+            next,
             "Réouverture du Puy du Fou",
-            "Première journée de la saison " + (today.season ? today.season.name : "") + "."
+            closed.nextSeason ? "Première journée de la saison " + closed.nextSeason.year + "." : ""
           );
-          PDF.downloadTextFile("reouverture-puy-du-fou-" + today.next_opening + ".ics", ics, "text/calendar");
+          PDF.downloadTextFile("reouverture-puy-du-fou-" + next + ".ics", ics, "text/calendar");
         });
       }
 
-      if (today.season && today.season.year) {
-        PDF.fetchJSON("history/" + today.season.year + "/stats.json")
+      if (season) {
+        PDF.fetchJSON("history/" + season.year + "/stats.json")
           .then(function (stats) {
             var g = stats.global || {};
             var kpis = document.getElementById("season-kpis");
@@ -346,44 +333,69 @@
     }
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) { stopAutoRefresh(); return; }
-      if (latestToday) { renderOpenDay(latestToday); startAutoRefresh(); }
+      if (latestToday && latestIsToday && refreshable) { renderOpenDay(latestToday); startAutoRefresh(); }
     });
 
     /* ------------------------------------------------------------------
      * Chargement initial
      * ---------------------------------------------------------------- */
-    PDF.fetchJSON("today.json")
-      .then(function (today) {
-        latestToday = today;
-        latestIsToday = PDF.isDataForToday(today.date);
-        document.getElementById("today-date-label").textContent = PDF.formatDateLongFR(today.date);
-        document.getElementById("today-title").textContent = latestIsToday ? "Aujourd'hui" : "Dernières données disponibles";
+    function setHeader(dateStr, isToday, isOpen) {
+      document.getElementById("today-date-label").textContent = PDF.formatDateLongFR(dateStr);
+      document.getElementById("today-title").textContent = isToday ? "Aujourd'hui" : "Dernières données disponibles";
+      document.getElementById("status-pill-slot").innerHTML = !isToday ? "" :
+        '<span class="pill-status ' + (isOpen ? "is-open" : "is-closed") + '">' + (isOpen ? "Ouvert" : "Fermé") + "</span>";
+    }
 
-        var isOpen = today.status === "ok" || today.status === "partial";
-        document.getElementById("status-pill-slot").innerHTML =
-          '<span class="pill-status ' + (isOpen ? "is-open" : "is-closed") + '">' + (isOpen ? "Ouvert" : "Fermé") + "</span>";
+    function renderToday(today, seasons) {
+      latestToday = today;
+      latestIsToday = PDF.isDataForToday(today.date);
+      var isOpen = today.status === "ok" || today.status === "partial";
+      setHeader(today.date, latestIsToday, isOpen);
 
-        document.getElementById("status-banner-slot").innerHTML =
-          PDF.seasonClosedBannerHtml(today) ||
-          PDF.statusBannerHtml(today.status, today.date, (today.representation_count || 0) > 0, true);
+      // Another day's status (closed, off-season…) says nothing about today.
+      document.getElementById("status-banner-slot").innerHTML =
+        (latestIsToday && PDF.seasonClosedBannerHtml(today)) ||
+        PDF.statusBannerHtml(latestIsToday ? today.status : "ok", today.date, (today.representation_count || 0) > 0, true);
 
-        // Elsewhere the stale/error/closed banner already says it.
-        if (isOpen && latestIsToday) PDF.renderFreshness(document.getElementById("today-freshness"), today);
+      // Elsewhere the stale/error/closed banner already says it.
+      if (isOpen && latestIsToday) PDF.renderFreshness(document.getElementById("today-freshness"), today);
 
-        if (isOpen && latestIsToday) {
-          renderOpenDay(today);
-          startAutoRefresh();
-          renderUnusualBanner(today);
-        } else if (today.status === "closed_day" || today.status === "out_of_season") {
-          renderClosedDay(today);
-        } else if (!latestIsToday) {
-          // "ok" mais daté d'un autre jour que celui du navigateur (collecte
-          // à l'arrêt) : impossible d'afficher un "en direct" fiable. Le
-          // bandeau "status-stale" ci-dessus l'explique déjà.
-          document.getElementById("today-content").innerHTML = "";
-        } else {
-          renderOpenDay(today);
-        }
+      if (isOpen && latestIsToday) {
+        refreshable = true;
+        renderOpenDay(today);
+        startAutoRefresh();
+        renderUnusualBanner(today);
+      } else if (today.status === "closed_day" && latestIsToday) {
+        renderClosedDay({ season: today.season, nextOpening: today.next_opening, nextSeason: PDF.seasonForDate(seasons, today.next_opening || "") });
+      } else if (!latestIsToday) {
+        // "ok" mais daté d'un autre jour que celui du navigateur (collecte
+        // à l'arrêt) : impossible d'afficher un "en direct" fiable. Le
+        // bandeau "status-stale" ci-dessus l'explique déjà.
+        document.getElementById("today-content").innerHTML = "";
+      } else {
+        renderOpenDay(today);
+      }
+    }
+
+    PDF.fetchSeasonsOnce()
+      .then(function (seasons) {
+        var todayStr = PDF.parisDateToday();
+        var off = PDF.offSeasonInfo(seasons, todayStr);
+        if (off) return off;
+        return PDF.fetchDay(PDF.isoDateToday())
+          .catch(function (err) { if (err.notFound && err.latest) return err.latest; throw err; })
+          .then(function (today) {
+            // seasons.json missing: the payload may still say it.
+            var fallback = PDF.offSeasonInfo(seasons, todayStr, today);
+            if (fallback) return fallback;
+            renderToday(today, seasons);
+            return null;
+          });
+      })
+      .then(function (off) {
+        if (!off) return;
+        setHeader(PDF.parisDateToday(), true, false);
+        renderClosedDay({ season: off.previous, nextOpening: off.nextOpening, nextSeason: off.next });
       })
       .catch(function (err) {
         PDF.renderErrorMessage(
