@@ -211,6 +211,32 @@ def test_collect_daily_skips_a_known_day_already_holding_its_manual_entries(fake
     assert fake_collector.calls == []
 
 
+@pytest.mark.parametrize("stored, expected_calls", [
+    ([("18:00", "18:30")], []),
+    ([("18:00", "18:45")], [TOMORROW]),                      # fin corrigée
+    ([("18:00", "18:30"), ("21:00", "21:30")], [TOMORROW]),  # séance supprimée
+])
+def test_collect_daily_recollects_a_day_whose_manual_entries_changed(fake_collector, stored, expected_calls):
+    with database.connect() as conn:
+        _seed_date(conn, TODAY.isoformat())
+        date_id = _seed_date(conn, TOMORROW.isoformat())
+        _seed_date(conn, DAY_AFTER_TOMORROW.isoformat())
+        spectacle_id = database.get_or_create_spectacle(
+            conn, name="Le Mystère de Noël", slug="le-mystere-de-noel", category="spectacle",
+        )
+        for start, end in stored:
+            database.insert_representation(
+                conn, date_id=date_id, spectacle_id=spectacle_id, start_time=start, end_time=end,
+                is_continuous=False, status=config.REPR_STATUS_SCHEDULED,
+                source_text=manual_representations.SOURCE_TEXT,
+            )
+    _write_manual(TOMORROW.isoformat())
+
+    main.cmd_collect_daily(None)
+
+    assert fake_collector.calls == expected_calls
+
+
 def test_collect_daily_does_not_overwrite_a_backfilled_closure_with_a_redundant_collect(monkeypatch):
     """Régression constatée en pratique (fermeture du 14 au 16/09/2026) :
     collecter "aujourd'hui" comble "demain"/"après-demain" en closed_day

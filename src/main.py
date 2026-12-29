@@ -138,24 +138,24 @@ def _is_resolved(conn, date_str: str) -> bool:
     resolved = row is not None and row["status"] in (
         config.DATE_STATUS_OK, config.DATE_STATUS_CLOSED_DAY, config.DATE_STATUS_PRIVATE_EVENT,
     )
-    return resolved and not _manual_entries_missing(conn, date_str)
+    return resolved and not _manual_entries_changed(conn, date_str)
 
 
-def _manual_entries_missing(conn, date_str: str) -> bool:
-    """Vrai si data/manual_representations.json contient pour ce jour une
-    séance absente de la version enregistrée (saisie ajoutée après la
-    collecte) : le jour doit alors être recollecté."""
-    entries = manual_representations.for_date(date_str)
-    if not entries:
-        return False
-    stored = {
-        (r["spectacle_slug"], r["start_time"])
-        for r in database.get_representations_for_date_str(conn, date_str)
+def _manual_entries_changed(conn, date_str: str) -> bool:
+    """Vrai si les saisies de data/manual_representations.json pour ce jour
+    diffèrent de la version enregistrée (ajout, correction ou suppression
+    après la collecte) : le jour doit alors être recollecté."""
+    entries = {
+        (normalizer.resolve_spectacle(e["name"]).slug, e.get("start"), e.get("end"))
+        for e in manual_representations.for_date(date_str)
     }
-    return any(
-        (normalizer.resolve_spectacle(e["name"]).slug, e.get("start")) not in stored
-        for e in entries
-    )
+    rows = database.get_representations_for_date_str(conn, date_str)
+    stored = {(r["spectacle_slug"], r["start_time"], r["end_time"]) for r in rows}
+    stored_manual = {
+        (r["spectacle_slug"], r["start_time"], r["end_time"])
+        for r in rows if r["source_text"] == manual_representations.SOURCE_TEXT
+    }
+    return not entries <= stored or not stored_manual <= entries
 
 
 def cmd_collect_daily(args: argparse.Namespace) -> int:
