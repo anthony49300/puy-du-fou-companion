@@ -9,6 +9,17 @@ name: Mise à jour quotidienne du programme
 on:
   schedule:
     - cron: "13 7,10,13,16,19 * * *"    # ~9h13/12h13/15h13/18h13/21h13 Paris (été)
+  # Saisies manuelles : elles doivent passer par la collecte et l'export avant
+  # d'être déployées. Le commit du bot ne touche aucun de ces fichiers (et un
+  # push fait avec GITHUB_TOKEN ne déclenche pas de workflow) : pas de boucle.
+  push:
+    branches: [master]
+    paths:
+      - "data/manual_representations.json"
+      - "data/planned_closures.json"
+      - "data/known_private_events.json"
+      - "data/known_spectacles.json"
+      - "data/seasons.json"
   workflow_dispatch:
     inputs:
       date:
@@ -45,6 +56,9 @@ jobs:
       - name: Checkout du dépôt
         uses: actions/checkout@v4
         with:
+          # Pointe de la branche, pas le commit déclencheur : un run mis en file
+          # d'attente derrière un autre ne pourrait sinon plus pousser.
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
 
       - name: Installer Python

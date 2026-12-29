@@ -374,9 +374,9 @@ part des jours de référence correspondant exactement à ce motif.
   dès qu'il domine ses jours de référence — l'algorithme ne distingue pas
   "changement durable" de "variation normale", seule la fenêtre ±21/±45
   jours limite l'effet d'un historique trop ancien.
-- Avec moins de 10 jours comparables (saison tout juste commencée), les
-  fonctionnalités qui en dépendent ("Inhabituel aujourd'hui", "Horaires
-  habituels") s'effacent silencieusement plutôt que d'afficher un signal
+- Sans assez de jours comparables (moins de 5 jours du même type à ±21 jours
+  pour "Inhabituel aujourd'hui", moins de 10 pour "Horaires habituels" et
+  "Horaire rare"), les fonctionnalités qui en dépendent s'effacent silencieusement plutôt que d'afficher un signal
   statistiquement peu fiable.
 
 ## Ma journée (planificateur de visite)
@@ -472,8 +472,14 @@ Deux workflows dans `.github/workflows/` :
   un résumé dans les logs (`$GITHUB_STEP_SUMMARY`), committe
   `data/programmes.db` et `data/json/**` s'il y a des changements, les
   pousse, puis déclenche explicitement `deploy-pages.yml`.
+  Il se lance aussi à chaque push sur `master` modifiant un fichier saisi à
+  la main (`data/manual_representations.json`, `data/planned_closures.json`,
+  `data/known_private_events.json`, `data/known_spectacles.json`,
+  `data/seasons.json`). `collect-daily` ne couvre qu'aujourd'hui, demain et
+  après-demain : une séance manuelle saisie pour une date plus lointaine est
+  prise en compte quand cette date entre dans la fenêtre.
 - **`deploy-pages.yml`** : déclenché par le workflow précédent (ou
-  manuellement, ou par un push touchant `site/**`/`data/json/**`). Il
+  manuellement, ou par un push sur `master` touchant `site/**`/`data/json/**`). Il
   reconstitue un dossier `_site/` qui reproduit la structure relative du
   dépôt (`site/` + `data/json/` côte à côte, avec une redirection
   `_site/index.html` vers `site/index.html`), puis publie sur GitHub Pages
@@ -676,7 +682,7 @@ visite optimal), et validité des JSON exportés.
   `src/config.py` si nécessaire — cette valeur n'est **jamais** utilisée
   pour afficher un horaire, uniquement pour ces calculs de superposition.
 - **Pousse via `GITHUB_TOKEN`** : le workflow `update-programme.yml`
-  committe avec le jeton par défaut des Actions. Si la branche `main` est
+  committe avec le jeton par défaut des Actions. Si la branche `master` est
   protégée (revues obligatoires, etc.), il faudra soit assouplir la
   protection pour le bot, soit utiliser un jeton dédié avec les permissions
   adéquates.
