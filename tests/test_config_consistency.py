@@ -160,6 +160,13 @@ def test_check_manual_representations_detects_an_unknown_spectacle(monkeypatch, 
     assert "Spectacle Qui N'Existe Pas" in problems[0]
 
 
+def test_check_gate_minutes_accepts_only_positive_integers(monkeypatch, tmp_path):
+    shows = {f"s{i}": {"name": f"S{i}", "gate_minutes": v} for i, v in enumerate([0, 10, -5, "10", True, 1.5])}
+    _with_known_spectacles(monkeypatch, tmp_path, {**shows, "sans": {"name": "Sans"}})
+    problems = config_consistency.check_gate_minutes()
+    assert [p.split(" : ")[1].split(" ")[0] for p in problems] == ["s2", "s3", "s4", "s5"]
+
+
 def test_check_all_is_clean_when_everything_fits(monkeypatch, tmp_path):
     _with_seasons(monkeypatch, tmp_path, {"2026": {"start_date": "2026-04-04", "end_date": "2027-01-03"}})
     _with_known_spectacles(monkeypatch, tmp_path, {
