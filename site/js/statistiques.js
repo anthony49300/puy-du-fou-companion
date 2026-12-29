@@ -111,7 +111,7 @@
         '<div class="chart-wrap"><canvas id="' + def.id + '"></canvas></div>' +
         '<details class="chart-table-details">' +
         "<summary>Voir les données en tableau</summary>" +
-        '<div class="table-wrap"><table class="data-table" id="' + def.id + '-table"></table></div>' +
+        '<div class="table-wrap" tabindex="0" role="region" aria-label="Données du graphique"><table class="data-table" id="' + def.id + '-table"></table></div>' +
         "</details>" +
         "</div>"
       );

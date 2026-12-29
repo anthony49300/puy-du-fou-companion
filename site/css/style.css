@@ -119,6 +119,7 @@
   --border: var(--line);
   --border-soft: var(--line-soft);
   --accent: var(--primary);
+  --accent-ink: var(--primary);  /* l'accent employé en texte : éclairci en sombre */
   --accent-soft: var(--primary-soft);
   --accent-2: var(--accent-text);
   --accent-2-soft: var(--warn-bg);
@@ -165,6 +166,7 @@
     --text-2: #E9DFCF;
     --muted: #B8AA95;
     --accent-text: #E3B055;
+    --accent-ink: #E597A6;
     --accent-fill: #E3B055;
     --on-accent: #13100D;
     --primary: #8F2639;
@@ -213,6 +215,7 @@
   --text-2: #E9DFCF;
   --muted: #B8AA95;
   --accent-text: #E3B055;
+  --accent-ink: #E597A6;
   --accent-fill: #E3B055;
   --on-accent: #13100D;
   --primary: #8F2639;
@@ -299,6 +302,8 @@ p { margin: 0 0 1em; }
 
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
+/* Dans une phrase, la couleur seule ne suffit pas à repérer un lien. */
+.lede a, .status-banner span > a:not(.btn) { text-decoration: underline; }
 
 button { font-family: inherit; cursor: pointer; }
 
@@ -472,7 +477,7 @@ img, svg { max-width: 100%; display: block; }
   align-items: center;
 }
 .nav-dropdown-link:hover { background: var(--surface-2); text-decoration: none; }
-.nav-dropdown-link.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.nav-dropdown-link.active { background: var(--primary-soft); color: var(--accent-ink); font-weight: 600; }
 
 /* Réutilisation de .nav-dropdown hors du header (ex: menu "Plus d'actions"
    de Ma journée) : le panneau est ici un enfant direct de .nav-group (pas
@@ -775,7 +780,7 @@ main { flex: 1; }
 .stat-tile .stat-value {
   font-size: 1.6rem;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-family: "Fraunces", Georgia, serif;
   font-variant-numeric: tabular-nums;
 }
@@ -965,7 +970,7 @@ main { flex: 1; }
 /* "Programme probable" (estimation, pas une erreur ni un avertissement
    générique) : teinte distincte de la famille rouge/ambre déjà utilisée
    pour les erreurs/avertissements, pour ne pas laisser croire à un souci. */
-.status-banner.status-probable { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+.status-banner.status-probable { background: var(--primary-soft); color: var(--accent-ink); border-color: var(--primary); }
 
 /* "Inhabituel aujourd'hui" (voir PDF.unusualBannerHtml) : même habillage que
    .status-warn, avec un bouton "masquer" aligné à droite — transparent pour
@@ -1362,7 +1367,7 @@ input[type="text"]:focus, select:focus { border-color: var(--accent-2); outline:
   white-space: nowrap;
 }
 .tab-bar .tab:hover { color: var(--text); }
-.tab-bar .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-bar .tab.active { color: var(--accent-ink); border-bottom-color: var(--accent); }
 @media (max-width: 640px) {
   .tab-bar {
     position: sticky;
@@ -1753,7 +1758,7 @@ table.data-table th[data-sort][aria-sort="descending"]::after { content: " \25BC
 .heat-0 { --heat-bg: color-mix(in srgb, var(--primary) 8%, var(--surface)); --heat-fg: var(--text); }
 .heat-1 { --heat-bg: color-mix(in srgb, var(--primary) 22%, var(--surface)); --heat-fg: var(--text); }
 .heat-2 { --heat-bg: color-mix(in srgb, var(--primary) 42%, var(--surface)); --heat-fg: var(--text); }
-.heat-3 { --heat-bg: color-mix(in srgb, var(--primary) 68%, var(--surface)); --heat-fg: var(--on-primary); }
+.heat-3 { --heat-bg: color-mix(in srgb, var(--primary) 78%, var(--surface)); --heat-fg: var(--on-primary); }
 .heat-4 { --heat-bg: var(--primary); --heat-fg: var(--on-primary); }
 .calendar-grid button.cal-day.has-data.is-heat,
 .calendar-grid button.cal-day.has-data.is-heat:hover { background: var(--heat-bg); color: var(--heat-fg); border-color: transparent; }
@@ -1836,7 +1841,7 @@ table.data-table th[data-sort][aria-sort="descending"]::after { content: " \25BC
   border-radius: var(--radius);
   padding: 1rem;
 }
-.compare-col h4 { color: var(--accent); }
+.compare-col h4 { color: var(--accent-ink); }
 .diff-list { list-style: none; padding: 0; margin: 0.5rem 0 0; }
 .diff-list li .icon { display: inline-block; vertical-align: -0.25em; margin-right: 0.3rem; }
 .diff-list li { padding: 0.2rem 0; font-size: 0.88rem; }
@@ -1883,7 +1888,7 @@ table.data-table th[data-sort][aria-sort="descending"]::after { content: " \25BC
 .btn.btn-danger:hover { opacity: 0.88; }
 .btn.btn-outline {
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-ink);
   border: 1px solid var(--accent);
 }
 .btn:disabled {
@@ -2170,7 +2175,7 @@ table.visit-grid td.visit-cell button {
   width: 100%; height: 1.9rem; border: none; background: transparent; color: var(--text-soft); font-weight: 700;
 }
 table.visit-grid td.visit-cell.is-seen { background: var(--accent-soft); }
-table.visit-grid td.visit-cell.is-seen button { color: var(--accent); }
+table.visit-grid td.visit-cell.is-seen button { color: var(--accent-ink); }
 table.visit-grid td.visit-cell.is-seen-twice { background: var(--accent-2-soft); }
 table.visit-grid td.visit-cell.is-seen-twice button { color: var(--accent-2); }
 table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
@@ -2189,7 +2194,7 @@ table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
   border: 1px solid var(--border); border-radius: 8px;
   background: var(--bg-surface); color: var(--text-soft); font-weight: 700;
 }
-.visit-check-btn.is-seen { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.visit-check-btn.is-seen { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 .visit-check-btn.is-seen-twice { background: var(--accent-2-soft); border-color: var(--accent-2); color: var(--badge-complet); }
 .visit-check-name { font-size: 0.92rem; }
 

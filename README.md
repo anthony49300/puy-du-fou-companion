@@ -699,6 +699,23 @@ historisation SQLite (versions, unicité, requêtes actives uniquement),
 statistiques (globales, par spectacle, avancées, conflits horaires, plan de
 visite optimal), et validité des JSON exportés.
 
+### Tests de fumée du site
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:smoke
+```
+
+`tests/smoke/` ouvre chaque page de `site/` dans Chromium (360, 390, 1100 et
+1440 px, thèmes clair et sombre) avec des données et une horloge **figées** :
+jour ouvert (29/12/2026), jour fermé, hors saison (04/01/2027), programme vide,
+fichier du jour absent. Échec sur une erreur de page, une requête en échec, un
+défilement horizontal, un libellé de navigation sur deux lignes, ou un écart
+d'accessibilité `critical`/`serious` (axe). Une nouvelle page est prise en
+compte sans rien ajouter. `test-smoke.yml` les lance sur les PR et les push
+touchant le site et conserve les captures d'écran ; elles ne sont pas comparées.
+
 ## Limites connues
 
 - **Fenêtre de données limitée à 3 jours** : la page "programme du jour"

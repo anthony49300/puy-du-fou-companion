@@ -23,6 +23,8 @@ data/raw/*.html
 .tmp/
 *.tmp
 node_modules/
+tests/smoke/results/
+tests/smoke/screenshots/
 
 # Scripts ponctuels d'usage strictement local (non destinés à être partagés
 # ni exécutés en CI) : gardés sur disque pour référence personnelle, jamais

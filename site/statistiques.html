@@ -34,7 +34,7 @@
       <div class="flex-between">
         <h2>Comparaison des saisons</h2>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Comparaison des saisons">
         <table class="data-table" id="season-table">
           <thead>
             <tr><th>Saison</th><th>Spectacles</th><th>Représentations</th><th>Jours collectés</th></tr>
@@ -73,7 +73,7 @@
         <div class="chart-wrap"><canvas id="chart-density"></canvas></div>
         <details class="chart-table-details">
           <summary>Voir les données en tableau</summary>
-          <div class="table-wrap"><table class="data-table" id="chart-density-table"></table></div>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Densité des séances"><table class="data-table" id="chart-density-table"></table></div>
         </details>
       </div>
     </section>
@@ -81,7 +81,7 @@
     <section class="section" id="safest-slot-section">
       <h2>Créneau le plus sûr par spectacle</h2>
       <p class="text-muted">Le créneau (ou la plage en continu) le plus fréquent de chaque spectacle sur la saison en cours.</p>
-      <div class="table-wrap">
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Créneau le plus sûr par spectacle">
         <table class="data-table" id="safest-slot-table">
           <thead>
             <tr>
