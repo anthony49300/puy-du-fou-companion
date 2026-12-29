@@ -19,6 +19,7 @@ officiels du Puy du Fou France**.
 - [Installation locale](#installation-locale)
 - [Créer / initialiser la base SQLite](#créer--initialiser-la-base-sqlite)
 - [Lancer une collecte](#lancer-une-collecte)
+- [Saisir des horaires](#saisir-des-horaires)
 - [Statistiques](#statistiques)
 - [Distribution horaire et programme probable](#distribution-horaire-et-programme-probable)
 - [Ma journée (planificateur de visite)](#ma-journée-planificateur-de-visite)
@@ -235,6 +236,31 @@ Si le programme officiel a changé de structure au point que rien n'est
 détecté, la collecte réussit techniquement (statut `ok`/`partial`) mais un
 avertissement `"Aucune représentation détectée..."` est ajouté — regardez
 toujours la sortie de la commande et les `warnings` du JSON exporté.
+
+## Saisir des horaires
+
+Pour les spectacles absents de la page officielle (ceux que seule
+l'application mobile affiche), depuis un téléphone :
+**[ouvrir le formulaire](https://github.com/anthony49300/puy-du-fou-companion/issues/new?template=horaires.yml)**.
+
+- Date : `29/12/2026` ou `2026-12-29`, d'aujourd'hui à un an.
+- Horaires sur une ligne : `18:00-18:30, 19h30, 21h`. Sans heure de fin, la
+  durée la plus fréquente du spectacle est utilisée.
+- « Remplacer » corrige les séances du spectacle ce jour-là, « Ajouter » les
+  complète. Écrire `aucune` avec « Remplacer » les supprime.
+
+`manual-schedule.yml` vérifie la saisie, met à jour
+`data/manual_representations.json`, lance la mise à jour du site, répond par un
+tableau et ferme le ticket. En cas d'erreur il explique pourquoi et ne change
+rien : modifier le ticket relance la lecture. Au-delà d'après-demain, la
+saisie est enregistrée puis reprise automatiquement le moment venu. Pour
+corriger une saisie déjà traitée, ouvrir un nouveau ticket.
+
+Seuls les tickets du propriétaire et des collaborateurs sont traités, et le
+label `horaires` doit exister dans le dépôt (**Issues → Labels**, à créer une
+seule fois). La liste des spectacles vient de `data/known_spectacles.json` :
+après un ajout, lancer `python scripts/generate_issue_form.py` (la mise à jour
+quotidienne le fait aussi).
 
 ## Saisons (dates d'ouverture/fermeture)
 

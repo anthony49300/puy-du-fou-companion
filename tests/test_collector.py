@@ -9,7 +9,7 @@ from datetime import date, timedelta
 import pytest
 
 from src import collector as collector_module
-from src import config, database, manual_representations, planned_closures, season_config
+from src import config, database, exporter, manual_representations, planned_closures, season_config
 from src.collector import Collector, FetchResult, SourceAdapter
 from tests.fixtures import SAMPLE_SCHEDULE_HTML, build_schedule_html
 
@@ -308,6 +308,41 @@ def test_collect_merges_manual_representations_with_scraped_data(db_path, monkey
             for r in reps
         )
         assert names == ["Le Mystère de Noël", "Les Vikings"]
+
+
+def test_corrected_or_deleted_manual_entry_changes_the_exported_programme(db_path, monkeypatch, tmp_path):
+    manual_path = tmp_path / "manual-representations.json"
+    monkeypatch.setattr(config, "MANUAL_REPRESENTATIONS_PATH", manual_path)
+    monkeypatch.setattr(config, "HISTORY_JSON_DIR", tmp_path / "history")
+    html = build_schedule_html({
+        "dates_open": ["2026-12-18"],
+        "sections": {"wzobj:show1": "<span class='entity-number'>1</span>Les Vikings"},
+        "events": {"2026-12-18": {"wzobj:show1": {
+            "duration": "26minutes",
+            "times": [{"start": {"hour": "11", "min": "30"}, "end": {"hour": 11, "min": 56}}],
+        }}},
+    })
+
+    class _HtmlAdapter(SourceAdapter):
+        source_url = "https://example.test/programme-du-jour"
+
+        def fetch(self, target_date):
+            return FetchResult(content=html.encode("utf-8"), content_type="html", source_url=self.source_url)
+
+    def exported_after(entries):
+        manual_path.write_text(json.dumps({"2026-12-18": entries}), encoding="utf-8")
+        manual_representations.clear_cache()
+        Collector(adapter=_HtmlAdapter(), db_path=db_path).collect(date(2026, 12, 18))
+        with database.connect(db_path) as conn:
+            exporter.export_history(conn)
+        return next((tmp_path / "history").rglob("2026-12-18.json")).read_text(encoding="utf-8")
+
+    first = exported_after([{"name": "Le Mystère de Noël", "start": "18:30", "end": "19:00"}])
+    assert "18:30" in first
+    corrected = exported_after([{"name": "Le Mystère de Noël", "start": "18:45", "end": "19:15"}])
+    assert "18:45" in corrected and "18:30" not in corrected
+    deleted = exported_after([])
+    assert "18:45" not in deleted and "11:30" in deleted
 
 
 def test_collect_html_source_writes_representations_from_embedded_json(db_path):

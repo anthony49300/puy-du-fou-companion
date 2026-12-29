@@ -16,6 +16,9 @@ from typing import Optional
 
 from src import config
 
+# Marque en base les séances venues de ce fichier.
+SOURCE_TEXT = "(saisie manuelle, voir data/manual_representations.json)"
+
 
 @lru_cache(maxsize=1)
 def _load_config(path: Optional[str] = None) -> dict:

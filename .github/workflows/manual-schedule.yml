@@ -1,0 +1,111 @@
+name: Saisie d'horaires par formulaire
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions: {}
+
+# Même file que update-programme.yml : les deux workflows poussent sur master.
+# Le run lancé ci-dessous attend simplement la fin de celui-ci. queue: max :
+# sans lui, un nouveau run en attente annulerait le précédent.
+concurrency:
+  group: ${{ contains(github.event.issue.labels.*.name, 'horaires') && contains(fromJSON('["OWNER", "COLLABORATOR"]'), github.event.issue.author_association) && 'update-programme' || format('issue-ignored-{0}', github.run_id) }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  record:
+    # Dépôt public : n'importe qui peut ouvrir un ticket avec ce formulaire.
+    if: >-
+      github.event.issue.state == 'open'
+      && contains(github.event.issue.labels.*.name, 'horaires')
+      && contains(fromJSON('["OWNER", "COLLABORATOR"]'), github.event.issue.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # commit de la saisie
+      issues: write     # commentaire et fermeture
+      actions: write    # lancement de update-programme.yml
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      BRANCH: ${{ github.event.repository.default_branch }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Checkout du dépôt
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Le texte du ticket est lu dans le fichier d'événement, jamais inséré
+      # dans une commande.
+      - name: Lire et valider la saisie
+        id: entry
+        run: |
+          python -m src.manual_issue --event "$GITHUB_EVENT_PATH" \
+            --comment "$RUNNER_TEMP/comment.md" --output "$GITHUB_OUTPUT"
+
+      - name: Expliquer le refus
+        if: steps.entry.outputs.status == 'error'
+        run: gh issue comment "$ISSUE_NUMBER" --body-file "$RUNNER_TEMP/comment.md"
+
+      - name: Enregistrer la saisie
+        id: save
+        if: steps.entry.outputs.status == 'ok'
+        env:
+          ENTRY_DATE: ${{ steps.entry.outputs.date }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/manual_representations.json
+          if git diff --cached --quiet; then
+            echo "Déjà enregistré."
+          else
+            git commit -m "data: séances du $ENTRY_DATE (#$ISSUE_NUMBER)"
+            git pull --rebase origin "$BRANCH"
+            git push origin "HEAD:$BRANCH"
+          fi
+
+      # Un push fait avec GITHUB_TOKEN ne déclenche aucun workflow.
+      - name: Lancer la mise à jour du programme
+        id: update
+        if: steps.entry.outputs.collect == 'true'
+        env:
+          ENTRY_DATE: ${{ steps.entry.outputs.date }}
+        run: gh workflow run update-programme.yml --ref "$BRANCH" -f date="$ENTRY_DATE"
+
+      - name: Répondre et fermer le ticket
+        if: steps.entry.outputs.status == 'ok'
+        env:
+          COLLECT: ${{ steps.entry.outputs.collect }}
+        run: |
+          {
+            echo
+            if [ "$COLLECT" = "true" ]; then
+              echo "Mise à jour du site lancée : visible dans quelques minutes."
+            else
+              echo "Date trop lointaine pour être collectée maintenant : ces séances seront reprises automatiquement deux jours avant."
+            fi
+          } >> "$RUNNER_TEMP/comment.md"
+          gh issue comment "$ISSUE_NUMBER" --body-file "$RUNNER_TEMP/comment.md"
+          gh issue close "$ISSUE_NUMBER"
+
+      - name: Signaler un échec
+        if: failure()
+        env:
+          SAVED: ${{ steps.save.outcome }}
+        run: |
+          if [ "$SAVED" = "success" ]; then
+            message="Horaires enregistrés, mais la suite du traitement a échoué."
+          else
+            message="Le traitement a échoué, rien n'a été enregistré."
+          fi
+          gh issue comment "$ISSUE_NUMBER" --body "$message Modifiez ce ticket pour relancer, ou consultez [le journal]($RUN_URL)."

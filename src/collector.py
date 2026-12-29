@@ -403,7 +403,7 @@ class Collector:
                     end_time=entry.get("end"),
                     is_continuous=bool(entry.get("is_continuous", False)),
                     status=config.REPR_STATUS_SCHEDULED,
-                    source_text="(saisie manuelle, voir data/manual_representations.json)",
+                    source_text=manual_representations.SOURCE_TEXT,
                 )
                 resolved.append((normalizer.resolve_spectacle(manual_rep.name_raw), manual_rep))
 

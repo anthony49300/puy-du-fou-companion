@@ -40,6 +40,7 @@ permissions:
 concurrency:
   group: update-programme
   cancel-in-progress: false
+  queue: max  # sinon un nouveau run en attente annule le précédent (saisies rapprochées)
 
 jobs:
   collect:
@@ -91,6 +92,10 @@ jobs:
       - name: Régénérer les fichiers JSON pour le frontend
         run: python -m src.main export
 
+      # Un spectacle ajouté à la main doit aussi apparaître dans le formulaire.
+      - name: Régénérer le formulaire de saisie
+        run: python scripts/generate_issue_form.py
+
       - name: Lancer les tests automatisés
         run: pytest -v
 
@@ -116,7 +121,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/programmes.db data/json
+          git add data/programmes.db data/json .github/ISSUE_TEMPLATE/horaires.yml
           if git diff --cached --quiet; then
             echo "Aucun changement à committer."
           else

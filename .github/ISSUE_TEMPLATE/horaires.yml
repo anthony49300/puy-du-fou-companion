@@ -1,0 +1,161 @@
+# Fichier généré par scripts/generate_issue_form.py : ne pas modifier à la main.
+name: Saisir des horaires
+description: Ajouter, corriger ou supprimer les séances d'un jour.
+title: "Horaires"
+labels: ["horaires"]
+body:
+  - type: input
+    id: date
+    attributes:
+      label: "Date"
+      placeholder: "29/12/2026"
+    validations:
+      required: true
+  - type: dropdown
+    id: show-1
+    attributes:
+      label: "Spectacle 1"
+      options:
+        - "L'Épée du Roi Arthur"
+        - "La Frairie de la Toussaint"
+        - "La Renaissance du Château"
+        - "Le Bal des Oiseaux Fantômes"
+        - "Le Carillon de Noël"
+        - "Le Dernier Panache"
+        - "Le Grand Carillon"
+        - "Le Mime et l'Étoile"
+        - "Le Mystère de la Pérouse"
+        - "Le Mystère de Noël"
+        - "Le Noël du Carillon"
+        - "Le Premier Royaume"
+        - "Le Secret de la Lance"
+        - "Le Signe du Triomphe"
+        - "Les Amoureux de Verdun"
+        - "Les Automates Musiciens"
+        - "Les Grandes Eaux"
+        - "Les Noces de Feu"
+        - "Les Vikings"
+        - "Mousquetaire de Richelieu"
+    validations:
+      required: true
+  - type: input
+    id: times-1
+    attributes:
+      label: "Horaires 1"
+      description: "Fin facultative si la durée du spectacle est connue. Écrivez « aucune » pour supprimer ses séances."
+      placeholder: "18:00-18:30, 19h30"
+    validations:
+      required: true
+  - type: dropdown
+    id: show-2
+    attributes:
+      label: "Spectacle 2"
+      options:
+        - "L'Épée du Roi Arthur"
+        - "La Frairie de la Toussaint"
+        - "La Renaissance du Château"
+        - "Le Bal des Oiseaux Fantômes"
+        - "Le Carillon de Noël"
+        - "Le Dernier Panache"
+        - "Le Grand Carillon"
+        - "Le Mime et l'Étoile"
+        - "Le Mystère de la Pérouse"
+        - "Le Mystère de Noël"
+        - "Le Noël du Carillon"
+        - "Le Premier Royaume"
+        - "Le Secret de la Lance"
+        - "Le Signe du Triomphe"
+        - "Les Amoureux de Verdun"
+        - "Les Automates Musiciens"
+        - "Les Grandes Eaux"
+        - "Les Noces de Feu"
+        - "Les Vikings"
+        - "Mousquetaire de Richelieu"
+    validations:
+      required: false
+  - type: input
+    id: times-2
+    attributes:
+      label: "Horaires 2"
+      placeholder: "18:00-18:30, 19h30"
+    validations:
+      required: false
+  - type: dropdown
+    id: show-3
+    attributes:
+      label: "Spectacle 3"
+      options:
+        - "L'Épée du Roi Arthur"
+        - "La Frairie de la Toussaint"
+        - "La Renaissance du Château"
+        - "Le Bal des Oiseaux Fantômes"
+        - "Le Carillon de Noël"
+        - "Le Dernier Panache"
+        - "Le Grand Carillon"
+        - "Le Mime et l'Étoile"
+        - "Le Mystère de la Pérouse"
+        - "Le Mystère de Noël"
+        - "Le Noël du Carillon"
+        - "Le Premier Royaume"
+        - "Le Secret de la Lance"
+        - "Le Signe du Triomphe"
+        - "Les Amoureux de Verdun"
+        - "Les Automates Musiciens"
+        - "Les Grandes Eaux"
+        - "Les Noces de Feu"
+        - "Les Vikings"
+        - "Mousquetaire de Richelieu"
+    validations:
+      required: false
+  - type: input
+    id: times-3
+    attributes:
+      label: "Horaires 3"
+      placeholder: "18:00-18:30, 19h30"
+    validations:
+      required: false
+  - type: dropdown
+    id: show-4
+    attributes:
+      label: "Spectacle 4"
+      options:
+        - "L'Épée du Roi Arthur"
+        - "La Frairie de la Toussaint"
+        - "La Renaissance du Château"
+        - "Le Bal des Oiseaux Fantômes"
+        - "Le Carillon de Noël"
+        - "Le Dernier Panache"
+        - "Le Grand Carillon"
+        - "Le Mime et l'Étoile"
+        - "Le Mystère de la Pérouse"
+        - "Le Mystère de Noël"
+        - "Le Noël du Carillon"
+        - "Le Premier Royaume"
+        - "Le Secret de la Lance"
+        - "Le Signe du Triomphe"
+        - "Les Amoureux de Verdun"
+        - "Les Automates Musiciens"
+        - "Les Grandes Eaux"
+        - "Les Noces de Feu"
+        - "Les Vikings"
+        - "Mousquetaire de Richelieu"
+    validations:
+      required: false
+  - type: input
+    id: times-4
+    attributes:
+      label: "Horaires 4"
+      placeholder: "18:00-18:30, 19h30"
+    validations:
+      required: false
+  - type: dropdown
+    id: mode
+    attributes:
+      label: "Séances déjà saisies"
+      description: "Pour la même date et le même spectacle."
+      options:
+        - "Remplacer"
+        - "Ajouter"
+      default: 0
+    validations:
+      required: true
