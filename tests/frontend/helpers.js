@@ -25,6 +25,10 @@ function siteJs(name) {
 // seulement à l'intérieur d'une fonction), donc il doit déjà exister.
 function loadModule(name) {
   freshGlobals();
+  // Same order as the pages: icons.js first; bare `PDF` is a browser global.
+  delete require.cache[require.resolve(siteJs("icons.js"))];
+  require(siteJs("icons.js"));
+  global.PDF = global.window.PDF;
   delete require.cache[require.resolve(siteJs("app.js"))];
   require(siteJs("app.js"));
   if (name === "app.js") return global.window.PDF;

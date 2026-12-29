@@ -962,8 +962,8 @@ main { flex: 1; }
 /* "Inhabituel aujourd'hui" (voir PDF.unusualBannerHtml) : même habillage que
    .status-warn, avec un bouton "masquer" aligné à droite — transparent pour
    ne pas ajouter une seconde pastille de fond par-dessus la bannière. */
-.unusual-banner { align-items: center; }
-.unusual-banner > span:nth-child(2) { flex: 1 1 auto; }
+.unusual-banner-body { flex: 1 1 auto; min-width: 0; }
+.unusual-banner-body ul { margin: 0.2rem 0 0; padding-left: 1.1rem; }
 .unusual-banner .icon-btn { background: transparent; border-color: transparent; }
 .unusual-banner .icon-btn:hover { background: rgba(0, 0, 0, 0.08); }
 

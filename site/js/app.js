@@ -1128,9 +1128,7 @@
 
   // `today` = payload today.json. `index`/`calendar` = schedule-index.json/
   // calendar.json (déjà résolus via fetchScheduleIndexOnce/fetchCalendarOnce),
-  // ou null : dans ce cas on ne devine rien, liste vide. Un spectacle avec
-  // moins de 10 jours comparables (saison tout juste commencée) est ignoré :
-  // pas assez de recul pour qualifier un horaire d'"habituel".
+  // ou null : dans ce cas on ne devine rien, liste vide.
   //
   // Itère sur TOUS les spectacles connus de l'index (pas seulement ceux du
   // programme officiel du jour) : un spectacle qui ne joue normalement pas
@@ -1139,6 +1137,13 @@
   // justement le cas le plus "inhabituel" qui soit — il serait invisible
   // si on ne parcourait que today.spectacles (qui, par définition, ne le
   // contient pas).
+  //
+  // Only days of the same type within ±UNUSUAL_WINDOW_DAYS are comparable:
+  // schedules change with the season. This also leaves out ephemeral shows
+  // outside their run, which have no day in the window.
+  const UNUSUAL_WINDOW_DAYS = 21;
+  const UNUSUAL_MIN_DAYS = 5;
+
   function unusualTodayItems(today, index, calendar) {
     if (!today || !index || !index.spectacles || !PDF.scheduleStats) return [];
     const dayType = PDF.scheduleStats.classifyDate(today.date, calendar).dayType;
@@ -1153,19 +1158,12 @@
       const todayStarts = sp
         ? (sp.representations || []).filter((r) => !r.is_continuous && r.start).map((r) => r.start)
         : [];
-      const allDays = PDF.scheduleStats.indexEntryToDays(entry).filter((d) => d.date !== today.date);
-      // Protection spectacles éphémères (même principe que
-      // probableProgramme) : hors de sa période réelle, un spectacle n'a
-      // tout simplement aucune occurrence proche d'aujourd'hui dans
-      // l'index — ne pas le signaler "absent" dans ce cas, ce serait
-      // juste qu'il n'est pas (encore/plus) en saison.
-      const hasRecentOccurrence = allDays.some((d) => {
-        const diffDays = Math.abs((todayDate - parseISODate(d.date)) / 86400000);
-        return diffDays <= 21;
+      const nearbyDays = PDF.scheduleStats.indexEntryToDays(entry).filter((d) => {
+        const diffDays = Math.round(Math.abs(todayDate - parseISODate(d.date)) / 86400000);
+        return diffDays > 0 && diffDays <= UNUSUAL_WINDOW_DAYS;
       });
-      if (!hasRecentOccurrence) return;
-      const filtered = PDF.scheduleStats.filterDays(allDays, calendar, { dayType });
-      if (filtered.length < 10) return;
+      const filtered = PDF.scheduleStats.filterDays(nearbyDays, calendar, { dayType });
+      if (filtered.length < UNUSUAL_MIN_DAYS) return;
       const result = PDF.scheduleStats.unusualToday(todayStarts, filtered);
       const name = (sp && sp.name) || entry.name;
       result.missing.forEach((m) => missing.push({ slug, name, kind: "missing", time: m.time, share: m.share }));
@@ -1182,15 +1180,14 @@
   }
 
   function unusualBannerHtml(items, dateStr) {
-    const lines = items.map((it) => {
-      return it.kind === "missing"
-        ? "pas de séance de " + formatTimeFR(it.time) + " pour " + escapeHtml(it.name) + " aujourd'hui"
-        : "séance de " + formatTimeFR(it.time) + " ajoutée pour " + escapeHtml(it.name) + " aujourd'hui";
+    const lines = items.slice(0, 3).map((it) => {
+      return "<li>" + escapeHtml(it.name) + " : " +
+        (it.kind === "missing" ? "pas de séance à " : "séance ajoutée à ") + formatTimeFR(it.time) + "</li>";
     });
     return (
       '<div class="status-banner status-warn unusual-banner">' +
-      '<span aria-hidden="true">⚠️</span>' +
-      "<span>Inhabituel : " + lines.join(" · ") + ".</span>" +
+      PDF.icon("alert-triangle") +
+      '<div class="unusual-banner-body"><strong>Inhabituel aujourd\'hui</strong><ul>' + lines.join("") + "</ul></div>" +
       '<button type="button" class="icon-btn no-print" data-dismiss-unusual="' + escapeHtml(dateStr) + '" ' +
       'aria-label="Masquer cet avertissement pour aujourd\'hui">' + PDF.icon("x") + "</button>" +
       "</div>"

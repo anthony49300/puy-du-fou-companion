@@ -230,3 +230,51 @@ test("icsEscape treats null/undefined as an empty string", () => {
   assert.strictEqual(PDF.icsEscape(null), "");
   assert.strictEqual(PDF.icsEscape(undefined), "");
 });
+
+/* ----------------------------------------------------------------------
+ * unusualTodayItems : compared with the same day type within ±21 days
+ * -------------------------------------------------------------------- */
+// `count` weekdays (Mon-Fri) ending the day before `beforeDate`, all with `starts`.
+function weekdays(beforeDate, count, starts) {
+  const days = {};
+  const d = new Date(beforeDate + "T12:00:00Z");
+  while (Object.keys(days).length < count) {
+    d.setUTCDate(d.getUTCDate() - 1);
+    if (d.getUTCDay() % 6 !== 0) days[d.toISOString().slice(0, 10)] = starts;
+  }
+  return days;
+}
+
+function unusualFor(days, todayStarts) {
+  loadModule("schedule-stats.js");
+  const PDF = global.window.PDF;
+  const today = {
+    date: "2026-12-29", // Tuesday
+    spectacles: [{ slug: "show", name: "Show", representations: todayStarts.map((s) => ({ start: s, is_continuous: false })) }],
+  };
+  return PDF.unusualTodayItems(today, { spectacles: { show: { name: "Show", days } } }, null).map((i) => i.kind + "@" + i.time);
+}
+
+test("unusualTodayItems ignores a pattern that only existed in another part of the season", () => {
+  const days = Object.assign(weekdays("2026-08-31", 60, "09:45"), weekdays("2026-12-29", 7, "11:00"));
+  assert.deepStrictEqual(unusualFor(days, ["11:00"]), []);
+});
+
+test("unusualTodayItems reports a genuine anomaly against nearby days", () => {
+  assert.deepStrictEqual(unusualFor(weekdays("2026-12-29", 7, "11:00"), ["18:45"]), ["missing@11:00", "unexpected@18:45"]);
+});
+
+test("unusualTodayItems needs at least 5 comparable days", () => {
+  assert.deepStrictEqual(unusualFor(weekdays("2026-12-29", 4, "11:00"), ["18:45"]), []);
+  assert.strictEqual(unusualFor(weekdays("2026-12-29", 5, "11:00"), ["18:45"]).length, 2);
+});
+
+test("unusualBannerHtml lists at most 3 items under a single title", () => {
+  const PDF = loadModule("app.js");
+  const items = ["18:45", "19:00", "20:00", "21:00"].map((time) => ({ name: "Les Noces de Feu", kind: "unexpected", time }));
+  const html = PDF.unusualBannerHtml(items, "2026-12-29");
+  assert.strictEqual(html.match(/<li>/g).length, 3);
+  assert.match(html, /<li>Les Noces de Feu : séance ajoutée à 18h45<\/li>/);
+  assert.strictEqual(html.match(/Inhabituel aujourd'hui/g).length, 1);
+  assert.match(html, /data-dismiss-unusual/);
+});
