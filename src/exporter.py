@@ -4,6 +4,7 @@ Fichiers produits dans data/json/ :
     today.json        -> programme du jour (ou de la dernière date collectée)
     spectacles.json    -> liste des spectacles + historique par spectacle
     dates.json          -> résumé de toutes les dates collectées (calendrier)
+    meta.json             -> date de la dernière vérification de la source
     stats.json           -> statistiques globales, par saison, et données de graphiques
     history/{date}.json -> détail complet du programme pour CHAQUE date active
                              (même format que today.json), pour la page Historique.
@@ -561,6 +562,17 @@ def export_per_year_views(conn: sqlite3.Connection, *, today: Optional[str] = No
     return processed
 
 
+def export_meta(conn: sqlite3.Connection) -> Optional[dict]:
+    """data/json/meta.json : dernière vérification de la source. Lu dans les
+    journaux de collecte, donc inchangé par un simple export."""
+    last_checked_at = database.last_successful_check(conn)
+    if last_checked_at is None:
+        return None
+    payload = {"last_checked_at": last_checked_at}
+    _write_json(config.META_JSON, payload)
+    return payload
+
+
 def export_all(conn: sqlite3.Connection, *, reference_date: Optional[str] = None) -> dict:
     """Lance tous les exports et retourne un résumé (utilisé par le CLI / la CI)."""
     today_payload = export_today(conn, reference_date=reference_date)
@@ -572,6 +584,7 @@ def export_all(conn: sqlite3.Connection, *, reference_date: Optional[str] = None
     export_per_year_views(conn)
     export_current_schedule_index(conn, today=reference_date)
     export_calendar()
+    export_meta(conn)
     return {
         "today_status": today_payload["status"],
         "spectacle_count": len(spectacles_payload["spectacles"]),

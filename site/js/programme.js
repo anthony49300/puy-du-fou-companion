@@ -884,19 +884,6 @@
     loadDay(0);
   }
 
-  // "26/08/2026T08:15:00" -> "26/08 à 08:15" (pas d'année, voir maquette
-  // "Programme" : note de fraîcheur courte sous le titre).
-  function shortDateTimeFR(isoStr) {
-    if (!isoStr) return "";
-    var d = new Date(isoStr);
-    if (isNaN(d.getTime())) return "";
-    var dd = String(d.getDate()).padStart(2, "0");
-    var mm = String(d.getMonth() + 1).padStart(2, "0");
-    var hh = String(d.getHours()).padStart(2, "0");
-    var min = String(d.getMinutes()).padStart(2, "0");
-    return dd + "/" + mm + " à " + hh + ":" + min;
-  }
-
   function updateCustomDateBounds(payload) {
     var input = document.getElementById("custom-date-input");
     if (!input || !payload || !payload.season) return;
@@ -924,7 +911,8 @@
       ? (seasonBanner || PDF.statusBannerHtml(payload.status, payload.date, (payload.representation_count || 0) > 0, offset === 0))
       : "";
     var freshnessEl = document.getElementById("programme-freshness");
-    if (freshnessEl) freshnessEl.textContent = showBigBanner ? "" : "Données du " + shortDateTimeFR(payload.updated_at) + ".";
+    if (showBigBanner) PDF.clearFreshness(freshnessEl);
+    else PDF.renderFreshness(freshnessEl, payload);
     var hasSlots = (payload.spectacles || []).length > 0;
     var filterChips = document.getElementById("category-filter-chips");
     if (filterChips) filterChips.hidden = !hasSlots;
@@ -966,7 +954,7 @@
     document.getElementById("status-banner-slot").innerHTML = "";
     document.getElementById("unusual-banner-slot").innerHTML = "";
     document.getElementById("continuous-gantt-slot").innerHTML = "";
-    document.getElementById("programme-freshness").textContent = "";
+    PDF.clearFreshness(document.getElementById("programme-freshness"));
     var promise = offset === 0
       ? PDF.fetchJSON("today.json")
       : PDF.fetchJSON(PDF.historyJsonPath(dateForOffset(offset)));
@@ -1003,7 +991,7 @@
     document.getElementById("status-banner-slot").innerHTML = "";
     document.getElementById("unusual-banner-slot").innerHTML = "";
     document.getElementById("continuous-gantt-slot").innerHTML = "";
-    document.getElementById("programme-freshness").textContent = "";
+    PDF.clearFreshness(document.getElementById("programme-freshness"));
     // La vue desktop (grille horaire + volet "Ma journée") ne sait pas
     // encore représenter un programme probable (seule la liste l'affiche,
     // voir renderProbableProgramme) : on la vide plutôt que de laisser un

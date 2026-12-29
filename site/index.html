@@ -20,6 +20,7 @@
         <div>
           <p class="label-upper" id="today-date-label">&nbsp;</p>
           <h1 id="today-title">Aujourd'hui</h1>
+          <p class="prog-freshness" id="today-freshness"></p>
         </div>
         <span id="status-pill-slot"></span>
       </div>
@@ -31,8 +32,6 @@
     <div id="today-content" aria-live="polite">
       <div class="card"><div class="skeleton" style="height:9rem;"></div></div>
     </div>
-
-    <p class="text-muted" id="source-line" style="margin-top:1rem"></p>
 
     <div class="decorative-rule">⚜ ⚜ ⚜</div>
 
@@ -375,11 +374,8 @@
           PDF.seasonClosedBannerHtml(today) ||
           PDF.statusBannerHtml(today.status, today.date, (today.representation_count || 0) > 0, true);
 
-        var src = today.source || {};
-        document.getElementById("source-line").textContent = src.retrieved_at
-          ? "Source : programme officiel du Puy du Fou — récupéré le " + PDF.formatDateTimeFR(src.retrieved_at)
-          : "";
-        PDF.setFreshnessNote(src.retrieved_at || today.updated_at);
+        // Elsewhere the stale/error/closed banner already says it.
+        if (isOpen && latestIsToday) PDF.renderFreshness(document.getElementById("today-freshness"), today);
 
         if (isOpen && latestIsToday) {
           renderOpenDay(today);

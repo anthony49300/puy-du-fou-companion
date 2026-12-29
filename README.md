@@ -561,6 +561,8 @@ Voir les fichiers eux-mêmes pour le détail complet des champs ; résumé :
   leur historique de représentations par jour.
 - `dates.json` : résumé (nb spectacles/représentations, statut) de chaque
   date active — alimente le calendrier de la page Historique.
+- `meta.json` : `last_checked_at`, fin de la dernière collecte ayant réellement
+  interrogé la source (un simple export ne la change pas)
 - `stats.json` : statistiques globales, par saison, et données prêtes à
   l'emploi pour les graphiques Chart.js.
 - `history/{année}/{date}.json` : le détail complet (même format que

@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Iterable, Iterator, Optional
 
 from src import config
-from src.models import now_iso
+from src.models import now_iso, parse_timestamp
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS seasons (
@@ -423,6 +423,17 @@ def log_collection_finish(conn: sqlite3.Connection, log_id: int, *, status: str,
         (now_iso(), status, message, log_id),
     )
     conn.commit()
+
+
+def last_successful_check(conn: sqlite3.Connection) -> Optional[str]:
+    """Fin de la dernière collecte ayant réellement interrogé la source."""
+    rows = conn.execute(
+        "SELECT finished_at FROM collection_logs WHERE finished_at IS NOT NULL AND status IN (?, ?)",
+        (config.LOG_STATUS_SUCCESS, config.LOG_STATUS_NO_CHANGE),
+    ).fetchall()
+    if not rows:
+        return None
+    return max(parse_timestamp(r["finished_at"]) for r in rows).isoformat(timespec="seconds")
 
 
 def list_collection_logs(conn: sqlite3.Connection, limit: int = 50) -> list[sqlite3.Row]:

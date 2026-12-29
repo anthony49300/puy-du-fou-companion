@@ -485,8 +485,6 @@ img, svg { max-width: 100%; display: block; }
   gap: 0.4rem;
 }
 
-.freshness-note { white-space: nowrap; font-size: 0.78rem; color: var(--muted); }
-
 /* Bouton rond générique (thème, "Plus"…) : 44px, la cible tactile minimale
    recommandée, même là où l'icône elle-même est plus petite. */
 .icon-btn {

@@ -86,17 +86,75 @@
     });
   }
 
-  // ISO datetime ("2026-08-26T08:15:00+02:00") -> "26/08/2026 à 08:15"
+  // ISO date or date-time -> {year, month, day, hour, minute} in Paris time,
+  // or null. No offset means UTC (timestamps written by the older exports);
+  // a date alone is kept as is, without hour.
+  function parseTimestampParis(isoStr) {
+    const str = String(isoStr || "");
+    const dateOnly = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dateOnly) return { year: dateOnly[1], month: dateOnly[2], day: dateOnly[3], hour: null, minute: null };
+    const d = new Date(/(Z|[+-]\d{2}:?\d{2})$/i.test(str) ? str : str + "Z");
+    if (!str || isNaN(d.getTime())) return null;
+    const parts = {};
+    new Intl.DateTimeFormat("fr-FR", {
+      timeZone: "Europe/Paris", hourCycle: "h23",
+      year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    }).formatToParts(d).forEach((p) => { parts[p.type] = p.value; });
+    return parts;
+  }
+
+  function timestampTimeFR(p) {
+    return p.hour == null ? "" : " à " + p.hour + "h" + p.minute;
+  }
+
+  // "2026-08-26T08:15:00+02:00" -> "26/08/2026 à 08h15"
   function formatDateTimeFR(isoStr) {
-    if (!isoStr) return "—";
-    const d = new Date(isoStr);
-    if (isNaN(d.getTime())) return "—";
-    const dd = String(d.getDate()).padStart(2, "0");
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const yyyy = d.getFullYear();
-    const hh = String(d.getHours()).padStart(2, "0");
-    const min = String(d.getMinutes()).padStart(2, "0");
-    return dd + "/" + mm + "/" + yyyy + " à " + hh + ":" + min;
+    const p = parseTimestampParis(isoStr);
+    return p ? p.day + "/" + p.month + "/" + p.year + timestampTimeFR(p) : "—";
+  }
+
+  // Same without the year: "26/08 à 08h15"
+  function shortDateTimeFR(isoStr) {
+    const p = parseTimestampParis(isoStr);
+    return p ? p.day + "/" + p.month + timestampTimeFR(p) : "";
+  }
+
+  // The one freshness sentence of the site. `meta` = meta.json (or null):
+  // only last_checked_at proves the source was queried, so nothing else may
+  // produce "Vérifié".
+  function freshnessText(meta, retrievedAt) {
+    const checked = parseTimestampParis(meta && meta.last_checked_at);
+    const retrieved = parseTimestampParis(retrievedAt);
+    if (!checked) return retrieved ? "Programme récupéré le " + formatDateTimeFR(retrievedAt) : "";
+    const dayKey = (p) => p.year + p.month + p.day;
+    const unchanged = retrieved && dayKey(retrieved) < dayKey(checked);
+    return "Vérifié le " + shortDateTimeFR(meta.last_checked_at) +
+      (unchanged ? " · programme inchangé depuis le " + retrieved.day + "/" + retrieved.month : "");
+  }
+
+  let _metaPromise = null;
+  function fetchMetaOnce() {
+    if (!_metaPromise) _metaPromise = fetchJSON("meta.json").catch(() => null);
+    return _metaPromise;
+  }
+
+  // Fills `el` for a today.json/history payload. Past days are no longer
+  // checked: only their retrieval date is meaningful.
+  function renderFreshness(el, payload) {
+    if (!el) return;
+    el.textContent = "";
+    const retrievedAt = payload && payload.source && payload.source.retrieved_at;
+    const isPast = payload && payload.date < isoDateToday();
+    const token = (el._freshnessToken = {});
+    (isPast ? Promise.resolve(null) : fetchMetaOnce()).then((meta) => {
+      if (el._freshnessToken === token) el.textContent = freshnessText(meta, retrievedAt);
+    });
+  }
+
+  function clearFreshness(el) {
+    if (!el) return;
+    el._freshnessToken = null;
+    el.textContent = "";
   }
 
   // "11:30" ou "11:30:00" -> "11h30"
@@ -651,7 +709,6 @@
       '<div class="nav-group">' + exploreToggleBtn("-desktop", true) + "</div>" +
       "</nav>" +
       '<div class="header-actions">' +
-      '<span class="freshness-note" id="freshness-note"></span>' +
       themeBtn("-desktop") +
       "</div>" +
       "</div>" +
@@ -710,15 +767,6 @@
     });
   }
 
-  // Texte "Non officiel · données du JJ/MM à HH:MM" du header desktop,
-  // alimenté par chaque page une fois son today.json/stats chargé (le
-  // header, lui, est injecté sans connaître ces données).
-  function setFreshnessNote(dateTimeIso) {
-    const el = document.getElementById("freshness-note");
-    if (!el) return;
-    el.textContent = dateTimeIso ? "Non officiel · données du " + formatDateTimeFR(dateTimeIso) : "Non officiel";
-  }
-
   function injectHeaderFooter(activePage) {
     const headerEl = document.getElementById("site-header");
     const footerEl = document.getElementById("site-footer");
@@ -756,9 +804,8 @@
       toggles.forEach((t) => t.setAttribute("aria-expanded", "false"));
     }
     // `right: 1.25rem` (CSS) suppose que le bouton est collé au bord droit
-    // de .header-inner — faux en desktop dès que la note de fraîcheur (sa
-    // largeur varie selon la page/les données) s'intercale avant le bouton
-    // thème. On recalcule donc l'écart réel au clic plutôt que de fixer une
+    // de .header-inner — faux en desktop, où le bouton thème le suit.
+    // On recalcule donc l'écart réel au clic plutôt que de fixer une
     // valeur CSS qui ne vaudrait que par coïncidence.
     function open(fromToggle) {
       if (fromToggle && fromToggle.id === "nav-explore-toggle-desktop") {
@@ -1367,6 +1414,10 @@
     formatDateFR,
     formatDateLongFR,
     formatDateTimeFR,
+    shortDateTimeFR,
+    freshnessText,
+    renderFreshness,
+    clearFreshness,
     formatTimeFR,
     formatNumberFR,
     historyJsonPath,
@@ -1396,7 +1447,6 @@
     renderErrorMessage,
     renderLoading,
     initThemeToggle,
-    setFreshnessNote,
     CARNET_STORAGE_KEY,
     carnetUid,
     loadCarnetState,

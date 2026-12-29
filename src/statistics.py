@@ -9,10 +9,10 @@ from __future__ import annotations
 import sqlite3
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Optional
 
 from src import config, database, normalizer
+from src.models import today_paris
 
 
 def _duration_minutes(start: str, end: Optional[str]) -> int:
@@ -213,7 +213,7 @@ def compute_spectacle_stats(
         for d in all_active_dates
     ]
 
-    today_str = datetime.now().date().isoformat()
+    today_str = today_paris().isoformat()
     today_count = per_day_count.get(today_str, 0)
 
     return {

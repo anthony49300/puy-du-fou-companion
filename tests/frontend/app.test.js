@@ -278,3 +278,37 @@ test("unusualBannerHtml lists at most 3 items under a single title", () => {
   assert.strictEqual(html.match(/Inhabituel aujourd'hui/g).length, 1);
   assert.match(html, /data-dismiss-unusual/);
 });
+
+/* ----------------------------------------------------------------------
+ * Timestamps (always shown in Paris time) and freshness sentence
+ * -------------------------------------------------------------------- */
+test("formatDateTimeFR shows Paris time in winter and summer, with or without offset", () => {
+  const PDF = loadModule("app.js");
+  assert.strictEqual(PDF.formatDateTimeFR("2026-12-29T20:14:56+00:00"), "29/12/2026 à 21h14");
+  assert.strictEqual(PDF.formatDateTimeFR("2026-12-29T20:14:56"), "29/12/2026 à 21h14");
+  assert.strictEqual(PDF.formatDateTimeFR("2026-07-14T20:14:56"), "14/07/2026 à 22h14");
+  assert.strictEqual(PDF.formatDateTimeFR("2026-07-14T22:14:56+02:00"), "14/07/2026 à 22h14");
+  assert.strictEqual(PDF.formatDateTimeFR("2026-12-31T23:30:00Z"), "01/01/2027 à 00h30");
+});
+
+test("timestamps: a date alone does not shift, an invalid value is not displayed", () => {
+  const PDF = loadModule("app.js");
+  assert.strictEqual(PDF.formatDateTimeFR("2026-12-29"), "29/12/2026");
+  assert.strictEqual(PDF.shortDateTimeFR("2026-07-14"), "14/07");
+  assert.strictEqual(PDF.formatDateTimeFR("n'importe quoi"), "—");
+  assert.strictEqual(PDF.formatDateTimeFR(null), "—");
+});
+
+test("freshnessText combines last check and last change, without repeating the same day", () => {
+  const PDF = loadModule("app.js");
+  const meta = { last_checked_at: "2026-12-29T20:14:56+00:00" };
+  assert.strictEqual(PDF.freshnessText(meta, "2026-12-27T19:16:27"), "Vérifié le 29/12 à 21h14 · programme inchangé depuis le 27/12");
+  assert.strictEqual(PDF.freshnessText(meta, "2026-12-29T02:24:08"), "Vérifié le 29/12 à 21h14");
+  assert.strictEqual(PDF.freshnessText(meta, null), "Vérifié le 29/12 à 21h14");
+});
+
+test("freshnessText never claims a check without meta.json", () => {
+  const PDF = loadModule("app.js");
+  assert.strictEqual(PDF.freshnessText(null, "2026-12-27T19:16:27"), "Programme récupéré le 27/12/2026 à 20h16");
+  assert.strictEqual(PDF.freshnessText(null, null), "");
+});
