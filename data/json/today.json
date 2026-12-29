@@ -1,27 +1,27 @@
 {
-  "date": "2026-12-29",
+  "date": "2026-12-30",
   "season": {
     "year": 2026,
     "name": "Saison 2026",
     "start_date": "2026-04-04",
     "end_date": "2027-01-03"
   },
-  "updated_at": "2026-12-29T02:24:08",
+  "updated_at": "2026-12-29T23:08:39+00:00",
   "status": "partial",
   "warnings": [
-    "12 représentation(s) saisie(s) à la main pour le 2026-12-29 (voir data/manual_representations.json), en plus de ce qui a été scrapé."
+    "11 représentation(s) saisie(s) à la main pour le 2026-12-30 (voir data/manual_representations.json), en plus de ce qui a été scrapé."
   ],
   "source": {
     "url": "https://www.puydufou.com/france/fr/programme-du-jour",
-    "retrieved_at": "2026-12-27T19:16:27",
+    "retrieved_at": "2026-12-28T20:26:53",
     "program_published_at": null
   },
   "spectacle_count": 15,
-  "representation_count": 56,
+  "representation_count": 52,
   "nocturne": {
-    "name": "Le Mystère de Noël",
-    "slug": "le-mystere-de-noel",
-    "start": "18:00"
+    "name": "Les Noces de Feu",
+    "slug": "les-noces-de-feu",
+    "start": "17:45"
   },
   "spectacles": [
     {
@@ -100,46 +100,46 @@
       "category": "spectacle",
       "representations": [
         {
-          "start": "09:45",
-          "end": "10:19",
+          "start": "10:15",
+          "end": "10:49",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Le Dernier Panache 34' 09:45-10:19"
+          "source_text": "Le Dernier Panache 34' 10:15-10:49"
         },
         {
-          "start": "11:00",
-          "end": "11:34",
+          "start": "11:30",
+          "end": "12:04",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Le Dernier Panache 34' 11:00-11:34"
+          "source_text": "Le Dernier Panache 34' 11:30-12:04"
         },
         {
-          "start": "12:15",
-          "end": "12:49",
+          "start": "14:30",
+          "end": "15:04",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Le Dernier Panache 34' 12:15-12:49"
+          "source_text": "Le Dernier Panache 34' 14:30-15:04"
         },
         {
-          "start": "15:15",
-          "end": "15:49",
+          "start": "15:45",
+          "end": "16:19",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Le Dernier Panache 34' 15:15-15:49"
+          "source_text": "Le Dernier Panache 34' 15:45-16:19"
         },
         {
-          "start": "16:30",
-          "end": "17:04",
+          "start": "17:30",
+          "end": "18:04",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Le Dernier Panache 34' 16:30-17:04"
+          "source_text": "Le Dernier Panache 34' 17:30-18:04"
         },
         {
-          "start": "18:15",
-          "end": "18:49",
+          "start": "18:45",
+          "end": "19:19",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Le Dernier Panache 34' 18:15-18:49"
+          "source_text": "Le Dernier Panache 34' 18:45-19:19"
         }
       ]
     },
@@ -149,39 +149,39 @@
       "category": "spectacle",
       "representations": [
         {
-          "start": "10:00",
-          "end": "10:28",
+          "start": "10:45",
+          "end": "11:13",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Le Mime et L'Étoile 28' 10:00-10:28"
+          "source_text": "Le Mime et L'Étoile 28' 10:45-11:13"
         },
         {
-          "start": "13:00",
-          "end": "13:28",
+          "start": "12:00",
+          "end": "12:28",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Le Mime et L'Étoile 28' 13:00-13:28"
+          "source_text": "Le Mime et L'Étoile 28' 12:00-12:28"
         },
         {
-          "start": "14:15",
-          "end": "14:43",
+          "start": "15:00",
+          "end": "15:28",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Le Mime et L'Étoile 28' 14:15-14:43"
+          "source_text": "Le Mime et L'Étoile 28' 15:00-15:28"
         },
         {
-          "start": "15:30",
-          "end": "15:58",
+          "start": "16:15",
+          "end": "16:43",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Le Mime et L'Étoile 28' 15:30-15:58"
+          "source_text": "Le Mime et L'Étoile 28' 16:15-16:43"
         },
         {
-          "start": "18:15",
-          "end": "18:43",
+          "start": "19:15",
+          "end": "19:43",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Le Mime et L'Étoile 28' 18:15-18:43"
+          "source_text": "Le Mime et L'Étoile 28' 19:15-19:43"
         }
       ]
     },
@@ -219,11 +219,11 @@
       "category": "spectacle_immersif",
       "representations": [
         {
-          "start": "11:00",
+          "start": "12:30",
           "end": "20:00",
           "is_continuous": true,
           "status": "scheduled",
-          "source_text": "Le Mystère de La Pérouse 20' 11:00-20:00"
+          "source_text": "Le Mystère de La Pérouse 20' 12:30-20:00"
         }
       ]
     },
@@ -275,13 +275,6 @@
           "source_text": "(saisie manuelle, voir data/manual_representations.json)"
         },
         {
-          "start": "16:45",
-          "end": "17:00",
-          "is_continuous": false,
-          "status": "scheduled",
-          "source_text": "(saisie manuelle, voir data/manual_representations.json)"
-        },
-        {
           "start": "18:30",
           "end": "18:45",
           "is_continuous": false,
@@ -303,11 +296,11 @@
       "category": "spectacle_immersif",
       "representations": [
         {
-          "start": "10:30",
-          "end": "17:30",
+          "start": "11:30",
+          "end": "17:45",
           "is_continuous": true,
           "status": "scheduled",
-          "source_text": "Le Premier Royaume 18' 10:30-17:30"
+          "source_text": "Le Premier Royaume 18' 11:30-17:45"
         }
       ]
     },
@@ -317,32 +310,25 @@
       "category": "spectacle",
       "representations": [
         {
-          "start": "09:45",
-          "end": "10:14",
+          "start": "11:00",
+          "end": "11:29",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Le Secret de la Lance 29' 09:45-10:14"
+          "source_text": "Le Secret de la Lance 29' 11:00-11:29"
         },
         {
-          "start": "11:15",
-          "end": "11:44",
+          "start": "14:00",
+          "end": "14:29",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Le Secret de la Lance 29' 11:15-11:44"
+          "source_text": "Le Secret de la Lance 29' 14:00-14:29"
         },
         {
-          "start": "14:15",
-          "end": "14:44",
+          "start": "16:00",
+          "end": "16:29",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Le Secret de la Lance 29' 14:15-14:44"
-        },
-        {
-          "start": "16:15",
-          "end": "16:44",
-          "is_continuous": false,
-          "status": "scheduled",
-          "source_text": "Le Secret de la Lance 29' 16:15-16:44"
+          "source_text": "Le Secret de la Lance 29' 16:00-16:29"
         }
       ]
     },
@@ -352,11 +338,11 @@
       "category": "spectacle_immersif",
       "representations": [
         {
-          "start": "11:30",
-          "end": "19:00",
+          "start": "13:15",
+          "end": "20:00",
           "is_continuous": true,
           "status": "scheduled",
-          "source_text": "Les Amoureux de Verdun 15' 11:30-19:00"
+          "source_text": "Les Amoureux de Verdun 15' 13:15-20:00"
         }
       ]
     },
@@ -371,13 +357,6 @@
           "is_continuous": false,
           "status": "scheduled",
           "source_text": "Les Automates Musiciens 7' 09:15-09:22"
-        },
-        {
-          "start": "11:00",
-          "end": "11:07",
-          "is_continuous": false,
-          "status": "scheduled",
-          "source_text": "Les Automates Musiciens 7' 11:00-11:07"
         },
         {
           "start": "12:30",
@@ -443,11 +422,11 @@
       "category": "spectacle_nocturne",
       "representations": [
         {
-          "start": "18:45",
-          "end": "19:15",
+          "start": "17:45",
+          "end": "18:15",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Les Noces de Feu 30' 18:45-19:15"
+          "source_text": "Les Noces de Feu 30' 17:45-18:15"
         }
       ]
     },
@@ -457,32 +436,25 @@
       "category": "spectacle",
       "representations": [
         {
-          "start": "10:30",
-          "end": "10:56",
+          "start": "10:00",
+          "end": "10:26",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Les Vikings 26' 10:30-10:56"
+          "source_text": "Les Vikings 26' 10:00-10:26"
         },
         {
-          "start": "11:45",
-          "end": "12:11",
+          "start": "13:30",
+          "end": "13:56",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Les Vikings 26' 11:45-12:11"
+          "source_text": "Les Vikings 26' 13:30-13:56"
         },
         {
-          "start": "14:45",
-          "end": "15:11",
+          "start": "15:00",
+          "end": "15:26",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Les Vikings 26' 14:45-15:11"
-        },
-        {
-          "start": "16:00",
-          "end": "16:26",
-          "is_continuous": false,
-          "status": "scheduled",
-          "source_text": "Les Vikings 26' 16:00-16:26"
+          "source_text": "Les Vikings 26' 15:00-15:26"
         }
       ]
     },
@@ -492,32 +464,32 @@
       "category": "spectacle",
       "representations": [
         {
-          "start": "10:45",
-          "end": "11:17",
+          "start": "10:30",
+          "end": "11:02",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Mousquetaire de Richelieu 32' 10:45-11:17"
+          "source_text": "Mousquetaire de Richelieu 32' 10:30-11:02"
         },
         {
-          "start": "12:00",
-          "end": "12:32",
+          "start": "11:45",
+          "end": "12:17",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Mousquetaire de Richelieu 32' 12:00-12:32"
+          "source_text": "Mousquetaire de Richelieu 32' 11:45-12:17"
         },
         {
-          "start": "15:45",
-          "end": "16:17",
+          "start": "15:30",
+          "end": "16:02",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Mousquetaire de Richelieu 32' 15:45-16:17"
+          "source_text": "Mousquetaire de Richelieu 32' 15:30-16:02"
         },
         {
-          "start": "17:00",
-          "end": "17:32",
+          "start": "16:45",
+          "end": "17:17",
           "is_continuous": false,
           "status": "scheduled",
-          "source_text": "Mousquetaire de Richelieu 32' 17:00-17:32"
+          "source_text": "Mousquetaire de Richelieu 32' 16:45-17:17"
         }
       ]
     }
