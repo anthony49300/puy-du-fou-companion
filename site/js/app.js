@@ -430,29 +430,25 @@
     // plus en plus périmée.
     if (checkFreshness && (status === "ok" || status === "partial") && !isDataForToday(dateStr)) {
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🕰️</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("clock") +
         "<span>Dernières données disponibles : " + dateFR +
         " — pas celles d'aujourd'hui (" + formatDateFR(isoDateToday()) +
         "). La collecte automatique n'a pas tourné depuis.</span></div>"
       );
     }
-    if (status === "ok" || status === "partial") {
-      return (
-        '<div class="status-banner status-ok"><span aria-hidden="true">✅</span>' +
-        "<span>Collecte à jour — données du " + dateFR + ".</span></div>"
-      );
-    }
+    // Nothing to report: the freshness line (renderFreshness) is enough.
+    if (status === "ok" || status === "partial") return "";
     if (status === "error") {
       if (hasData) {
         return (
-          '<div class="status-banner status-error"><span aria-hidden="true">⚠️</span>' +
+          '<div class="status-banner status-error">' + PDF.icon("alert-triangle") +
           "<span>Dernière collecte en erreur — affichage des dernières données fiables du " +
           dateFR +
           ".</span></div>"
         );
       }
       return (
-        '<div class="status-banner status-error"><span aria-hidden="true">⏳</span>' +
+        '<div class="status-banner status-error">' + PDF.icon("clock") +
         "<span>Aucune collecte n'a encore été effectuée pour le moment. Revenez après la prochaine " +
         "exécution automatique du programme.</span></div>"
       );
@@ -464,7 +460,7 @@
       // ne sert que si l'appelant utilise statusBannerHtml directement
       // sans passer par seasonClosedBannerHtml.
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🌙</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("moon") +
         "<span>Parc fermé pour la saison — dernières données du " + dateFR + ".</span></div>"
       );
     }
@@ -474,7 +470,7 @@
       // côté backend. À distinguer de "out_of_season" (plage de dates
       // configurée) même si le rendu est volontairement similaire.
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🚧</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("ban") +
         "<span>Le Puy du Fou est fermé le " + dateFR + ".</span></div>"
       );
     }
@@ -483,13 +479,13 @@
       // les appelants qui n'utilisent pas seasonClosedBannerHtml (ex: une
       // date passée consultée sur la page Historique).
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🎪</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("lock") +
         "<span>Le " + dateFR + ", le parc n'est normalement pas ouvert au public à cette période — probable privatisation. Exclu des statistiques officielles.</span></div>"
       );
     }
     if (status === "stale") {
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🕰️</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("clock") +
         "<span>Données potentiellement périmées — dernière mise à jour connue du " +
         dateFR +
         ".</span></div>"
@@ -513,7 +509,7 @@
         ? "Saison terminée — réouverture prévue le " + formatDateLongFR(payload.next_opening) + "."
         : "Saison terminée — date de réouverture pas encore annoncée.";
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🌙</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("moon") +
         "<span>" + escapeHtml(message) + "</span></div>"
       );
     }
@@ -526,7 +522,7 @@
         ? "Fermé le " + formatDateLongFR(payload.date) + " — prochaine ouverture le " + formatDateLongFR(payload.next_opening) + "."
         : "Le Puy du Fou est fermé le " + formatDateLongFR(payload.date) + ".";
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🚧</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("ban") +
         "<span>" + escapeHtml(message) + "</span></div>"
       );
     }
@@ -547,7 +543,7 @@
         ? "Le " + formatDateFR(payload.date) + ", le parc n'est normalement pas ouvert au public à cette période — probable privatisation (événement privé). Programme réel ci-dessous, mais exclu des statistiques officielles."
         : "Le " + formatDateFR(payload.date) + ", le parc est privatisé (événement privé) — aucun programme public n'a été annoncé pour cette date. Exclu des statistiques officielles.";
       return (
-        '<div class="status-banner status-stale"><span aria-hidden="true">🎪</span>' +
+        '<div class="status-banner status-stale">' + PDF.icon("lock") +
         "<span>" + escapeHtml(message) + "</span></div>"
       );
     }
@@ -688,7 +684,7 @@
   function buildHeaderHtml(activePage) {
     const isExploreActive = NAV_EXPLORE.some((item) => item.page === activePage);
     const exploreHtml = NAV_EXPLORE.map((item) => exploreItemHtml(item, activePage)).join("");
-    const brandLink = '<a href="index.html" class="brand">' + PDF.icon("castle", "brand-emblem") + '<span class="brand-text">Puy du Fou Companion</span></a>';
+    const brandLink = '<a href="index.html" class="brand" aria-label="Puy du Fou Companion">' + PDF.icon("castle", "brand-emblem") + '<span class="brand-text">Puy du Fou Companion</span></a>';
     const themeBtn = (idSuffix) =>
       '<button type="button" class="icon-btn theme-toggle" id="theme-toggle' + idSuffix + '" ' +
       'aria-label="Basculer le mode sombre / clair" title="Mode sombre / clair"></button>';
@@ -1102,6 +1098,21 @@
     return true;
   }
 
+  // "+" / "✓" button shared by the home page and the Programme lists.
+  // `showing`: {slug, name, category, start, end, estimated}
+  function addToDayButtonHtml(dateStr, showing) {
+    let already = false;
+    try { already = isInPlan(dateStr, showing.slug || showing.name, showing.start); } catch (e) { /* stockage indisponible */ }
+    const label = already ? "Déjà dans ma journée" : "Ajouter à ma journée" + (showing.estimated ? " (estimation)" : "");
+    return (
+      '<button type="button" class="add-to-day-btn add-to-day-trigger' + (already ? " is-added" : "") + '" ' +
+      'data-slug="' + escapeHtml(showing.slug || "") + '" data-name="' + escapeHtml(showing.name) + '" ' +
+      'data-category="' + escapeHtml(showing.category || "") + '" data-start="' + escapeHtml(showing.start) + '" data-end="' + escapeHtml(showing.end || "") + '" ' +
+      (showing.estimated ? 'data-estimated="true" ' : "") +
+      'aria-label="' + label + '" aria-pressed="' + already + '">' + PDF.icon(already ? "check" : "plus") + "</button>"
+    );
+  }
+
   /* ----------------------------------------------------------------------
    * 8quater. Export .ics (RFC 5545) : utilitaires partagés
    *          carnet.js construit un .ics à plusieurs événements (un par
@@ -1360,7 +1371,7 @@
     const wrap = document.createElement("div");
     wrap.className = "search-input-wrap";
     wrap.innerHTML =
-      '<span class="search-icon" aria-hidden="true">🔎</span>' +
+      '<span class="search-icon">' + PDF.icon("search") + "</span>" +
       '<input type="search" class="search-input" placeholder="' +
       escapeHtml(options.placeholder || "Rechercher un spectacle…") +
       '" aria-label="Rechercher un spectacle">';
@@ -1386,7 +1397,7 @@
    * -------------------------------------------------------------------- */
   function renderErrorMessage(container, message) {
     container.innerHTML =
-      '<div class="empty-state"><div class="empty-icon" aria-hidden="true">🛑</div>' +
+      '<div class="empty-state"><div class="empty-icon">' + PDF.icon("alert-triangle") + "</div>" +
       "<p>" +
       escapeHtml(message) +
       "</p></div>";
@@ -1455,6 +1466,7 @@
     addToPlan,
     isInPlan,
     removeFromPlan,
+    addToDayButtonHtml,
     toggleFavorite,
     isFavorite,
     fetchCalendarOnce,
@@ -1480,5 +1492,7 @@
   document.addEventListener("DOMContentLoaded", () => {
     const page = document.body.getAttribute("data-page") || "";
     injectHeaderFooter(page);
+    // Icons of the static markup: <span data-icon="name"></span>
+    document.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = PDF.icon(el.getAttribute("data-icon")); });
   });
 })(window);

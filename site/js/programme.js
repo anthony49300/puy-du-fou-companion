@@ -121,16 +121,10 @@
 
   function addButtonHtml(slot) {
     if (slot.rep.is_continuous || !slot.rep.start || !state.today) return "";
-    var already = false;
-    try { already = PDF.isInPlan(state.today.date, slot.spectacle.slug || slot.spectacle.name, slot.rep.start); } catch (e) { /* ignore */ }
-    return (
-      '<button type="button" class="add-to-day-btn add-to-day-trigger' + (already ? " is-added" : "") + '" ' +
-      'data-slug="' + PDF.escapeHtml(slot.spectacle.slug || "") + '" data-name="' + PDF.escapeHtml(slot.spectacle.name) + '" ' +
-      'data-category="' + PDF.escapeHtml(slot.spectacle.category || "") + '" data-start="' + slot.rep.start + '" data-end="' + (slot.rep.end || "") + '" ' +
-      'aria-label="' + (already ? "Déjà dans ma journée" : "Ajouter à ma journée") + '" aria-pressed="' + already + '">' +
-      PDF.icon(already ? "check" : "plus") +
-      "</button>"
-    );
+    return PDF.addToDayButtonHtml(state.today.date, {
+      slug: slot.spectacle.slug, name: slot.spectacle.name, category: slot.spectacle.category,
+      start: slot.rep.start, end: slot.rep.end,
+    });
   }
 
   // Un seul horaire affiché par groupe de lignes consécutives qui partagent
@@ -713,14 +707,14 @@
 
     if (allSlots.length === 0) {
       container.innerHTML =
-        '<div class="empty-state"><div class="empty-icon" aria-hidden="true">🌙</div>' +
+        '<div class="empty-state"><div class="empty-icon">' + PDF.icon("moon") + "</div>" +
         "<p>Aucun spectacle programmé ce jour-là.</p></div>";
       renderHourNav([]);
       return;
     }
     if (slots.length === 0) {
       container.innerHTML =
-        '<div class="empty-state"><div class="empty-icon" aria-hidden="true">🔍</div>' +
+        '<div class="empty-state"><div class="empty-icon">' + PDF.icon("search") + "</div>" +
         "<p>Aucune représentation ne correspond à votre recherche ou à ce filtre.</p></div>";
       renderHourNav([]);
       return;
@@ -965,7 +959,7 @@
         if (err.notFound && offset > 0) {
           document.getElementById("programme-meta").textContent = "";
           document.getElementById("programme-content").innerHTML =
-            '<div class="empty-state"><div class="empty-icon" aria-hidden="true">🌙</div>' +
+            '<div class="empty-state"><div class="empty-icon">' + PDF.icon("moon") + "</div>" +
             "<p>Programme pas encore publié pour ce jour.</p></div>";
           var filterChips = document.getElementById("category-filter-chips");
           if (filterChips) filterChips.hidden = true;
@@ -1028,7 +1022,7 @@
   function renderProbableUnavailable() {
     document.getElementById("programme-meta").textContent = "";
     document.getElementById("programme-content").innerHTML =
-      '<div class="empty-state"><div class="empty-icon" aria-hidden="true">🌙</div>' +
+      '<div class="empty-state"><div class="empty-icon">' + PDF.icon("moon") + "</div>" +
       "<p>Programme pas encore publié pour ce jour, et aucune estimation n'est disponible.</p></div>";
     var filterChips = document.getElementById("category-filter-chips");
     if (filterChips) filterChips.hidden = true;
@@ -1061,8 +1055,6 @@
     var pct = Math.round(item.confidence * 100);
     var low = item.confidence < 0.5;
     var start = item.starts[0] || null;
-    var already = false;
-    if (start) { try { already = PDF.isInPlan(dateStr, item.slug, start); } catch (e) { /* ignore */ } }
     var metaRowHtml =
       '<div class="prog-row-meta-row"><span class="prog-row-meta' + (low ? " is-last" : "") + '">' +
       (low ? PDF.icon("alert-triangle") + " " : "") + "probable " + pct + "%</span>" +
@@ -1073,11 +1065,7 @@
       '<span class="prog-row-main"><span class="prog-row-name">' + PDF.escapeHtml(item.name) + "</span>" + metaRowHtml + "</span>" +
       '<span class="prog-row-actions">' +
       (start
-        ? '<button type="button" class="add-to-day-btn add-to-day-trigger' + (already ? " is-added" : "") + '" ' +
-          'data-slug="' + PDF.escapeHtml(item.slug) + '" data-name="' + PDF.escapeHtml(item.name) + '" ' +
-          'data-category="' + PDF.escapeHtml(item.category || "") + '" data-start="' + start + '" data-end="" data-estimated="true" ' +
-          'aria-label="' + (already ? "Déjà dans ma journée" : "Ajouter à ma journée (estimation)") + '" aria-pressed="' + already + '">' +
-          PDF.icon(already ? "check" : "plus") + "</button>"
+        ? PDF.addToDayButtonHtml(dateStr, { slug: item.slug, name: item.name, category: item.category, start: start, estimated: true })
         : "") +
       "</span></div>"
     );

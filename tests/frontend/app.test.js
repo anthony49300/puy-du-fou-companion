@@ -312,3 +312,43 @@ test("freshnessText never claims a check without meta.json", () => {
   assert.strictEqual(PDF.freshnessText(null, "2026-12-27T19:16:27"), "Programme récupéré le 27/12/2026 à 20h16");
   assert.strictEqual(PDF.freshnessText(null, null), "");
 });
+
+/* ----------------------------------------------------------------------
+ * Shared UI markup
+ * -------------------------------------------------------------------- */
+test("statusBannerHtml stays silent when all is well and keeps the other states", () => {
+  const PDF = loadModule("app.js");
+  const today = PDF.isoDateToday();
+  assert.strictEqual(PDF.statusBannerHtml("ok", today, true, true), "");
+  assert.strictEqual(PDF.statusBannerHtml("partial", today, true, true), "");
+  assert.match(PDF.statusBannerHtml("ok", "2020-01-01", true, true), /pas celles d'aujourd'hui/);
+  ["error", "stale", "closed_day", "out_of_season", "private_event"].forEach((status) => {
+    assert.match(PDF.statusBannerHtml(status, today, true, true), /<svg class="icon"/, status);
+  });
+});
+
+test("addToDayButtonHtml reflects the plan and escapes names", () => {
+  const PDF = loadModule("app.js");
+  withMemoryLocalStorage();
+  const showing = { slug: "a", name: 'L\'"A"', category: "spectacle", start: "14:00", end: "14:30" };
+  assert.match(PDF.addToDayButtonHtml("2026-12-29", showing), /aria-pressed="false"/);
+  assert.match(PDF.addToDayButtonHtml("2026-12-29", showing), /data-name="L&#39;&quot;A&quot;"/);
+  PDF.addToPlan("2026-12-29", showing);
+  assert.match(PDF.addToDayButtonHtml("2026-12-29", showing), /is-added.*aria-pressed="true"/);
+});
+
+test("the site markup contains no emoji (icons.js instead)", () => {
+  const fs = require("fs");
+  const path = require("path");
+  const site = path.join(__dirname, "..", "..", "site");
+  const files = fs.readdirSync(site).filter((f) => f.endsWith(".html")).map((f) => path.join(site, f))
+    .concat(fs.readdirSync(path.join(site, "js")).map((f) => path.join(site, "js", f)));
+  // ☐ is allowed: checkbox of the plain-text export.
+  const emoji = /[\u{1F000}-\u{1FFFF}\u2139\u231A-\u23FF\u2600-\u260F\u2611-\u27BF\u2B00-\u2BFF]/u;
+  files.forEach((file) => {
+    fs.readFileSync(file, "utf-8").split("\n").forEach((line, i) => {
+      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+      assert.ok(!emoji.test(line.replace(/☐/g, "")), path.basename(file) + ":" + (i + 1));
+    });
+  });
+});

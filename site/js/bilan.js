@@ -36,8 +36,8 @@
     var bottomEntries = (recap.least_represented || []).map(function (s) { return { name: s.name, count: s.count }; });
 
     var banner = recap.final
-      ? '<div class="status-banner status-ok"><span aria-hidden="true">✅</span><span>Bilan final de la saison.</span></div>'
-      : '<div class="status-banner status-stale"><span aria-hidden="true">🚧</span><span>Données provisoires au ' +
+      ? '<div class="status-banner status-ok">' + PDF.icon("check") + '<span>Bilan final de la saison.</span></div>'
+      : '<div class="status-banner status-stale">' + PDF.icon("ban") + '<span>Données provisoires au ' +
         PDF.formatDateFR(recap.as_of_date) + " — la saison est encore en cours, mise à jour environ une fois par mois." +
         "</span></div>";
 
@@ -85,7 +85,7 @@
         ") se termine le " + PDF.formatDateFR(seasonInfo.end_date) + ". Le bilan sera généré automatiquement à cette date."
       : "Aucun bilan de saison disponible pour le moment.";
     document.getElementById("bilan-content").innerHTML =
-      '<div class="empty-state"><div class="empty-icon" aria-hidden="true">🏆</div><p>' + msg + "</p></div>";
+      '<div class="empty-state"><div class="empty-icon">' + PDF.icon("chart-bar") + '</div><p>' + msg + "</p></div>";
   }
 
   function init() {

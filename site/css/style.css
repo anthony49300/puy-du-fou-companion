@@ -308,6 +308,8 @@ img, svg { max-width: 100%; display: block; }
    suivre naturellement la taille du texte du contexte où elles s'insèrent
    (bouton, item de nav, libellé…) plutôt qu'une taille fixe partout. */
 .icon { width: 1.35em; height: 1.35em; flex-shrink: 0; }
+[data-icon] { display: inline-flex; flex-shrink: 0; }
+[data-icon] .icon { max-width: none; }
 
 :focus-visible {
   outline: none;
@@ -331,8 +333,7 @@ img, svg { max-width: 100%; display: block; }
   font-size: 0.9rem;
   opacity: 0.8;
 }
-.decorative-rule::before,
-.decorative-rule::after {
+.decorative-rule::before {
   content: "";
   flex: 1;
   height: 1px;
@@ -403,6 +404,7 @@ img, svg { max-width: 100%; display: block; }
   font-size: 0.92rem;
   font-weight: 500;
   letter-spacing: 0.01em;
+  white-space: nowrap;
   transition: background-color 0.15s ease;
 }
 /* Les icônes accompagnent les items dans la barre d'onglets mobile
@@ -419,6 +421,7 @@ img, svg { max-width: 100%; display: block; }
    Historique, Bilan) pour ne pas afficher une nav à 8 entrées à plat. */
 .nav-group { position: relative; }
 .nav-explore-toggle {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
@@ -501,6 +504,11 @@ img, svg { max-width: 100%; display: block; }
 }
 .icon-btn:hover { background: var(--line-soft); }
 .icon-btn .icon { width: 1.25rem; height: 1.25rem; }
+
+/* Small laptops and tablets: the navigation needs the room of the name. */
+@media (min-width: 780px) and (max-width: 979px) {
+  .header-desktop .brand-text { display: none; }
+}
 
 @media (max-width: 779px) {
   .header-desktop { display: none; }
@@ -662,7 +670,7 @@ main { flex: 1; }
   box-shadow: var(--shadow-lg);
   text-decoration: none;
 }
-.nav-card .nav-card-icon { font-size: 1.8rem; }
+.nav-card .nav-card-icon { font-size: 1.8rem; color: var(--accent-text); }
 .nav-card h3 { margin-bottom: 0.15rem; }
 .nav-card p { color: var(--text-soft); font-size: 0.9rem; margin-bottom: 0; }
 
@@ -890,16 +898,16 @@ main { flex: 1; }
   flex-shrink: 0;
   width: 2.75rem;
   height: 2.75rem;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-md);
   border: 1px solid var(--line);
-  background: var(--surface-2);
+  background: transparent;
   color: var(--text);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .add-to-day-btn:hover { background: var(--line-soft); }
-.add-to-day-btn.is-added { background: var(--success-bg); color: var(--success); border-color: var(--success); }
+.add-to-day-btn.is-added { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent-fill); }
 
 /* Carte "jour fermé" : compte à rebours de réouverture */
 .reopen-card { text-align: center; padding: 2rem 1.25rem; }
@@ -1309,6 +1317,7 @@ input[type="text"]:focus, select:focus { border-color: var(--accent-2); outline:
 /* Programme : jour précédent / suivant, lien vers le programme officiel */
 .day-nav { display: flex; align-items: center; gap: 0.4rem; flex-wrap: nowrap; min-width: 0; }
 @media (max-width: 779px) { .day-nav .icon-btn { display: none; } }
+.prog-official-link .icon { display: inline-block; vertical-align: -0.2em; }
 .prog-official-link { display: inline-block; margin-top: 0.25rem; font-size: 0.85rem; font-weight: 600; color: var(--link); }
 
 /* ---------- Mini-Gantt "Accès continu" (Programme) ---------- */
@@ -1363,6 +1372,7 @@ input[type="text"]:focus, select:focus { border-color: var(--accent-2); outline:
   color: var(--text-soft);
 }
 .empty-state .empty-icon { font-size: 2.2rem; margin-bottom: 0.5rem; }
+.empty-state .empty-icon .icon { margin: 0 auto; }
 
 /* ---------- 10. Programme timeline ---------- */
 .timeline {
@@ -1493,19 +1503,9 @@ input[type="text"]:focus, select:focus { border-color: var(--accent-2); outline:
 .prog-row.is-past .prog-row-name { color: var(--muted); }
 .prog-row.is-probable .prog-row-time { flex: 0 0 auto; max-width: 6.5rem; white-space: normal; }
 
-/* Étoile/bouton "+" : propres à cette liste (le reste de .star-btn /
-   .add-to-day-btn, partagé avec l'accueil, ne change pas). */
+/* Étoile : plus visible dans cette liste qu'ailleurs. */
 #programme-content .star-btn { color: var(--muted); }
 #programme-content .star-btn.is-fav { color: var(--accent-text); }
-#programme-content .add-to-day-btn {
-  border-radius: var(--r-md);
-  background: transparent;
-}
-#programme-content .add-to-day-btn.is-added {
-  background: var(--accent-fill);
-  color: var(--on-accent);
-  border-color: var(--accent-fill);
-}
 
 /* ---------- Programme — "Accès continu" (mini-Gantt) ---------- */
 .mini-gantt-card-head {
@@ -1844,6 +1844,7 @@ table.data-table th[data-sort][aria-sort="descending"]::after { content: " \25BC
 }
 .compare-col h4 { color: var(--accent); }
 .diff-list { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.diff-list li .icon { display: inline-block; vertical-align: -0.25em; margin-right: 0.3rem; }
 .diff-list li { padding: 0.2rem 0; font-size: 0.88rem; }
 
 /* ---------- 14. Layout helpers ---------- */
@@ -2180,6 +2181,8 @@ table.visit-grid td.visit-cell.is-seen-twice { background: var(--accent-2-soft);
 table.visit-grid td.visit-cell.is-seen-twice button { color: var(--accent-2); }
 table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
 .visit-note { display: block; font-size: 0.78rem; color: var(--text-soft); font-style: italic; }
+.visit-date-link .icon { display: inline-block; vertical-align: -0.25em; margin-right: 0.2rem; }
+.visit-cell .icon, .visit-check-btn .icon { margin: 0 auto; }
 .visit-date-link { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; }
 
 /* Panneau détail d'une visite : checklist verticale, plus confortable au
@@ -2383,6 +2386,7 @@ table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
 }
 .prog-hero-titles { grid-area: title; min-width: 0; }
 .prog-hero-titles h1 { margin-bottom: 0; white-space: nowrap; }
+#today-title { margin-bottom: 0; }
 .prog-freshness { margin: 0.2rem 0 0; font-size: 0.75rem; color: var(--muted); }
 #search-toggle { grid-area: stoggle; }
 #custom-date-toggle { grid-area: cal; }
@@ -2419,10 +2423,13 @@ table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
 
 @media (min-width: 1100px) {
   .prog-hero-top {
-    grid-template-columns: 1fr auto auto auto auto;
-    grid-template-areas: "title days chip search cal";
+    grid-template-columns: 1fr auto auto auto;
+    grid-template-areas:
+      "title chip search cal"
+      "days  days days   days";
     align-items: center;
   }
+  .day-nav { justify-self: start; }
   #search-toggle { display: none; }
   #search-bar-wrap[hidden] { display: flex; }
   #search-bar-wrap .search-input-wrap { flex: 0 0 180px; }
@@ -2431,10 +2438,16 @@ table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
      horaire + aside côte à côte, voir .programme-layout) et sélecteur de
      jour compact sur une seule ligne, en ligne avec le titre. */
   body[data-page="programme"] .container { max-width: 1320px; padding: 0 2rem; }
-  #day-select.segmented .segment { flex-direction: row; gap: 0.4rem; min-height: 36px; padding: 0 1rem; }
+  #day-select.segmented .segment { white-space: nowrap; flex-direction: row; gap: 0.4rem; min-height: 36px; padding: 0 1rem; }
   #day-select .segment-date { font-size: 0.78rem; }
-  .prog-hero-titles { min-width: max-content; }
   .day-nav .icon-btn { width: 36px; height: 36px; }
+}
+/* Wide enough for the title, the three days and the search on one row. */
+@media (min-width: 1360px) {
+  .prog-hero-top {
+    grid-template-columns: 1fr auto auto auto auto;
+    grid-template-areas: "title days chip search cal";
+  }
 }
 
 /* Impression (ex: le programme de la journée depuis le carnet) */

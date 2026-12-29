@@ -350,7 +350,7 @@
     var record = state.datesMap[dateStr];
     var isClosed = record && (record.status === "closed_day" || record.status === "out_of_season");
     $("jour-closed-banner").innerHTML = isClosed
-      ? '<div class="status-banner status-stale"><span aria-hidden="true">🚧</span><span>Le Puy du Fou est fermé le ' +
+      ? '<div class="status-banner status-stale">' + PDF.icon("ban") + '<span>Le Puy du Fou est fermé le ' +
         PDF.escapeHtml(PDF.formatDateFR(dateStr)) + ".</span></div>"
       : "";
   }

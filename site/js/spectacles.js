@@ -93,7 +93,7 @@
     var list = filteredSpectacles();
     if (list.length === 0) {
       grid.innerHTML =
-        '<div class="empty-state" style="grid-column:1/-1;"><div class="empty-icon" aria-hidden="true">🔍</div>' +
+        '<div class="empty-state" style="grid-column:1/-1;"><div class="empty-icon">' + PDF.icon("search") + "</div>" +
         "<p>Aucun spectacle ne correspond à votre recherche.</p></div>";
       return;
     }
@@ -173,7 +173,7 @@
       '<div class="detail-panel-head">' +
       "<div><h2>" + PDF.escapeHtml(s.name) + "</h2>" + PDF.categoryBadgeHtml(s.category) +
       activePeriodsBadgeHtml(s.active_periods) + formerNamesHtml(s) + "</div>" +
-      '<button type="button" class="btn btn-outline" id="close-detail">Fermer ✕</button>' +
+      '<button type="button" class="btn btn-outline" id="close-detail">' + PDF.icon("x") + "Fermer</button>" +
       "</div>" +
       '<div class="stat-grid">' +
       '<div class="stat-tile"><div class="stat-label">Représentations totales</div><div class="stat-value">' + (stats.total_representations != null ? stats.total_representations : "—") + "</div></div>" +
