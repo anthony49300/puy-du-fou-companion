@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-18T23:35:11",
+  "updated_at": "2026-12-29T21:47:04+00:00",
   "categories": [
     "spectacle",
     "spectacle_nocturne",
@@ -95,6 +95,7 @@
       }
     },
     {
+      "gate_minutes": 10,
       "slug": "le-grand-carillon",
       "name": "Le Grand Carillon",
       "category": "spectacle",
@@ -205,6 +206,7 @@
       }
     },
     {
+      "gate_minutes": 10,
       "slug": "les-automates-musiciens",
       "name": "Les Automates Musiciens",
       "category": "spectacle",
@@ -220,6 +222,7 @@
       }
     },
     {
+      "gate_minutes": 10,
       "slug": "les-grandes-eaux",
       "name": "Les Grandes Eaux",
       "category": "spectacle",
