@@ -1,6 +1,5 @@
 const path = require("path");
-const { AxeBuilder } = require("@axe-core/playwright");
-const { test, expect, DAYS, PAGES } = require("./site");
+const { test, expect, accessibilityProblems, DAYS, PAGES } = require("./site");
 
 const WIDTHS = [360, 390, 1100, 1440];
 const AXE_WIDTHS = [390, 1440]; // one per layout
@@ -42,11 +41,7 @@ for (const day of DAYS) {
           const shot = `${file.replace(".html", "")}-${width}-${theme}.jpg`;
           await page.screenshot({ path: path.join(SHOTS, day, shot), fullPage: true, type: "jpeg", quality: 70 });
           if (!AXE_WIDTHS.includes(width)) continue;
-          const { violations } = await new AxeBuilder({ page }).analyze();
-          const blocking = violations
-            .filter((v) => v.impact === "critical" || v.impact === "serious")
-            .map((v) => `${v.id} (${v.impact}): ` + v.nodes.map((n) => n.target.join(" ")).join(", "));
-          expect.soft(blocking, `accessibility, ${width}px`).toEqual([]);
+          expect.soft(await accessibilityProblems(page), `accessibility, ${width}px`).toEqual([]);
         }
       });
     }

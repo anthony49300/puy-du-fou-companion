@@ -300,6 +300,7 @@ h3 { font-size: clamp(1.5rem, 1.35rem + 0.5vw, 1.75rem); }
 
 p { margin: 0 0 1em; }
 
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
 /* Dans une phrase, la couleur seule ne suffit pas à repérer un lien. */
@@ -1884,7 +1885,7 @@ table.data-table th[data-sort][aria-sort="descending"]::after { content: " \25BC
   font-weight: 600;
 }
 .btn:hover { background: var(--color-bordeaux-dark); text-decoration: none; }
-.btn.btn-danger { background: var(--color-error); }
+.btn.btn-danger { background: var(--color-error); color: var(--bg); }
 .btn.btn-danger:hover { opacity: 0.88; }
 .btn.btn-outline {
   background: transparent;
@@ -2197,6 +2198,29 @@ table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
 .visit-check-btn.is-seen { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 .visit-check-btn.is-seen-twice { background: var(--accent-2-soft); border-color: var(--accent-2); color: var(--badge-complet); }
 .visit-check-name { font-size: 0.92rem; }
+
+/* "Mon avis" (voir ratings.js) : étoile pleine ou vide, jamais la seule couleur. */
+.my-rating { margin: 1.25rem 0; padding: 1rem 1.1rem; border: 1px dashed var(--line); border-radius: var(--r-md); }
+.my-rating h3 { margin: 0; }
+.my-rating > p { margin: 0.15rem 0 0.75rem; }
+.rating-field { border: none; margin: 0; padding: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; }
+.rating-field legend { padding: 0; font-weight: 600; }
+.rating-radios { display: flex; margin-left: -0.6rem; }
+.rating-star { position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: var(--r-sm); color: var(--accent-text); cursor: pointer; }
+.rating-star .icon { width: 1.5rem; height: 1.5rem; }
+.rating-star .icon:last-child, .rating-star.is-on .icon:first-of-type { display: none; }
+.rating-star.is-on .icon:last-child { display: block; }
+.rating-star:hover { background: var(--surface-2); }
+.rating-star:focus-within { box-shadow: var(--focus-ring); }
+.rating-comment { display: block; font-size: 0.9rem; }
+.rating-comment textarea { display: block; width: 100%; margin-top: 0.3rem; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0.55rem 0.7rem; resize: vertical; }
+.rating .link-button { width: auto; min-height: 44px; padding: 0; justify-content: flex-start; }
+.rating-stars { display: inline-flex; vertical-align: -0.15em; color: var(--accent-text); }
+.rating-stars .icon { width: 1rem; height: 1rem; }
+.spectacle-card-rating { margin: 0.35rem 0 0; font-size: 0.85rem; }
+.visit-check-item { flex-wrap: wrap; }
+.visit-check-item .rating { flex-basis: 100%; padding-left: 3.35rem; }
+.rating-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 0.9rem; color: var(--muted); }
 
 /* Assistant "Composer automatiquement" (voir PDF.openSheet, journee.js) */
 .assistant-modes { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.75rem 0; }

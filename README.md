@@ -418,6 +418,15 @@ La logique pure (détection de conflits, planning automatique, export
 day-plan.test.js`) — partagée avec le reste du Carnet (Visites/Bilan/Pass,
 `site/js/carnet.js`) sans rien dupliquer.
 
+## Mon avis (notes personnelles)
+
+Note de 1 à 5 et commentaire par spectacle, saisis sur la fiche du spectacle ou
+dans le détail d'une visite. Ils restent dans `localStorage` (`avis`, voir
+`site/js/ratings.js`) et dans la sauvegarde exportée (version 3 ; les
+précédentes s'importent toujours), sans jamais se mêler aux statistiques
+publiques. L'assistant de Ma journée en tient compte quand les préférences sont
+cochées (5 → ×1,3 … 1 → ×0,4) ; sans note, ses propositions ne changent pas.
+
 ## Export JSON
 
 ```bash

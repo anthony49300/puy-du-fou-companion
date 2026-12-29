@@ -35,6 +35,10 @@ function loadModule(name) {
   delete require.cache[require.resolve(siteJs("day-plan.js"))];
   require(siteJs("day-plan.js"));
   if (name === "day-plan.js") return global.window.PDF.dayPlan;
+  ["ratings.js", "carnet-stats.js"].forEach((shared) => {
+    delete require.cache[require.resolve(siteJs(shared))];
+    require(siteJs(shared));
+  });
   delete require.cache[require.resolve(siteJs(name))];
   return require(siteJs(name));
 }
