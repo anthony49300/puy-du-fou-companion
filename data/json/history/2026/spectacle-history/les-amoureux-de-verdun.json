@@ -1,6 +1,6 @@
 {
   "slug": "les-amoureux-de-verdun",
-  "updated_at": "2026-12-28T17:48:10",
+  "updated_at": "2026-12-29T02:24:09",
   "durations": {},
   "history": [
     {
@@ -1560,6 +1560,14 @@
       "starts": [],
       "ranges": [
         "13:15-20:00"
+      ]
+    },
+    {
+      "date": "2026-12-31",
+      "count": 1,
+      "starts": [],
+      "ranges": [
+        "13:30-19:00"
       ]
     }
   ]
