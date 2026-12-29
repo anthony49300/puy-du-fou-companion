@@ -40,10 +40,29 @@
       list = list.slice().sort(function (a, b) {
         return ((b.stats && b.stats.total_representations) || 0) - ((a.stats && a.stats.total_representations) || 0);
       });
+    } else if (state.sort === "mine") {
+      list = sortByMyRating(list, PDF.ratings.notes(readCarnet()));
     } else {
       list = list.slice().sort(function (a, b) { return a.name.localeCompare(b.name, "fr"); });
     }
     return list;
+  }
+
+  // Mieux notés d'abord ; sans note à la fin, par nom.
+  function sortByMyRating(list, notes) {
+    return list.slice().sort(function (a, b) {
+      return (notes[b.slug] || 0) - (notes[a.slug] || 0) || a.name.localeCompare(b.name, "fr");
+    });
+  }
+
+  function readCarnet() {
+    try { return PDF.loadCarnetState() || PDF.carnetEtatInitial(); }
+    catch (e) { return PDF.carnetEtatInitial(); }
+  }
+
+  function writeCarnet(carnet) {
+    try { PDF.saveCarnetState(carnet); }
+    catch (e) { PDF.toast("Avis non enregistré : ce navigateur bloque le stockage."); }
   }
 
   // Is the season on screen the one being played today?
@@ -103,7 +122,7 @@
     return todayLine(sp && sp.representations, now.getHours() * 60 + now.getMinutes());
   }
 
-  function renderCard(s) {
+  function renderCard(s, notes) {
     var selected = s.slug === state.selectedSlug;
     return (
       '<div class="card spectacle-card' + (selected ? " is-selected" : "") + '" data-slug="' + PDF.escapeHtml(s.slug) + '" tabindex="0" role="button" aria-pressed="' + selected + '">' +
@@ -111,6 +130,7 @@
       '<h3 class="spectacle-card-name">' + PDF.escapeHtml(s.name) + "</h3>" +
       formerNameMatchHtml(s) +
       '<p class="spectacle-card-info">' + PDF.escapeHtml(infoLine(s)) + "</p>" +
+      (notes[s.slug] ? '<p class="spectacle-card-rating">' + PDF.ratings.summaryHtml(notes[s.slug]) + "</p>" : "") +
       "</div>"
     );
   }
@@ -139,7 +159,8 @@
         "<p>Aucun spectacle ne correspond à votre recherche.</p></div>";
       return;
     }
-    var cards = function (items) { return '<div class="spectacle-grid">' + items.map(renderCard).join("") + "</div>"; };
+    var notes = PDF.ratings.notes(readCarnet());
+    var cards = function (items) { return '<div class="spectacle-grid">' + items.map(function (s) { return renderCard(s, notes); }).join("") + "</div>"; };
     if (isCurrentSeason()) {
       var inPeriod = function (s) { return isInPeriod(s, state.today.date); };
       var running = list.filter(inPeriod);
@@ -233,11 +254,15 @@
       '<div class="stat-tile"><div class="stat-label">Jours présents</div><div class="stat-value">' + (stats.days_present != null ? stats.days_present : "—") + "</div></div>" +
       '<div class="stat-tile"><div class="stat-label">Jours absents</div><div class="stat-value">' + (stats.days_absent != null ? stats.days_absent : "—") + "</div></div>" +
       "</div>" +
+      '<section class="my-rating" aria-labelledby="my-rating-title"><h3 id="my-rating-title">Mon avis</h3>' +
+      '<p class="text-muted">Visible uniquement sur cet appareil.</p>' +
+      PDF.ratings.controlHtml(s.slug, s.name, PDF.ratings.get(readCarnet(), s.slug)) + "</section>" +
       '<div id="spectacle-history-slot"><div class="empty-state"><div class="skeleton" style="height:14rem;"></div></div></div>';
 
     var closeBtn = document.getElementById("close-detail");
     if (closeBtn) closeBtn.addEventListener("click", function () { selectSpectacle(null); });
 
+    PDF.ratings.bind(panel.querySelector(".my-rating"), { read: readCarnet, write: writeCarnet }, renderGrid);
     loadSpectacleHistory(s);
   }
 
@@ -329,7 +354,7 @@
         var title = PDF.DOW_LABELS[row.weekday] + ", " + cell.hour + " h : " + pct + "% des jours (" + cell.count + "/" + cell.total + ")";
         return (
           '<div class="heatmap-cell" style="--cell-share:' + cell.share + '" title="' + PDF.escapeHtml(title) + '" ' +
-          'tabindex="0" aria-label="' + PDF.escapeHtml(title) + '"></div>'
+          'tabindex="0" role="img" aria-label="' + PDF.escapeHtml(title) + '"></div>'
         );
       }).join("");
       return label + cells;
@@ -894,6 +919,6 @@
 
   // Exposé pour les tests (tests/frontend/) — no-op dans un navigateur.
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { isInPeriod: isInPeriod, todayLine: todayLine, averageLine: averageLine, outOfPeriodLine: outOfPeriodLine };
+    module.exports = { isInPeriod: isInPeriod, todayLine: todayLine, averageLine: averageLine, outOfPeriodLine: outOfPeriodLine, sortByMyRating: sortByMyRating };
   }
 })();

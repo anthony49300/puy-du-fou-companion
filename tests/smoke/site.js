@@ -2,6 +2,7 @@
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
+const { AxeBuilder } = require("@axe-core/playwright");
 const base = require("@playwright/test");
 
 const ROOT = path.join(__dirname, "..", "..");
@@ -75,6 +76,18 @@ const test = base.test.extend({
   },
 });
 
+// Critical and serious accessibility violations, one line each.
+async function accessibilityProblems(page) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  return violations
+    .filter((v) => v.impact === "critical" || v.impact === "serious")
+    .map((v) => `${v.id} (${v.impact}): ` + v.nodes.map((n) => n.target.join(" ")).join(", "));
+}
+
+const seedCarnet = (page, carnet) => page.addInitScript((value) => {
+  if (!localStorage.getItem("pdf-carnet-v1")) localStorage.setItem("pdf-carnet-v1", value);
+}, JSON.stringify(carnet));
+
 const PAGES = fs.readdirSync(path.join(ROOT, "site")).filter((f) => f.endsWith(".html"));
 
-module.exports = { test, expect: base.expect, DAYS: Object.keys(DAYS), PAGES };
+module.exports = { accessibilityProblems, seedCarnet, test, expect: base.expect, DAYS: Object.keys(DAYS), PAGES };

@@ -237,12 +237,16 @@
   }
 
   // Poids des spectacles selon les préférences : favori ×1,6, déjà vu lors
-  // d'une autre visite ×0,4 (les deux se compensent).
+  // d'une autre visite ×0,4, multipliés par la note du visiteur.
+  var POIDS_NOTES = { 1: 0.4, 2: 0.7, 4: 1.15, 5: 1.3 };
   var POIDS_FAVORI = 1.6, POIDS_DEJA_VU = 0.4;
-  function poidsPreferences(favoris, dejaVus) {
+  function poidsPreferences(favoris, dejaVus, notes) {
     var poids = {};
     (dejaVus || []).forEach(function (k) { poids[k] = POIDS_DEJA_VU; });
     (favoris || []).forEach(function (k) { poids[k] = (poids[k] || 1) * POIDS_FAVORI; });
+    Object.keys(notes || {}).forEach(function (k) {
+      if (POIDS_NOTES[notes[k]]) poids[k] = (poids[k] || 1) * POIDS_NOTES[notes[k]];
+    });
     return poids;
   }
 

@@ -23,6 +23,8 @@ officiels du Puy du Fou France**.
 - [Statistiques](#statistiques)
 - [Distribution horaire et programme probable](#distribution-horaire-et-programme-probable)
 - [Ma journée (planificateur de visite)](#ma-journée-planificateur-de-visite)
+- [Mon avis](#mon-avis-notes-personnelles)
+- [Ma saison](#ma-saison)
 - [Export JSON](#export-json)
 - [Lancer le site localement](#lancer-le-site-localement)
 - [GitHub Actions](#github-actions)
@@ -445,6 +447,33 @@ La logique pure (détection de conflits, planning automatique, export
 (`PDF.dayPlan`), testée indépendamment du rendu (`tests/frontend/
 day-plan.test.js`) — partagée avec le reste du Carnet (Visites/Bilan/Pass,
 `site/js/carnet.js`) sans rien dupliquer.
+
+## Mon avis (notes personnelles)
+
+Note de 1 à 5 et commentaire par spectacle, saisis sur la fiche du spectacle ou
+dans le détail d'une visite. Ils restent dans `localStorage` (`avis`, voir
+`site/js/ratings.js`) et dans la sauvegarde exportée (version 3 ; les
+précédentes s'importent toujours), sans jamais se mêler aux statistiques
+publiques. L'assistant de Ma journée en tient compte quand les préférences sont
+cochées (5 → ×1,3 … 1 → ×0,4) ; sans note, ses propositions ne changent pas.
+
+## Ma saison
+
+`ma-saison.html?annee=2026` raconte la saison du visiteur, écran par écran, à
+partir de son seul carnet ; `&vue=page` affiche tout sur une page. Une visite
+appartient à une saison par ses dates (début janvier compte pour la saison
+précédente). Un écran sans donnée est sauté. Le temps de spectacle est une
+estimation (durée habituelle × séances) ; le prix par visite n'apparaît
+qu'après confirmation du prix du pass.
+
+- `site/js/season-story.js` : contenu des écrans, sans DOM (testé dans
+  `tests/frontend/season-story.test.js`) ;
+- `site/js/ma-saison.js` : affichage, navigation, image à partager ;
+- `site/js/png-export.js` : rendu HTML → PNG dans le navigateur, commun avec
+  Ma journée.
+
+L'image partagée ne contient que des chiffres généraux et des noms de
+spectacles : ni commentaire, ni montant, ni date de visite.
 
 ## Export JSON
 

@@ -8,5 +8,5 @@ module.exports = defineConfig({
   forbidOnly: !!process.env.CI,
   timeout: 45000,
   reporter: process.env.CI ? [["list"], ["github"]] : [["dot"]],
-  use: { browserName: "chromium", timezoneId: "Europe/Paris", locale: "fr-FR" },
+  use: { browserName: "chromium", timezoneId: "Europe/Paris", locale: "fr-FR", actionTimeout: 8000 },
 });

@@ -14,10 +14,6 @@
   "use strict";
   var PDF = window.PDF;
 
-  var MOIS = [
-    "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
-    "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre",
-  ];
   // Clé pseudo-slug des ajouts manuels, forme par défaut de l'état et petits
   // widgets de dialogue (toast/confirmation) : partagés avec journee.js
   // (voir PDF.carnetEtatInitial/PDF.CARNET_MANUAL_PREFIX/PDF.toast*,
@@ -133,8 +129,7 @@
   }
 
   function applyInitialHashTab() {
-    var initial = tabFromHash();
-    if (initial) switchTab(initial);
+    switchTab(tabFromHash() || "visites");
   }
 
   // Déplace le focus et active l'onglet ciblé par les flèches — Gauche/
@@ -172,17 +167,7 @@
 
   // Colonnes du carnet : tout le catalogue officiel + les ajouts manuels
   // déjà utilisés dans au moins une visite (ex: Cinéscénie).
-  function toutesLesColonnes() {
-    var cols = state.catalogue.map(function (s) { return { key: s.slug, name: s.name, category: s.category }; });
-    var extras = {};
-    S.visites.forEach(function (v) {
-      Object.keys(v.seen).forEach(function (k) {
-        if (k.indexOf(MANUAL_PREFIX) === 0 && !state.catalogueBySlug[k]) extras[k] = k.slice(MANUAL_PREFIX.length);
-      });
-    });
-    Object.keys(extras).sort().forEach(function (k) { cols.push({ key: k, name: extras[k], category: "autre" }); });
-    return cols;
-  }
+  function toutesLesColonnes() { return PDF.carnetStats.columns(state.catalogue, S.visites); }
 
   // Fait avancer le compteur "vu" d'un spectacle pour une visite : 0 -> 1 ->
   // 2 -> effacé. Partagé entre la grille et le panneau de détail.
@@ -306,6 +291,7 @@
         '<div class="visit-check-item">' +
         '<button type="button" class="visit-check-btn ' + cls + '" aria-label="' + PDF.escapeHtml(c.name + seenLabel(n)) + '" data-checkkey="' + c.key + '">' + label + "</button>" +
         '<span class="visit-check-name">' + PDF.escapeHtml(c.name) + "</span>" +
+        (n ? PDF.ratings.controlHtml(c.key, c.name, PDF.ratings.get(S, c.key), true) : "") +
         "</div>"
       );
     }).join("");
@@ -320,6 +306,7 @@
   }
 
   function initVisitesListeners() {
+    PDF.ratings.bind($("visitChecklist"), { read: function () { return S; }, write: sauver });
     $("btnAddVisit").addEventListener("click", function () {
       var d = PDF.isoDateToday();
       var existante = S.visites.filter(function (v) { return v.date === d; })[0];
@@ -383,39 +370,7 @@
    * Onglet Bilan
    * -------------------------------------------------------------------- */
 
-  function computeStats() {
-    var cols = toutesLesColonnes();
-    var vs = S.visites.slice().sort(function (a, b) { return a.date.localeCompare(b.date); });
-    var parShow = {};
-    cols.forEach(function (c) { parShow[c.key] = 0; });
-    vs.forEach(function (v) {
-      Object.keys(v.seen).forEach(function (k) { if (parShow[k] != null) parShow[k] += v.seen[k]; });
-    });
-    var seances = 0;
-    cols.forEach(function (c) { seances += parShow[c.key]; });
-    var cines = 0;
-    vs.forEach(function (v) { cines += v.seen[MANUAL_PREFIX + "Cinéscénie"] || 0; });
-    var differents = cols.filter(function (c) { return parShow[c.key] > 0; }).length;
-
-    var parMoment = { "Jour": 0, "Après-midi": 0, "Soirée": 0 };
-    vs.forEach(function (v) { var m = v.moment || "Jour"; parMoment[m] = (parMoment[m] || 0) + 1; });
-
-    var parMois = {};
-    vs.forEach(function (v) { var m = MOIS[+v.date.slice(5, 7) - 1]; parMois[m] = (parMois[m] || 0) + 1; });
-
-    var parVisite = vs.map(function (v) {
-      var n = 0;
-      Object.keys(v.seen).forEach(function (k) { n += v.seen[k]; });
-      return { v: v, n: n };
-    });
-    var best = parVisite.slice().sort(function (a, b) { return b.n - a.n; })[0];
-
-    return {
-      vs: vs, cols: cols, parShow: parShow, seances: seances, cines: cines, differents: differents,
-      parMoment: parMoment, parMois: parMois, best: best,
-      moyenne: vs.length ? seances / vs.length : 0,
-    };
-  }
+  function computeStats() { return PDF.carnetStats.compute(S.visites, toutesLesColonnes()); }
 
   function renderBarsHtml(entries) {
     var max = entries.reduce(function (m, e) { return Math.max(m, e.n); }, 0) || 1;
@@ -430,8 +385,18 @@
     }).join("") + "</div>";
   }
 
+  // Un lien vers "Ma saison" par saison visitée.
+  function renderSeasonLinks() {
+    PDF.fetchSeasonsOnce().then(function (seasons) {
+      $("bilanSaisons").innerHTML = PDF.seasonStory.yearsWithVisits(S.visites, seasons).map(function (year) {
+        return '<a class="btn btn-outline" href="ma-saison.html?annee=' + year + '">Ma saison ' + year + "</a>";
+      }).join("");
+    });
+  }
+
   function renderBilan() {
     var st = computeStats();
+    renderSeasonLinks();
     $("bilanKpis").innerHTML = [
       ["Visites", st.vs.length],
       ["Séances", st.seances],
@@ -544,7 +509,19 @@
   // quel a simplement ces champs absents, ce qui équivaut déjà à "jamais
   // estimée" — aucune migration de données n'est donc nécessaire, seul le
   // numéro de version progresse pour documenter le changement de forme.
-  var EXPORT_VERSION = 2;
+  // v3 : `avis` (note et commentaire par spectacle, voir ratings.js).
+  var EXPORT_VERSION = 3;
+
+  // Contenu d'un fichier exporté (v1 à v3, ou sans version) -> état du carnet.
+  function importedState(data) {
+    var carnet = Object.assign(PDF.carnetEtatInitial(), data);
+    delete carnet.version;
+    if (!carnet.pass) carnet.pass = PDF.carnetEtatInitial().pass;
+    if (carnet.gate == null) carnet.gate = 30;
+    if (!carnet.plans) carnet.plans = {};
+    carnet.avis = PDF.ratings.clean(data.avis);
+    return carnet;
+  }
 
   function initIoListeners() {
     $("btnExport").addEventListener("click", function () {
@@ -583,11 +560,8 @@
           "Importer"
         ).then(function (ok) {
           if (!ok) { $("fileImport").value = ""; return; }
-          S = d;
-          delete S.version;
-          if (!S.pass) S.pass = etatInitial().pass;
-          if (S.gate == null) S.gate = 30;
-          if (!S.plans) S.plans = {};
+          S = importedState(d);
+          closeVisitDetail();
           sauver();
           refreshAll();
           toast("Données importées.");
@@ -603,7 +577,8 @@
       // possible après coup (pas d'état précédent à restaurer partiellement).
       confirmDialog("Vider le carnet et repartir de zéro ? Toutes vos données seront perdues.", "Tout vider").then(function (ok) {
         if (!ok) return;
-        S = etatInitial();
+        S = PDF.carnetEtatInitial();
+        closeVisitDetail();
         sauver();
         refreshAll();
         toast("Carnet vidé.");
@@ -616,6 +591,7 @@
    * -------------------------------------------------------------------- */
 
   function init() {
+    PDF.reloadWhenCarnetChanges();
     document.querySelectorAll("#carnet-tabs .tab").forEach(function (btn) {
       btn.addEventListener("click", function () { switchTab(btn.getAttribute("data-tab")); });
     });
@@ -642,6 +618,6 @@
   // Le reste (conflits, planning auto, export .ics, calendrier) vit
   // maintenant dans site/js/day-plan.js, voir tests/frontend/day-plan.test.js.
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { cycleSeen: cycleSeen };
+    module.exports = { cycleSeen: cycleSeen, importedState: importedState };
   }
 })();

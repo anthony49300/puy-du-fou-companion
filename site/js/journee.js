@@ -570,7 +570,9 @@
       Object.keys(v.seen || {}).forEach(function (k) { if (v.seen[k] > 0) dejaVus[k] = true; });
     });
     dejaVus = Object.keys(dejaVus);
-    var aDesPreferences = favoris.length + dejaVus.length > 0;
+    var notes = PDF.ratings.notes(S);
+    var nbNotes = Object.keys(notes).length;
+    var aDesPreferences = favoris.length + dejaVus.length + nbNotes > 0;
 
     var selected = {}; // mode "précis" : spectacles cochés (chips)
     var variante = "max";
@@ -584,6 +586,7 @@
       var parts = [];
       if (favoris.length) parts.push(favoris.length > 1 ? "privilégier mes " + favoris.length + " favoris" : "privilégier mon favori");
       if (dejaVus.length) parts.push(dejaVus.length > 1 ? "éviter les " + dejaVus.length + " spectacles déjà vus" : "éviter le spectacle déjà vu");
+      if (nbNotes) parts.push(nbNotes > 1 ? "tenir compte de mes " + nbNotes + " notes" : "tenir compte de ma note");
       var t = parts.join(", ");
       return t.charAt(0).toUpperCase() + t.slice(1);
     }
@@ -650,7 +653,7 @@
       var c = currentCreneau(), key = c.from + "|" + c.to + "|" + usePrefs();
       if (cache.key === key) return cache.results;
       var slots = currentSlots();
-      var poids = usePrefs() ? dayPlan.poidsPreferences(favoris, dejaVus) : null;
+      var poids = usePrefs() ? dayPlan.poidsPreferences(favoris, dejaVus, notes) : null;
       var results = {};
       dayPlan.VARIANTES.forEach(function (v) {
         results[v.key] = dayPlan.buildAutoPlan(slots, gates(), [], Object.assign({ poids: poids }, v.options));
@@ -1428,6 +1431,7 @@
   }
 
   function init() {
+    PDF.reloadWhenCarnetChanges();
     initShareButton();
     $("btnJourneeExport").insertAdjacentHTML("afterbegin", PDF.icon("download"));
     $("btnJourneeExport").addEventListener("click", openExportSheet);

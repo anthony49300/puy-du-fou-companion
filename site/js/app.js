@@ -1092,6 +1092,14 @@
     return raw ? JSON.parse(raw) : null;
   }
 
+  // Carnet et Ma journée gardent l'état en mémoire : si un autre onglet l'a
+  // modifié, ou si la page revient du cache « précédent », la recharger évite
+  // d'écraser ces changements au prochain enregistrement.
+  function reloadWhenCarnetChanges() {
+    window.addEventListener("storage", (e) => { if (e.key === CARNET_STORAGE_KEY) location.reload(); });
+    window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+  }
+
   function saveCarnetState(state) {
     localStorage.setItem(CARNET_STORAGE_KEY, JSON.stringify(state));
   }
@@ -1366,6 +1374,7 @@
       visites: [],
       plans: {},
       gate: 30,
+      avis: {}, // voir ratings.js
       pass: { prixPass: 199, prixBillet: 47, prixCine: 32, fraisVisite: 0 },
     };
   }
@@ -1574,6 +1583,7 @@
     carnetUid,
     loadCarnetState,
     saveCarnetState,
+    reloadWhenCarnetChanges,
     planItemExists,
     addToPlan,
     isInPlan,
