@@ -119,13 +119,13 @@ jobs:
 
       - name: Committer les changements (base + JSON)
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "Le Crieur du Parc"
+          git config user.email "noreply@example.invalid"
           git add data/programmes.db data/json .github/ISSUE_TEMPLATE/horaires.yml
           if git diff --cached --quiet; then
             echo "Aucun changement à committer."
           else
-            git commit -m "chore: mise à jour automatique du programme ($(date -u +'%Y-%m-%dT%H:%M:%SZ'))"
+            git commit -m "Relevé des horaires du $(TZ=Europe/Paris date +'%d/%m/%Y (%Hh%M)')"
             git push
           fi
 
