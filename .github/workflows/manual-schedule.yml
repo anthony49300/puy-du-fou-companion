@@ -63,8 +63,8 @@ jobs:
         env:
           ENTRY_DATE: ${{ steps.entry.outputs.date }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "Le Crieur du Parc"
+          git config user.email "noreply@example.invalid"
           git add data/manual_representations.json
           if git diff --cached --quiet; then
             echo "Déjà enregistré."
