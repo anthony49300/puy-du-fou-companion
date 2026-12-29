@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T20:14:56",
+  "updated_at": "2026-12-29T21:42:43+00:00",
   "global": {
     "total_spectacles": 19,
     "total_representations": 18275,
@@ -3331,6 +3331,12 @@
       "total_representations": 9352,
       "total_spectacles": 19,
       "days_collected": 194
+    },
+    {
+      "year": 2027,
+      "total_representations": 0,
+      "total_spectacles": 0,
+      "days_collected": 0
     }
   ]
 }
