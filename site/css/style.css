@@ -918,6 +918,7 @@ main { flex: 1; }
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
+.reopen-title { font-weight: 600; font-size: 1.1rem; margin: 0.4rem 0 0; }
 .reopen-sub { color: var(--muted); margin-top: 0.5rem; }
 .reopen-actions { display: flex; justify-content: center; gap: 0.6rem; flex-wrap: wrap; margin-top: 1.25rem; }
 
@@ -1024,6 +1025,7 @@ input[type="text"]:focus, select:focus { border-color: var(--accent-2); outline:
 }
 /* Variante défilement horizontal (filtres du Programme) : une seule ligne,
    jamais de retour à la ligne qui pousserait le contenu vers le bas. */
+.chip-row[hidden], .btn[hidden] { display: none; }
 .chip-row--scroll {
   flex-wrap: nowrap;
   overflow-x: auto;
@@ -1105,8 +1107,11 @@ input[type="text"]:focus, select:focus { border-color: var(--accent-2); outline:
 @media (min-width: 1100px) {
   .hgrid-only { display: block; }
   .programme-aside { display: block; }
-  #programme-content, #hour-nav, #continuous-gantt-slot { display: none !important; }
+  body:not(.no-official-programme) #programme-content, #hour-nav, #continuous-gantt-slot { display: none !important; }
+  /* No official grid for this day (off-season, closed, estimate, message) */
+  .no-official-programme .hgrid-only, .no-official-programme .programme-aside { display: none; }
 }
+.no-official-programme #search-toggle, .no-official-programme #search-bar-wrap#search-bar-wrap { display: none; }
 
 /* Carte de la grille horaire desktop (voir maquette "Programme — Desktop") :
    avant, un <div> nu sans fond/bordure propres — maintenant une vraie carte,

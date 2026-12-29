@@ -166,6 +166,27 @@ def get_season_for_date(conn: sqlite3.Connection, date_str: str) -> Optional[sql
     ).fetchone()
 
 
+def get_or_create_season_for_date(conn: sqlite3.Connection, date_str: str) -> int:
+    """Id of the season covering `date_str` (2 January 2027 belongs to season
+    2026); falls back on the calendar year when no dated season covers it."""
+    season = get_season_for_date(conn, date_str)
+    return season["id"] if season else get_or_create_season(conn, int(date_str[:4]))
+
+
+def reattach_dates_to_seasons(conn: sqlite3.Connection) -> int:
+    """Moves dates stored under the wrong season (attached by calendar year
+    before their season was dated) to the one covering them."""
+    covering = (
+        "SELECT s.id FROM seasons s WHERE s.start_date IS NOT NULL AND s.end_date IS NOT NULL "
+        "AND s.start_date <= dates.date AND s.end_date >= dates.date"
+    )
+    cur = conn.execute(
+        f"UPDATE dates SET season_id = ({covering} LIMIT 1) "
+        f"WHERE EXISTS ({covering}) AND season_id NOT IN ({covering})"
+    )
+    return cur.rowcount
+
+
 def set_season_dates(
     conn: sqlite3.Connection, year: int, *, start_date: Optional[str], end_date: Optional[str]
 ) -> int:

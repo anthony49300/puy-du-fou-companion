@@ -864,7 +864,7 @@
 
     Promise.all([
       PDF.fetchJSON("dates.json").then(function (datesData) {
-        state.years = Array.from(new Set((datesData.dates || []).map(function (d) { return d.season_year; }).filter(Boolean)))
+        state.years = Array.from(new Set((datesData.dates || []).filter(function (d) { return d.representation_count > 0; }).map(function (d) { return d.season_year; }).filter(Boolean)))
           .sort(function (a, b) { return b - a; });
         state.year = state.years[0] || null;
         renderYearSelect();

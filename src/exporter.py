@@ -5,6 +5,7 @@ Fichiers produits dans data/json/ :
     spectacles.json    -> liste des spectacles + historique par spectacle
     dates.json          -> résumé de toutes les dates collectées (calendrier)
     meta.json             -> date de la dernière vérification de la source
+    seasons.json          -> dates d'ouverture et creux planifiés de chaque saison
     stats.json           -> statistiques globales, par saison, et données de graphiques
     history/{date}.json -> détail complet du programme pour CHAQUE date active
                              (même format que today.json), pour la page Historique.
@@ -19,7 +20,7 @@ import sqlite3
 from pathlib import Path
 from typing import Optional
 
-from src import calendar_config, config, database, season_config, statistics
+from src import calendar_config, config, database, planned_closures, season_config, statistics
 from src.models import now_iso, today_paris
 
 
@@ -116,8 +117,7 @@ def _build_date_payload(conn: sqlite3.Connection, date_row: sqlite3.Row) -> dict
         # Réouverture annoncée à la collecte pour un jour fermé (voir
         # next_opening_date, Collector) : utile sur n'importe quel export de
         # cette date (today.json comme history/{date}.json), pas seulement
-        # le jour même — export_today peut l'écraser pour son propre repli
-        # "hors saison" (plage de dates, pas une date précise).
+        # le jour même.
         "next_opening": date_row["next_opening_date"] if date_row["status"] == config.DATE_STATUS_CLOSED_DAY else None,
     }
 
@@ -193,6 +193,33 @@ def _out_of_season_message(next_opening: Optional[str]) -> str:
     return "Parc fermé pour la saison (date de réouverture pas encore connue)."
 
 
+def _out_of_season_payload(
+    conn: sqlite3.Connection, reference_date: str, season_window: Optional[dict], next_opening: Optional[str]
+) -> dict:
+    """today.json for a day outside every season: it describes that day (no
+    show), never the last programme, which is only referenced by its date."""
+    ended = [s for s in database.list_seasons(conn) if s["end_date"] and s["end_date"] < reference_date]
+    season = max(ended, key=lambda s: s["end_date"]) if ended else None
+    programme_dates = {r["date"] for r in database.get_all_active_representations(conn) if r["date"] < reference_date}
+    return {
+        "date": reference_date,
+        "season": (
+            {k: season[k] for k in ("year", "name", "start_date", "end_date")} if season else None
+        ),
+        "updated_at": now_iso(),
+        "status": config.DATE_STATUS_OUT_OF_SEASON,
+        "warnings": [_out_of_season_message(next_opening)],
+        "source": {"url": config.SOURCE_URL, "retrieved_at": None, "program_published_at": None},
+        "spectacle_count": 0,
+        "representation_count": 0,
+        "nocturne": None,
+        "season_window": season_window,
+        "next_opening": next_opening,
+        "last_programme_date": max(programme_dates, default=None),
+        "spectacles": [],
+    }
+
+
 def export_today(conn: sqlite3.Connection, *, reference_date: Optional[str] = None) -> dict:
     """Exporte today.json à partir de la date active la plus pertinente.
 
@@ -202,13 +229,18 @@ def export_today(conn: sqlite3.Connection, *, reference_date: Optional[str] = No
     que de publier un JSON vide, conformément à la règle "ne jamais publier
     de données vides si une collecte échoue". Exception : si les dates de
     saison sont connues et que `reference_date` tombe hors de cette période
-    (parc fermé), le statut le reflète explicitement (`out_of_season`)
-    plutôt que de parler d'erreur ou de données périmées.
+    (parc fermé), le JSON décrit CETTE date (`out_of_season`, aucun
+    spectacle), voir `_out_of_season_payload`.
     """
     reference_date = reference_date or today_paris().isoformat()
+    out_of_season, season_window, next_opening = _out_of_season_info(conn, reference_date)
+    if out_of_season:
+        payload = _out_of_season_payload(conn, reference_date, season_window, next_opening)
+        _write_json(config.TODAY_JSON, payload)
+        return payload
+
     row = database.get_active_date(conn, reference_date)
     stale = False
-    out_of_season, season_window, next_opening = _out_of_season_info(conn, reference_date)
 
     if row is None:
         all_active = database.list_active_dates(conn)
@@ -217,17 +249,14 @@ def export_today(conn: sqlite3.Connection, *, reference_date: Optional[str] = No
                 "date": reference_date,
                 "season": None,
                 "updated_at": now_iso(),
-                "status": config.DATE_STATUS_OUT_OF_SEASON if out_of_season else config.DATE_STATUS_ERROR,
-                "warnings": (
-                    [_out_of_season_message(next_opening)] if out_of_season
-                    else ["Aucune donnée collectée pour le moment."]
-                ),
+                "status": config.DATE_STATUS_ERROR,
+                "warnings": ["Aucune donnée collectée pour le moment."],
                 "source": {"url": config.SOURCE_URL, "retrieved_at": None, "program_published_at": None},
                 "spectacle_count": 0,
                 "representation_count": 0,
                 "nocturne": None,
-                "season_window": season_window,
-                "next_opening": next_opening,
+                "season_window": None,
+                "next_opening": None,
                 "spectacles": [],
             }
             _write_json(config.TODAY_JSON, payload)
@@ -237,21 +266,12 @@ def export_today(conn: sqlite3.Connection, *, reference_date: Optional[str] = No
 
     payload = _build_date_payload(conn, row)
     payload["season_window"] = None
-    # "next_opening" est déjà rempli par _build_date_payload pour un
-    # closed_day connu directement ; seul le repli "stale" hors saison
-    # (plage de dates, pas une date précise) doit l'écraser ci-dessous.
     if stale:
-        if out_of_season:
-            payload["status"] = config.DATE_STATUS_OUT_OF_SEASON
-            payload["season_window"] = season_window
-            payload["next_opening"] = next_opening
-            payload["warnings"].append(_out_of_season_message(next_opening))
-        else:
-            payload["status"] = config.DATE_STATUS_STALE
-            payload["warnings"].append(
-                f"Pas de programme collecté pour {reference_date} : affichage des dernières "
-                f"données fiables disponibles ({row['date']})."
-            )
+        payload["status"] = config.DATE_STATUS_STALE
+        payload["warnings"].append(
+            f"Pas de programme collecté pour {reference_date} : affichage des dernières "
+            f"données fiables disponibles ({row['date']})."
+        )
     _write_json(config.TODAY_JSON, payload)
     return payload
 
@@ -268,6 +288,10 @@ def export_history(conn: sqlite3.Connection) -> int:
         season = conn.execute("SELECT year FROM seasons WHERE id = ?", (row["season_id"],)).fetchone()
         year = season["year"] if season else row["date"][:4]
         _write_json(config.HISTORY_JSON_DIR / str(year) / f"{row['date']}.json", payload)
+        # Early January, first exported under its calendar year.
+        misplaced = config.HISTORY_JSON_DIR / row["date"][:4] / f"{row['date']}.json"
+        if row["date"][:4] != str(year) and misplaced.exists():
+            misplaced.unlink()
         count += 1
     return count
 
@@ -553,13 +577,37 @@ def export_per_year_views(conn: sqlite3.Connection, *, today: Optional[str] = No
     today = today or today_paris().isoformat()
     processed = []
     for season in database.list_seasons(conn):
-        if not season["start_date"] or season["start_date"] > today:
+        # The first days are collected up to two days before the opening:
+        # from then on the pages list the season, so its files must exist.
+        started = bool(season["start_date"]) and season["start_date"] <= today
+        if not started and not (season["start_date"] and database.get_all_active_representations(conn, season["year"])):
             continue  # saison pas encore commencée : rien à afficher
         export_stats(conn, season["year"])
         export_spectacles(conn, season["year"])
         export_schedule_index(conn, season["year"])
         processed.append(season["year"])
     return processed
+
+
+def export_seasons(conn: sqlite3.Connection) -> dict:
+    """data/json/seasons.json : bounds and planned closures of every dated
+    season. Lets the site tell a closed day from a day not published yet, for
+    any date and without waiting for the next export."""
+    gaps = planned_closures.all_gaps()
+    payload = {
+        "seasons": [
+            {
+                "year": s["year"],
+                "start_date": s["start_date"],
+                "end_date": s["end_date"],
+                "planned_closures": [{"from": a, "to": b} for a, b in gaps.get(str(s["year"]), [])],
+            }
+            for s in database.list_seasons(conn)
+            if s["start_date"]
+        ]
+    }
+    _write_json(config.SEASONS_JSON, payload)
+    return payload
 
 
 def export_meta(conn: sqlite3.Connection) -> Optional[dict]:
@@ -584,6 +632,7 @@ def export_all(conn: sqlite3.Connection, *, reference_date: Optional[str] = None
     export_per_year_views(conn)
     export_current_schedule_index(conn, today=reference_date)
     export_calendar()
+    export_seasons(conn)
     export_meta(conn)
     return {
         "today_status": today_payload["status"],

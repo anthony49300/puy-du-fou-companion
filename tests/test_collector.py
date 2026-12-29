@@ -150,6 +150,22 @@ def test_collect_handles_season_spanning_new_year(db_path):
     Collector(adapter=_FakeAdapter(), db_path=db_path).collect(date(2027, 1, 2))
     assert _FakeAdapter.called is True
 
+
+def test_early_january_is_stored_under_the_season_it_ends(db_path):
+    with database.connect(db_path) as conn:
+        database.set_season_dates(conn, 2026, start_date="2026-04-04", end_date="2027-01-03")
+        database.set_season_dates(conn, 2027, start_date="2027-03-27", end_date="2028-01-02")
+        years = {s["id"]: s["year"] for s in database.list_seasons(conn)}
+        assert years[database.get_or_create_season_for_date(conn, "2027-01-01")] == 2026
+        assert years[database.get_or_create_season_for_date(conn, "2027-03-27")] == 2027
+        # Undated gap between two seasons: calendar year, as before.
+        assert years[database.get_or_create_season_for_date(conn, "2027-02-01")] == 2027
+
+
+def test_collect_short_circuits_after_a_season_spanning_new_year(db_path):
+    with database.connect(db_path) as conn:
+        database.set_season_dates(conn, 2026, start_date="2026-04-04", end_date="2027-01-03")
+
     # 2027-01-10 est réellement hors saison : doit être court-circuité.
     outcome = Collector(adapter=_FailIfCalledAdapter(), db_path=db_path).collect(date(2027, 1, 10))
     assert outcome.status == config.DATE_STATUS_OUT_OF_SEASON

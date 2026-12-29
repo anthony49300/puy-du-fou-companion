@@ -193,6 +193,101 @@
     return d.getFullYear() + "-" + mm + "-" + dd;
   }
 
+  // Today's date at the park, whatever the visitor's time zone.
+  function parisDateToday(now) {
+    const p = parseTimestampParis((now || new Date()).toISOString());
+    return p.year + "-" + p.month + "-" + p.day;
+  }
+
+  // Calendar days between two ISO dates (UTC arithmetic: no DST shift).
+  function daysBetween(fromStr, toStr) {
+    const utc = (s) => { const p = String(s).split("-").map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); };
+    return Math.round((utc(toStr) - utc(fromStr)) / 86400000);
+  }
+
+  /* ----------------------------------------------------------------------
+   * 2ter. Seasons (data/json/seasons.json). The only place that decides
+   *    whether a day is off-season: works for any date, and does not wait
+   *    for the next export.
+   * -------------------------------------------------------------------- */
+  let _seasonsPromise = null;
+  function fetchSeasonsOnce() {
+    if (!_seasonsPromise) _seasonsPromise = fetchJSON("seasons.json").then((d) => d.seasons || []).catch(() => []);
+    return _seasonsPromise;
+  }
+
+  function seasonForDate(seasons, dateStr) {
+    return (seasons || []).find((s) => s.start_date && s.end_date && s.start_date <= dateStr && dateStr <= s.end_date) || null;
+  }
+
+  // null during a season (or when nothing is known), otherwise
+  // {previous, next, nextOpening}. `payload` is only used when seasons.json
+  // is missing, and only if it describes that very day.
+  function offSeasonInfo(seasons, dateStr, payload) {
+    const dated = (seasons || []).filter((s) => s.start_date && s.end_date);
+    if (!dated.length) {
+      if (!payload || payload.status !== "out_of_season" || payload.date !== dateStr) return null;
+      return { previous: payload.season || null, next: null, nextOpening: payload.next_opening || null };
+    }
+    if (seasonForDate(dated, dateStr)) return null;
+    const next = (seasons || []).filter((s) => s.start_date && s.start_date > dateStr)
+      .sort((a, b) => a.start_date.localeCompare(b.start_date))[0] || null;
+    const previous = dated.filter((s) => s.end_date < dateStr).sort((a, b) => a.end_date.localeCompare(b.end_date)).pop() || null;
+    return { previous, next, nextOpening: next ? next.start_date : null };
+  }
+
+  function isInPlannedClosure(seasons, dateStr) {
+    return (seasons || []).some((s) => (s.planned_closures || []).some((c) => c.from <= dateStr && dateStr <= c.to));
+  }
+
+  // Last day with a real programme, from a today.json payload (which may
+  // still be the previous export).
+  function lastProgrammeDate(payload) {
+    if (!payload) return null;
+    return payload.last_programme_date || ((payload.representation_count || 0) > 0 ? payload.date : null);
+  }
+
+  // Payload describing exactly `dateStr`, or a `notFound` error. For today,
+  // today.json may still be yesterday's export: the detailed file of the
+  // day is then used if it exists, and `err.latest` carries today.json.
+  function fetchDay(dateStr) {
+    const fromHistory = (latest) => fetchSeasonsOnce().then((seasons) => {
+      const season = seasonForDate(seasons, dateStr);
+      return fetchJSON(historyJsonPath(dateStr, season && season.year));
+    }).then((payload) => {
+      if (payload.date === dateStr) return payload;
+      const err = new Error("Programme d'un autre jour");
+      err.notFound = true;
+      throw err;
+    }).catch((err) => { err.latest = latest || null; throw err; });
+    if (dateStr !== isoDateToday()) return fromHistory(null);
+    return fetchJSON("today.json").then((latest) => (latest.date === dateStr ? latest : fromHistory(latest)));
+  }
+
+  // "Réouverture dans 82 jours" — nothing else announces the reopening.
+  function reopeningText(nextOpening, todayStr) {
+    const n = nextOpening ? daysBetween(todayStr, nextOpening) : null;
+    if (n == null || n < 0) return "Date de réouverture pas encore annoncée";
+    if (n === 0) return "Réouverture aujourd'hui";
+    return n === 1 ? "Réouverture demain" : "Réouverture dans " + n + " jours";
+  }
+
+  function reopeningCardHtml(nextOpening, seasonEnd, actionsHtml) {
+    const today = parisDateToday();
+    const n = nextOpening ? daysBetween(today, nextOpening) : null;
+    return (
+      '<div class="card reopen-card">' +
+      (n > 1 ? '<div class="reopen-number" aria-hidden="true">' + n + "</div>" : "") +
+      '<p class="reopen-title">' + escapeHtml(reopeningText(nextOpening, today)) + "</p>" +
+      (nextOpening
+        ? '<p class="reopen-sub">' + escapeHtml(formatDateLongFR(nextOpening)) +
+          (seasonEnd ? " · saison jusqu'au " + escapeHtml(formatDateFR(seasonEnd)) : "") + "</p>"
+        : "") +
+      (actionsHtml ? '<div class="reopen-actions">' + actionsHtml + "</div>" : "") +
+      "</div>"
+    );
+  }
+
   // Le programme chargé (today.json) correspond-il réellement à la date du
   // jour pour le visiteur ? Peut être faux même si status="ok" : "ok"
   // signifie seulement que la DERNIÈRE collecte a réussi, pas qu'elle date
@@ -1434,6 +1529,16 @@
     historyJsonPath,
     isoDateToday,
     isDataForToday,
+    parisDateToday,
+    daysBetween,
+    fetchSeasonsOnce,
+    seasonForDate,
+    offSeasonInfo,
+    isInPlannedClosure,
+    lastProgrammeDate,
+    fetchDay,
+    reopeningText,
+    reopeningCardHtml,
     timeToMinutes,
     computeUpcoming,
     normalizeStr,

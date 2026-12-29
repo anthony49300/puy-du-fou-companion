@@ -1,0 +1,32 @@
+{
+  "seasons": [
+    {
+      "year": 2025,
+      "start_date": "2025-04-05",
+      "end_date": "2025-11-11",
+      "planned_closures": []
+    },
+    {
+      "year": 2026,
+      "start_date": "2026-04-04",
+      "end_date": "2027-01-03",
+      "planned_closures": [
+        {
+          "from": "2026-11-02",
+          "to": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "year": 2027,
+      "start_date": "2027-03-27",
+      "end_date": "2028-01-02",
+      "planned_closures": [
+        {
+          "from": "2027-11-08",
+          "to": "2027-11-26"
+        }
+      ]
+    }
+  ]
+}

@@ -65,6 +65,7 @@ DATES_JSON = JSON_DIR / "dates.json"
 STATS_JSON = JSON_DIR / "stats.json"
 CALENDAR_JSON = JSON_DIR / "calendar.json"
 META_JSON = JSON_DIR / "meta.json"
+SEASONS_JSON = JSON_DIR / "seasons.json"
 # Index compact de tous les horaires habituels (toutes saisons), utilisé
 # pour construire un "programme probable" sans devoir interroger chaque
 # spectacle séparément (voir src/exporter.py:export_schedule_index). Chemin

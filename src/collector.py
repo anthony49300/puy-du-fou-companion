@@ -522,14 +522,7 @@ class Collector:
                     date_id=existing["id"] if existing else None,
                 )
 
-            season_year = target_date.year
-            # Si la date effective appartient à une autre année (ex: 31 déc /
-            # 1er janvier), on rattache à l'année réelle de la date effective.
-            try:
-                season_year = int(effective_date_str[:4])
-            except ValueError:
-                pass
-            season_id = database.get_or_create_season(conn, season_year)
+            season_id = database.get_or_create_season_for_date(conn, effective_date_str)
 
             date_id, version = database.create_date_version(
                 conn,

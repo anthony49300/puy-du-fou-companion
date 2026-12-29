@@ -159,28 +159,36 @@ def compute_spectacle_stats(
     # historique cette année-là (régression constatée : days_present correct
     # mais history=[] pour 2025, faute de ce filtrage par année).
     active_periods = normalizer.get_active_periods(slug)
-    relevant_periods = [
-        (start, end) for start, end in active_periods
-        if season_year is None or str(season_year) in (start[:4], end[:4])
-    ]
+    # Rattachement à la saison par PLAGE de dates : une période de Noël
+    # (18/12 → 03/01) n'appartient qu'à la saison qu'elle termine.
+    seasons = {s["id"]: s for s in database.list_seasons(conn)}
+
+    def _periods_of(season) -> list[tuple[str, str]]:
+        if season["start_date"] and season["end_date"]:
+            return [(a, b) for a, b in active_periods if a <= season["end_date"] and b >= season["start_date"]]
+        return [(a, b) for a, b in active_periods if str(season["year"]) in (a[:4], b[:4])]
+
+    periods_by_season = {season_id: _periods_of(s) for season_id, s in seasons.items()}
+    if season_year is None:
+        relevant_periods = active_periods
+    else:
+        shown = next((s for s in seasons.values() if s["year"] == season_year), None)
+        relevant_periods = _periods_of(shown or {"year": season_year, "start_date": None, "end_date": None})
     if relevant_periods:
-        # Une période ne restreint que les dates de SA PROPRE année : sur la
+        # Une période ne restreint que les dates de SA PROPRE saison : sur la
         # vue globale (season_year=None, toutes saisons confondues), une
-        # année sans période définie du tout doit rester illimitée plutôt
+        # saison sans période définie du tout doit rester illimitée plutôt
         # qu'exclue par le simple fait qu'une AUTRE année en a une — sinon
         # ajouter une période pour une seule année (ex: Le Grand Carillon,
         # qui ne joue pas pendant Noël seulement à partir de 2026) viderait
         # à tort l'historique de toutes les autres années (régression
         # constatée : 2025 disparu du graphique global dès l'ajout de la
         # période 2026).
-        years_with_a_period = {start[:4] for start, end in relevant_periods} | {end[:4] for start, end in relevant_periods}
+        def _within_its_own_season_periods(row) -> bool:
+            periods = periods_by_season[row["season_id"]]
+            return not periods or any(start <= row["date"] <= end for start, end in periods)
 
-        def _within_its_own_year_periods(date_str: str) -> bool:
-            if date_str[:4] not in years_with_a_period:
-                return True
-            return any(start <= date_str <= end for start, end in relevant_periods)
-
-        all_active_dates = [d for d in all_active_dates if _within_its_own_year_periods(d["date"])]
+        all_active_dates = [d for d in all_active_dates if _within_its_own_season_periods(d)]
 
     total_days = len(all_active_dates)
 

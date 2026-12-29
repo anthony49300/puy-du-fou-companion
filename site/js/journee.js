@@ -46,6 +46,7 @@
     realDayCache: {}, // "2026-08-26" -> payload today.json/history, ou null
     currentSlots: [], // dernier programme officiel chargé pour state.dateStr
     calendarPopup: { year: null, month: null }, // mois affiché par le calendrier de date
+    seasons: [], // seasons.json
   };
 
   var dateDropdown = null;
@@ -83,16 +84,8 @@
     if (Object.prototype.hasOwnProperty.call(state.realDayCache, dateStr)) {
       return Promise.resolve(state.realDayCache[dateStr]);
     }
-    var promise;
-    if (dateStr === PDF.isoDateToday()) {
-      promise = PDF.fetchJSON("today.json").then(function (data) {
-        return data.date === dateStr ? data : null;
-      });
-    } else if (state.datesMap[dateStr] != null) {
-      promise = PDF.fetchJSON(PDF.historyJsonPath(dateStr, state.datesMap[dateStr].season_year));
-    } else {
-      promise = Promise.resolve(null);
-    }
+    var isKnown = !PDF.offSeasonInfo(state.seasons, dateStr) && (dateStr === PDF.isoDateToday() || state.datesMap[dateStr] != null);
+    var promise = isKnown ? PDF.fetchDay(dateStr) : Promise.resolve(null);
     return promise.catch(function () { return null; }).then(function (data) {
       state.realDayCache[dateStr] = data;
       return data;
@@ -346,10 +339,28 @@
    * sont la cible de cette phase. La vraie timeline (cartes une ligne,
    * accès continu groupé, menu "...", "Ajouter ici"...) arrive phase 2/3.
    * -------------------------------------------------------------------- */
-  function renderClosedBanner(dateStr) {
+  // Closed park: off-season, collected closure, or planned closure with no
+  // programme collected (a private event has one).
+  function isClosedDate(dateStr) {
+    if (PDF.offSeasonInfo(state.seasons, dateStr)) return true;
     var record = state.datesMap[dateStr];
-    var isClosed = record && (record.status === "closed_day" || record.status === "out_of_season");
-    $("jour-closed-banner").innerHTML = isClosed
+    if (record) return record.status === "closed_day" || record.status === "out_of_season";
+    return PDF.isInPlannedClosure(state.seasons, dateStr);
+  }
+
+  // Next opening worth preparing from a closed date, or null.
+  function reopeningFor(dateStr) {
+    var off = PDF.offSeasonInfo(state.seasons, dateStr);
+    var day = state.realDayCache[dateStr];
+    var next = off ? off.nextOpening : day && day.next_opening;
+    return next && next >= PDF.isoDateToday() ? next : null;
+  }
+
+  function renderClosedBanner(dateStr) {
+    var closed = isClosedDate(dateStr);
+    var composeBtn = $("btnComposeAutoAside");
+    if (composeBtn) composeBtn.hidden = closed;
+    $("jour-closed-banner").innerHTML = closed
       ? '<div class="status-banner status-stale">' + PDF.icon("ban") + '<span>Le Puy du Fou est fermé le ' +
         PDF.escapeHtml(PDF.formatDateFR(dateStr)) + ".</span></div>"
       : "";
@@ -377,7 +388,9 @@
     state.slotsReady = fetchRealDay(dateStr).then(function (dayData) {
       if (state.dateStr !== dateStr) return; // la date a changé entre-temps
       var slots = [];
-      if (!dayData) {
+      if (isClosedDate(dateStr)) {
+        el.textContent = "";
+      } else if (!dayData) {
         el.textContent = "Programme officiel pas encore publié pour cette date.";
       } else if (dayData.status === "closed_day" || dayData.status === "out_of_season") {
         el.textContent = "";
@@ -410,7 +423,37 @@
    * dont les boutons "+" ajoutent directement à CE plan — voir
    * PDF.addToPlan), ou ajouter un spectacle hors programme (feuille modale).
    * -------------------------------------------------------------------- */
+  function choiceHtml(tag, attrs, icon, title, desc, primary) {
+    return (
+      "<" + tag + ' class="journee-choice' + (primary ? " journee-choice--primary" : "") + '" ' + attrs + ">" +
+      '<span class="journee-choice-icon" aria-hidden="true">' + PDF.icon(icon) + "</span>" +
+      '<span class="journee-choice-body"><span class="journee-choice-title">' + PDF.escapeHtml(title) + "</span>" +
+      '<span class="journee-choice-desc">' + PDF.escapeHtml(desc) + "</span></span></" + tag + ">"
+    );
+  }
+
+  // Nothing to compose on a closed day: another date, or the reopening.
+  function renderClosedState() {
+    var next = reopeningFor(state.dateStr);
+    $("jour-content").innerHTML =
+      '<div class="journee-empty"><h2>Le parc est fermé ce jour-là</h2><div class="journee-choice-list">' +
+      (next
+        ? choiceHtml("button", 'type="button" id="btnPrepareReopening"', "sun", "Préparer le jour de réouverture", PDF.formatDateLongFR(next), true)
+        : "") +
+      choiceHtml("button", 'type="button" id="btnChooseOtherDate"', "calendar", "Choisir une autre date", "Une journée d'ouverture, passée ou à venir.", !next) +
+      "</div></div>";
+    var prepare = $("btnPrepareReopening");
+    if (prepare) prepare.addEventListener("click", function () { selectDate(next); });
+    $("btnChooseOtherDate").addEventListener("click", function (e) {
+      e.stopPropagation(); // the dropdown closes on any outside click
+      var aside = $("jourDateCalendarAside");
+      if (aside && aside.offsetParent) aside.querySelector("button.is-selected, button.cal-day").focus();
+      else if (dateDropdown) dateDropdown.open();
+    });
+  }
+
   function renderEmptyState() {
+    if (isClosedDate(state.dateStr)) { renderClosedState(); return; }
     var el = $("jour-content");
     var nbSeances = state.currentSlots.length;
     var dateLabel = PDF.parseISODate(state.dateStr) ? PDF.parseISODate(state.dateStr).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : "";
@@ -1348,8 +1391,9 @@
     syncAsideStickyOffset();
     window.addEventListener("resize", syncAsideStickyOffset);
 
-    Promise.all([fetchCatalogue(), fetchDatesMap()])
-      .then(function () {
+    Promise.all([fetchCatalogue(), fetchDatesMap(), PDF.fetchSeasonsOnce()])
+      .then(function (results) {
+        state.seasons = results[2];
         setDate(initialDate());
         if (importSharedPlan()) return;
         // "journee.html?date=...&assistant=1" : lien "Composer
@@ -1370,6 +1414,6 @@
 
   // Exposé pour les tests (tests/frontend/) — no-op dans un navigateur.
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { gapRowWithAddHereHtml: gapRowWithAddHereHtml, fixedCardHtml: fixedCardHtml };
+    module.exports = { gapRowWithAddHereHtml: gapRowWithAddHereHtml, fixedCardHtml: fixedCardHtml, isClosedDate: isClosedDate, reopeningFor: reopeningFor, _state: state };
   }
 })();

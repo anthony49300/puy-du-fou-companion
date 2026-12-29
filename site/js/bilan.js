@@ -92,7 +92,9 @@
     Promise.all([PDF.fetchJSON("dates.json"), PDF.fetchJSON("today.json").catch(function () { return null; })])
       .then(function (results) {
         var dates = results[0], today = results[1];
-        var years = Array.from(new Set((dates.dates || []).map(function (d) { return d.season_year; }).filter(Boolean)))
+        var years = Array.from(new Set((dates.dates || [])
+          .filter(function (d) { return d.date <= PDF.isoDateToday(); }) // no recap before the opening day
+          .map(function (d) { return d.season_year; }).filter(Boolean)))
           .sort(function (a, b) { return b - a; });
 
         return Promise.all(
