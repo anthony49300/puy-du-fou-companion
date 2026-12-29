@@ -1,14 +1,6 @@
 name: Mise à jour quotidienne du programme
 
-# Plusieurs passages dans la journée plutôt qu'un seul : les triggers
-# "schedule" GitHub sont best-effort et régulièrement retardés de plusieurs
-# heures (constaté : run raté le 02/09, run parti avec 5h de retard le
-# 03/09). `collect-daily` ne coûte rien (aucun appel réseau) quand tout est
-# déjà connu, donc revérifier toutes les 3h ne fait que rattraper un retard
-# plus vite, sans collecte redondante les fois où c'est déjà à jour.
 on:
-  schedule:
-    - cron: "13 7,10,13,16,19 * * *"    # ~9h13/12h13/15h13/18h13/21h13 Paris (été)
   # Saisies manuelles : elles doivent passer par la collecte et l'export avant
   # d'être déployées. Le commit du bot ne touche aucun de ces fichiers (et un
   # push fait avec GITHUB_TOKEN ne déclenche pas de workflow) : pas de boucle.
