@@ -1,5 +1,5 @@
 {
-  "_comment": "Fichier de configuration des spectacles connus du Puy du Fou. Chaque clé est le slug canonique du spectacle. 'name' est le nom d'affichage officiel. 'category' doit être une des catégories définies dans src/config.py (CATEGORIES). 'former_names' (optionnel) liste les noms réellement différents sous lesquels le spectacle a été publié (affichés sur sa fiche, trouvés par la recherche, et résolus comme des alias). 'aliases' liste toutes les variantes de graphie rencontrées dans les programmes officiels (casse différente, orthographe alternative, abréviations...) qui doivent être résolues vers ce spectacle. 'active_periods' (optionnel) liste les plages [\"from\", \"to\"] (YYYY-MM-DD, bornes incluses) où un spectacle est réellement censé être programmé : soit un spectacle ÉPHÉMÈRE (Toussaint, Noël...), soit un spectacle permanent RETIRÉ en cours de saison (dans ce cas 'to' est sa dernière date prévue) — en dehors de ces plages, les jours d'ouverture du parc ne comptent pas comme des jours d'absence pour ce spectacle dans les statistiques (voir src/statistics.py). À mettre à jour chaque année (dates de Toussaint/Noël, arrêts programmés) ; absent ou vide = spectacle permanent sans date de fin connue, comportement inchangé. Ajoutez librement de nouvelles entrées, alias ou périodes sans modifier le code Python.",
+  "_comment": "Fichier de configuration des spectacles connus du Puy du Fou. Chaque clé est le slug canonique du spectacle. 'name' est le nom d'affichage officiel. 'category' doit être une des catégories définies dans src/config.py (CATEGORIES). 'former_names' (optionnel) liste les noms réellement différents sous lesquels le spectacle a été publié (affichés sur sa fiche, trouvés par la recherche, et résolus comme des alias). 'aliases' liste toutes les variantes de graphie rencontrées dans les programmes officiels (casse différente, orthographe alternative, abréviations...) qui doivent être résolues vers ce spectacle. 'active_periods' (optionnel) liste les plages [\"from\", \"to\"] (YYYY-MM-DD, bornes incluses) où un spectacle est réellement censé être programmé : soit un spectacle ÉPHÉMÈRE (Toussaint, Noël...), soit un spectacle permanent RETIRÉ en cours de saison (dans ce cas 'to' est sa dernière date prévue) — en dehors de ces plages, les jours d'ouverture du parc ne comptent pas comme des jours d'absence pour ce spectacle dans les statistiques (voir src/statistics.py). À mettre à jour chaque année (dates de Toussaint/Noël, arrêts programmés) ; absent ou vide = spectacle permanent sans date de fin connue, comportement inchangé. 'gate_minutes' (optionnel, entier >= 0) est le nombre de minutes entre l'ouverture des portes et le début de la séance, absent = réglage général du visiteur. Ajoutez librement de nouvelles entrées, alias ou périodes sans modifier le code Python.",
 
   "les-vikings": {
     "name": "Les Vikings",
@@ -59,11 +59,13 @@
   "les-automates-musiciens": {
     "name": "Les Automates Musiciens",
     "category": "spectacle",
+    "gate_minutes": 10,
     "aliases": ["Les Automates Musiciens", "LES AUTOMATES MUSICIENS"]
   },
   "le-grand-carillon": {
     "name": "Le Grand Carillon",
     "category": "spectacle",
+    "gate_minutes": 10,
     "aliases": ["Le Grand Carillon", "LE GRAND CARILLON"],
     "active_periods": [
       {"from": "2025-04-05", "to": "2025-11-11"},
@@ -79,6 +81,7 @@
   "les-grandes-eaux": {
     "name": "Les Grandes Eaux",
     "category": "spectacle",
+    "gate_minutes": 10,
     "aliases": ["Les Grandes Eaux", "LES GRANDES EAUX"]
   },
   "le-mystere-de-la-perouse": {
@@ -115,6 +118,7 @@
   "le-noel-du-carillon": {
     "name": "Le Noël du Carillon",
     "category": "spectacle",
+    "gate_minutes": 10,
     "aliases": ["Le Noël du Carillon", "Le Noel du Carillon", "LE NOËL DU CARILLON"],
     "active_periods": [{"from": "2026-12-18", "to": "2027-01-03"}]
   }

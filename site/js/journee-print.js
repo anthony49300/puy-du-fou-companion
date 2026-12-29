@@ -32,11 +32,11 @@
   function capitalize(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 
   /**
-   * input : { dateStr, items, gate, moment, evening (candidats après la
+   * input : { dateStr, items, gates (voir dayPlan.gateFor), moment, evening (candidats après la
    * dernière séance, voir dayPlan.findFittingShowings), printedOn (Date) }
    */
   function buildModel(input) {
-    var gate = input.gate || 0;
+    var gates = input.gates || 0;
     var items = input.items || [];
     var fixed = items
       .filter(function (it) { return !it.is_continuous && it.start; })
@@ -46,7 +46,8 @@
         if (dur != null && dur < 0) dur += 1440;
         return {
           name: it.name, start: it.start, end: it.end || null, duration: dur,
-          doors: hhmm(mins(it.start) - gate),
+          gate: PDF.dayPlan.gateFor(it, gates),
+          doors: hhmm(mins(it.start) - PDF.dayPlan.gateFor(it, gates)),
           note: it.unconfirmed ? "horaire non confirmé" : it.estimated ? "horaire estimé" : null,
           next: null,
         };
@@ -58,7 +59,7 @@
       if (!nxt || !it.end) return;
       var gap = mins(nxt.start) - mins(it.end);
       // Temps libre = jusqu'à l'ouverture des portes du suivant.
-      var free = gap - gate;
+      var free = gap - nxt.gate;
       it.next = { minutes: gap, free: free, doors: nxt.doors, overlap: gap < 0, tight: gap >= 0 && free < 0 };
       if (gap < 0) overlaps++;
       else if (free < 0) tight++;
@@ -73,7 +74,7 @@
       dateStr: input.dateStr,
       dateLabel: capitalize(PDF.formatDateLongFR(input.dateStr)),
       moment: input.moment || "Jour",
-      gate: gate,
+      gateLabel: "portes " + PDF.dayPlan.gateSummary(items, gates),
       fixed: fixed,
       continuous: items.filter(function (it) { return it.is_continuous; }).map(function (it) { return it.name; }),
       stats: {
@@ -175,7 +176,7 @@
   function footer(m) {
     var d = m.printedOn;
     var printed = String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
-    return '<div class="pj-footer"><span>Formule ' + esc(m.moment) + " · portes " + m.gate + " min avant · horaires susceptibles d’évoluer</span><span>Imprimé le " + printed + "</span></div>";
+    return '<div class="pj-footer"><span>Formule ' + esc(m.moment) + " · " + m.gateLabel + " · horaires susceptibles d’évoluer</span><span>Imprimé le " + printed + "</span></div>";
   }
 
   function emptyRow() { return '<p class="pj-muted">Aucun spectacle à heure fixe dans cette journée.</p>'; }
@@ -317,7 +318,7 @@
         lines.push("  " + fr(c.start) + "  " + c.name + (c.alreadyPlannedAt ? " (déjà vu à " + fr(c.alreadyPlannedAt) + ")" : " (nouveau)"));
       });
     }
-    lines.push("", "Formule " + m.moment + " · portes " + m.gate + " min avant");
+    lines.push("", "Formule " + m.moment + " · " + m.gateLabel);
     if (opts.qr && m.shareUrl) lines.push("Ouvrir cette journée : " + m.shareUrl);
     return lines.join("\n");
   }

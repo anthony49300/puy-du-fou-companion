@@ -63,11 +63,15 @@
   function fetchCatalogue() {
     return PDF.fetchJSON("spectacles.json").then(function (data) {
       state.catalogue = (data.spectacles || [])
-        .map(function (s) { return { slug: s.slug, name: s.name, category: s.category }; })
+        .map(function (s) { return { slug: s.slug, name: s.name, category: s.category, gate_minutes: s.gate_minutes }; })
         .sort(function (a, b) { return a.name.localeCompare(b.name, "fr"); });
       state.catalogueBySlug = {};
       state.catalogue.forEach(function (s) { state.catalogueBySlug[s.slug] = s; });
     });
+  }
+
+  function gates() {
+    return dayPlan.gateSettings(S, PDF.showGates(state.catalogue));
   }
 
   function fetchDatesMap() {
@@ -214,22 +218,69 @@
   }
 
   /* ----------------------------------------------------------------------
-   * Réglages (feuille modale) : pour l'instant juste "Portes ouvertes".
+   * Réglages (feuille modale) : portes, valeur générale puis par spectacle.
    * -------------------------------------------------------------------- */
+  function gateListHtml(shows, settings) {
+    return shows.map(function (s) {
+      return '<label class="gate-row"><span>' + PDF.escapeHtml(s.name) +
+        ' <span class="text-muted" data-gate-own' + (settings.own[s.slug] != null ? "" : " hidden") + ">(modifié)</span></span>" +
+        '<span class="gate-row-value"><input type="number" min="0" max="90" step="5" data-gate-slug="' + PDF.escapeHtml(s.slug) +
+        '" value="' + dayPlan.gateFor(s, settings) + '"> min</span></label>';
+    }).join("");
+  }
+
   function openSettingsSheet() {
     var dlg = PDF.openSheet(
       '<div class="sheet-drag-handle" aria-hidden="true"></div>' +
       "<h2>Réglages</h2>" +
-      '<label for="jourGateInput">Portes ouvertes (minutes avant la séance)' +
+      '<label for="jourGateInput">Portes ouvertes, valeur générale (minutes avant la séance)' +
       '<br><input type="number" id="jourGateInput" min="0" max="90" step="5" style="width:6rem"></label>' +
+      '<details class="gate-details"><summary>Par spectacle</summary>' +
+      '<p class="text-muted">Laissez vide pour revenir à la valeur d’origine.</p>' +
+      '<div id="gateList"></div>' +
+      '<button type="button" class="btn btn-outline" data-act="reset-gates">Réinitialiser la liste</button></details>' +
       '<div class="sheet-dialog-actions"><button type="button" class="btn" data-act="close">Fermer</button></div>'
     );
     var input = dlg.querySelector("#jourGateInput");
-    input.value = S.gate;
+    var list = dlg.querySelector("#gateList");
+    var reset = dlg.querySelector('[data-act="reset-gates"]');
+    list.innerHTML = gateListHtml(state.catalogue, gates());
+    // Mise à jour sur place : reconstruire la liste ferait perdre le focus.
+    function refresh() {
+      var settings = gates();
+      input.value = settings.general;
+      list.querySelectorAll(".gate-row").forEach(function (row) {
+        var field = row.querySelector("input"), slug = field.getAttribute("data-gate-slug");
+        field.value = dayPlan.gateFor({ slug: slug }, settings);
+        row.querySelector("[data-gate-own]").hidden = settings.own[slug] == null;
+      });
+      reset.disabled = !Object.keys(settings.own).length;
+    }
+    function save() {
+      sauver();
+      refresh();
+      renderDay();
+    }
+    refresh();
     input.addEventListener("change", function () {
       S.gate = Math.max(0, +input.value || 0);
-      sauver();
-      renderDay();
+      save();
+    });
+    list.addEventListener("change", function (e) {
+      var slug = e.target.getAttribute("data-gate-slug");
+      if (!slug) return;
+      var own = Object.assign({}, S.gateBySlug);
+      delete own[slug];
+      S.gateBySlug = own;
+      var value = Math.max(0, Math.round(+e.target.value));
+      // Une valeur égale à celle d'origine n'est pas un réglage.
+      if (e.target.value !== "" && isFinite(value) && value !== dayPlan.gateFor({ slug: slug }, gates())) own[slug] = value;
+      save();
+    });
+    reset.addEventListener("click", function () {
+      delete S.gateBySlug;
+      save();
+      input.focus();
     });
     dlg.querySelector('[data-act="close"]').addEventListener("click", function () { dlg.close(); });
   }
@@ -559,7 +610,7 @@
       var poids = usePrefs() ? dayPlan.poidsPreferences(favoris, dejaVus) : null;
       var results = {};
       dayPlan.VARIANTES.forEach(function (v) {
-        results[v.key] = dayPlan.buildAutoPlan(slots, S.gate, [], Object.assign({ poids: poids }, v.options));
+        results[v.key] = dayPlan.buildAutoPlan(slots, gates(), [], Object.assign({ poids: poids }, v.options));
       });
       cache = { key: key, results: results };
       return results;
@@ -623,7 +674,7 @@
     function currentProposal() {
       if (currentMode() === "libre") return variantResults()[variante];
       var mandatory = selectedSlugs();
-      return mandatory.length ? dayPlan.buildAutoPlan(currentSlots(), S.gate, mandatory) : [];
+      return mandatory.length ? dayPlan.buildAutoPlan(currentSlots(), gates(), mandatory) : [];
     }
 
     function updatePreview() {
@@ -640,7 +691,7 @@
       var nbContinus = Object.keys(continus).length;
       dlg.querySelector("#assistantInfoLine").textContent =
         (nbContinus === 0 ? "Aucun accès continu dans ce créneau." : nbContinus === 1 ? "L’accès continu est toujours ajouté." : "Les " + nbContinus + " accès continus sont toujours ajoutés.") +
-        " Portes " + S.gate + " min avant.";
+        " Portes : " + dayPlan.gateSummary(slots, gates()) + ".";
 
       var previewEl = dlg.querySelector("#assistantPreview");
       if (mode === "libre") {
@@ -660,7 +711,7 @@
       }
       // Spectacles cochés absents de la journée réellement calculée.
       var propose = currentProposal();
-      var manques = dayPlan.analyserManques(mandatory, slots, S.gate, propose, state.catalogueBySlug);
+      var manques = dayPlan.analyserManques(mandatory, slots, gates(), propose, state.catalogueBySlug);
       previewEl.innerHTML = (!manques.length
         ? '<div class="status-banner status-ok">' + PDF.icon("check") + "<span>Aperçu : vos " + mandatory.length + " spectacle" + (mandatory.length > 1 ? "s" : "") +
           " tiennent tous, aucun conflit.</span></div>"
@@ -840,7 +891,7 @@
     if (it.unconfirmed) badges += '<span class="badge badge-conflict-warn">Horaire non confirmé</span>';
     else if (it.estimated) badges += '<span class="badge badge-default">Estimé</span>';
 
-    var gateTime = it.start ? dayPlan.minutesToHHMM(PDF.timeToMinutes(it.start) - S.gate) : null;
+    var gateTime = it.start ? dayPlan.minutesToHHMM(PDF.timeToMinutes(it.start) - dayPlan.gateFor(it, gates())) : null;
     var gateNote = gateTime
       ? '<div class="gate-note">' + PDF.icon("door") + " Portes " + PDF.escapeHtml(PDF.formatTimeFR(gateTime)) + "</div>"
       : "";
@@ -865,7 +916,7 @@
     if (it.is_continuous || !it.end || !next || next.is_continuous || !next.start) return "";
     var marge = dayPlan.margeMinutes(it, next);
     if (marge < 0) return ""; // vrai chevauchement : déjà signalé par day-card--danger, pas de ligne de marge
-    var tendu = marge < S.gate;
+    var tendu = marge < dayPlan.gateFor(next, gates());
     return (
       '<li class="day-gap-row"><div></div><div></div>' +
       '<div class="day-gap-note' + (tendu ? " is-warn" : "") + '">' + PDF.icon("walking") + " " +
@@ -920,8 +971,8 @@
       .filter(function (it) { return !it.is_continuous; })
       .sort(function (a, b) { return (a.start || "").localeCompare(b.start || ""); });
     var fixes = dayPlan.itemsFixesTries(plan.items);
-    var conflits = dayPlan.detecterConflits(fixes, S.gate);
-    var fittingGaps = dayPlan.findFittingShowings(plan.items, state.currentSlots, { gateMin: S.gate, minGapMin: ADD_HERE_MIN_GAP_MIN });
+    var conflits = dayPlan.detecterConflits(fixes, gates());
+    var fittingGaps = dayPlan.findFittingShowings(plan.items, state.currentSlots, { gates: gates(), minGapMin: ADD_HERE_MIN_GAP_MIN });
     var gapsByKey = {};
     fittingGaps.forEach(function (g) { gapsByKey[(g.afterUid || "") + "|" + (g.beforeUid || "")] = g; });
 
@@ -1006,7 +1057,7 @@
   function exportIcs() {
     var plan = planCourant(state.dateStr);
     if (!plan.items.length) { PDF.toast("Cette journée est vide."); return; }
-    var contenu = dayPlan.buildIcs(state.dateStr, plan.items, S.gate, new Date(), PDF.carnetUid);
+    var contenu = dayPlan.buildIcs(state.dateStr, plan.items, gates(), new Date(), PDF.carnetUid);
     var blob = new Blob([contenu], { type: "text/calendar;charset=utf-8" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -1098,7 +1149,7 @@
   function exportModel(opts) {
     var plan = planCourant(state.dateStr);
     return PDF.journeePrint.buildModel({
-      dateStr: state.dateStr, items: plan.items, gate: S.gate, moment: plan.moment,
+      dateStr: state.dateStr, items: plan.items, gates: gates(), moment: plan.moment,
       evening: opts.soiree ? eveningCandidates(plan) : [], printedOn: new Date(),
       shareUrl: opts.qr ? shareUrl() : null,
     });
@@ -1151,7 +1202,7 @@
       .sort(function (a, b) { return a.start.localeCompare(b.start); });
     if (!fixed.length) return [];
     var lastUid = fixed[fixed.length - 1].uid;
-    var gaps = dayPlan.findFittingShowings(plan.items, state.currentSlots, { gateMin: S.gate, minGapMin: ADD_HERE_MIN_GAP_MIN });
+    var gaps = dayPlan.findFittingShowings(plan.items, state.currentSlots, { gates: gates(), minGapMin: ADD_HERE_MIN_GAP_MIN });
     var edge = gaps.filter(function (g) { return g.afterUid === lastUid && !g.beforeUid; })[0];
     return edge ? edge.candidates : [];
   }
@@ -1316,7 +1367,7 @@
     renderFormuleChip();
     renderClosedBanner(dateStr);
     var fixes = dayPlan.itemsFixesTries(plan.items);
-    var conflits = dayPlan.detecterConflits(fixes, S.gate);
+    var conflits = dayPlan.detecterConflits(fixes, gates());
     renderSummaryLine(plan, fixes, conflits);
     renderOfficialStatus(dateStr);
     renderDayContent(plan);
@@ -1370,6 +1421,6 @@
 
   // Exposé pour les tests (tests/frontend/) — no-op dans un navigateur.
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { gapRowWithAddHereHtml: gapRowWithAddHereHtml, fixedCardHtml: fixedCardHtml };
+    module.exports = { gapRowWithAddHereHtml: gapRowWithAddHereHtml, fixedCardHtml: fixedCardHtml, gateListHtml: gateListHtml };
   }
 })();

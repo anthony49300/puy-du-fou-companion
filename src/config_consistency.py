@@ -155,9 +155,18 @@ def check_manual_representations() -> list[str]:
     return problems
 
 
+def check_gate_minutes() -> list[str]:
+    """data/known_spectacles.json (gate_minutes) : entier positif ou nul."""
+    return [
+        f"known_spectacles.json : {slug} a un gate_minutes invalide ({value!r})."
+        for slug, value in normalizer.all_gate_minutes().items()
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0
+    ]
+
+
 def check_all() -> list[str]:
     """Tous les contrôles — liste vide si tout est cohérent."""
     return (
         check_season_ranges() + check_active_periods() + check_planned_closures()
-        + check_known_private_events() + check_manual_representations()
+        + check_known_private_events() + check_manual_representations() + check_gate_minutes()
     )

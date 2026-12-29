@@ -1029,6 +1029,13 @@
     return true;
   }
 
+  // Catalogue (spectacles.json) -> {slug: minutes} des portes propres à un spectacle.
+  function showGates(spectacles) {
+    const gates = {};
+    (spectacles || []).forEach((s) => { if (s.gate_minutes != null) gates[s.slug] = s.gate_minutes; });
+    return gates;
+  }
+
   // Une représentation précise (slug/name + heure de début) est-elle déjà
   // dans le plan du jour `dateStr` ? Utilisé pour l'état du bouton "+"
   // (rempli/coché quand déjà ajoutée).
@@ -1465,6 +1472,7 @@
     planItemExists,
     addToPlan,
     isInPlan,
+    showGates,
     removeFromPlan,
     addToDayButtonHtml,
     toggleFavorite,
