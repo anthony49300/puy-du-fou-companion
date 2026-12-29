@@ -263,7 +263,7 @@
         slot.innerHTML =
           '<div class="chart-wrap"><canvas id="spectacle-history-chart" role="img" aria-label="Historique du nombre de représentations par jour pour ' + PDF.escapeHtml(s.name) + '"></canvas></div>' +
           '<details class="chart-table-details"><summary>Voir les données en tableau</summary>' +
-          '<div class="table-wrap"><table class="data-table" id="spectacle-history-table"></table></div></details>' +
+          '<div class="table-wrap" tabindex="0" role="region" aria-label="Données du graphique"><table class="data-table" id="spectacle-history-table"></table></div></details>' +
           '<div id="schedule-section-slot"></div>';
         drawHistoryChart(history);
         renderScheduleSection(s);
@@ -345,7 +345,7 @@
       '<div class="heatmap-wrap">' +
       '<div class="heatmap-grid" style="grid-template-columns:auto repeat(' + cols + ',minmax(1.8rem,3rem))">' + header + rows + "</div>" +
       '<div class="heatmap-legend"><span class="heatmap-legend-swatch"></span> Part des jours avec une séance à cette heure</div>' +
-      '<details class="chart-table-details"><summary>Voir en tableau</summary><div class="table-wrap">' + table + "</div></details>" +
+      '<details class="chart-table-details"><summary>Voir en tableau</summary><div class="table-wrap" tabindex="0" role="region" aria-label="Données du graphique">' + table + "</div></details>" +
       "</div>"
     );
   }

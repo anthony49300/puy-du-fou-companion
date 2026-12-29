@@ -425,7 +425,7 @@
         html +=
           '<div class="card" style="margin-top:1rem;"><h4>Horaires des spectacles communs</h4>' +
           '<p class="text-muted">Les lignes surlignées ont un horaire différent entre les deux dates.</p>' +
-          '<div class="table-wrap"><table class="data-table"><thead><tr><th>Spectacle</th><th>' +
+          '<div class="table-wrap" tabindex="0" role="region" aria-label="Comparaison des deux dates"><table class="data-table"><thead><tr><th>Spectacle</th><th>' +
           PDF.formatDateFR(dateA) + "</th><th>" + PDF.formatDateFR(dateB) + "</th></tr></thead><tbody>" +
           (rows || '<tr><td colspan="3" class="text-muted">Aucun spectacle commun aux deux dates.</td></tr>') +
           "</tbody></table></div></div>";
