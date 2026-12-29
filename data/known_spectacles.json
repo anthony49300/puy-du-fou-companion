@@ -32,7 +32,8 @@
     "aliases": ["Le Bal des Oiseaux Fantômes", "Bal des Oiseaux Fantômes", "Le Bal des Oiseaux Fantomes", "BAL"],
     "active_periods": [
       {"from": "2025-04-05", "to": "2025-11-02"},
-      {"from": "2026-04-04", "to": "2026-11-01"}
+      {"from": "2026-04-04", "to": "2026-11-01"},
+      {"from": "2027-03-27", "to": "2027-11-07"}
     ]
   },
   "la-renaissance-du-chateau": {
@@ -67,14 +68,18 @@
     "aliases": ["Le Grand Carillon", "LE GRAND CARILLON"],
     "active_periods": [
       {"from": "2025-04-05", "to": "2025-11-11"},
-      {"from": "2026-04-04", "to": "2026-11-01"}
+      {"from": "2026-04-04", "to": "2026-11-01"},
+      {"from": "2027-03-27", "to": "2027-11-07"}
     ]
   },
   "le-carillon-de-noel": {
     "name": "Le Carillon de Noël",
     "category": "spectacle",
     "aliases": ["Le Carillon de Noël", "Le Carillon de Noel", "LE CARILLON DE NOËL"],
-    "active_periods": [{"from": "2026-12-18", "to": "2027-01-03"}]
+    "active_periods": [
+      {"from": "2026-12-18", "to": "2027-01-03"},
+      {"from": "2027-11-27", "to": "2028-01-02"}
+    ]
   },
   "les-grandes-eaux": {
     "name": "Les Grandes Eaux",
@@ -103,19 +108,26 @@
     "former_names": ["Frairie 2025"],
     "active_periods": [
       {"from": "2025-10-03", "to": "2025-11-01"},
-      {"from": "2026-10-03", "to": "2026-10-31"}
+      {"from": "2026-10-03", "to": "2026-10-31"},
+      {"from": "2027-10-02", "to": "2027-11-06"}
     ]
   },
   "le-mystere-de-noel": {
     "name": "Le Mystère de Noël",
     "category": "spectacle_nocturne",
     "aliases": ["Le Mystère de Noël", "Le Mystere de Noel", "LE MYSTÈRE DE NOËL"],
-    "active_periods": [{"from": "2026-12-18", "to": "2027-01-03"}]
+    "active_periods": [
+      {"from": "2026-12-18", "to": "2027-01-03"},
+      {"from": "2027-11-27", "to": "2028-01-02"}
+    ]
   },
   "le-noel-du-carillon": {
     "name": "Le Noël du Carillon",
     "category": "spectacle",
     "aliases": ["Le Noël du Carillon", "Le Noel du Carillon", "LE NOËL DU CARILLON"],
-    "active_periods": [{"from": "2026-12-18", "to": "2027-01-03"}]
+    "active_periods": [
+      {"from": "2026-12-18", "to": "2027-01-03"},
+      {"from": "2027-11-27", "to": "2028-01-02"}
+    ]
   }
 }
