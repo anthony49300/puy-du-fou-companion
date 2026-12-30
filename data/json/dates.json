@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T23:08:39+00:00",
+  "updated_at": "2026-12-30T01:08:35+00:00",
   "dates": [
     {
       "date": "2025-04-05",
@@ -4934,12 +4934,12 @@
     {
       "date": "2027-01-01",
       "season_year": 2026,
-      "status": "partial",
-      "spectacle_count": 0,
-      "representation_count": 0,
-      "show_count": 0,
-      "show_spectacle_count": 0,
-      "immersive_count": 0
+      "status": "ok",
+      "spectacle_count": 13,
+      "representation_count": 26,
+      "show_count": 22,
+      "show_spectacle_count": 9,
+      "immersive_count": 4
     }
   ]
 }
