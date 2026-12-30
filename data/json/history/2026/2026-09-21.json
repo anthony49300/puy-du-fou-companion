@@ -6,13 +6,12 @@
     "start_date": "2026-04-04",
     "end_date": "2027-01-03"
   },
-  "updated_at": "2026-09-29T23:41:57",
+  "updated_at": "2026-12-30T19:51:33+00:00",
   "status": "closed_day",
   "warnings": [
     "Le Puy du Fou est fermé le 2026-09-21."
   ],
   "source": {
-    "url": "https://www.puydufou.com/france/fr/programme-du-jour",
     "retrieved_at": "2026-09-21T06:24:59",
     "program_published_at": null
   },

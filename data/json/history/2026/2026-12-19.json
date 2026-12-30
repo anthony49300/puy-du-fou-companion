@@ -6,13 +6,12 @@
     "start_date": "2026-04-04",
     "end_date": "2027-01-03"
   },
-  "updated_at": "2026-12-18T23:03:15",
+  "updated_at": "2026-12-30T19:51:33+00:00",
   "status": "partial",
   "warnings": [
     "12 représentation(s) saisie(s) à la main pour le 2026-12-19 (voir data/manual_representations.json), en plus de ce qui a été scrapé."
   ],
   "source": {
-    "url": "https://www.puydufou.com/france/fr/programme-du-jour",
     "retrieved_at": "2026-12-18T23:03:09",
     "program_published_at": null
   },
