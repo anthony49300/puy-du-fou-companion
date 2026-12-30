@@ -6,16 +6,18 @@
     "start_date": "2026-04-04",
     "end_date": "2027-01-03"
   },
-  "updated_at": "2026-12-30T01:08:35+00:00",
-  "status": "ok",
-  "warnings": [],
+  "updated_at": "2026-12-30T19:26:19+00:00",
+  "status": "partial",
+  "warnings": [
+    "5 représentation(s) saisie(s) à la main pour le 2027-01-01 (voir data/manual_representations.json), en plus de ce qui a été scrapé."
+  ],
   "source": {
     "url": "https://www.puydufou.com/france/fr/programme-du-jour",
-    "retrieved_at": "2026-12-30T01:08:35+00:00",
+    "retrieved_at": "2026-12-30T19:26:18+00:00",
     "program_published_at": null
   },
-  "spectacle_count": 13,
-  "representation_count": 26,
+  "spectacle_count": 14,
+  "representation_count": 31,
   "nocturne": {
     "name": "Les Noces de Feu",
     "slug": "les-noces-de-feu",
@@ -138,6 +140,48 @@
           "is_continuous": true,
           "status": "scheduled",
           "source_text": "Le Mystère de La Pérouse 20' 14:00-20:00"
+        }
+      ]
+    },
+    {
+      "name": "Le Noël du Carillon",
+      "slug": "le-noel-du-carillon",
+      "category": "spectacle",
+      "representations": [
+        {
+          "start": "11:30",
+          "end": "11:45",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "(saisie manuelle, voir data/manual_representations.json)"
+        },
+        {
+          "start": "12:30",
+          "end": "12:45",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "(saisie manuelle, voir data/manual_representations.json)"
+        },
+        {
+          "start": "17:00",
+          "end": "17:15",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "(saisie manuelle, voir data/manual_representations.json)"
+        },
+        {
+          "start": "18:00",
+          "end": "18:15",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "(saisie manuelle, voir data/manual_representations.json)"
+        },
+        {
+          "start": "19:00",
+          "end": "19:15",
+          "is_continuous": false,
+          "status": "scheduled",
+          "source_text": "(saisie manuelle, voir data/manual_representations.json)"
         }
       ]
     },

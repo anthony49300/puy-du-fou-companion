@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-30T01:08:35+00:00",
+  "updated_at": "2026-12-30T19:26:19+00:00",
   "global": {
     "total_spectacles": 19,
-    "total_representations": 18301,
-    "avg_per_day": 48.42,
+    "total_representations": 18306,
+    "avg_per_day": 48.43,
     "min_per_day": {
       "date": "2026-12-18",
       "count": 15
@@ -48,7 +48,7 @@
       {
         "slug": "le-noel-du-carillon",
         "name": "Le Noël du Carillon",
-        "count": 102
+        "count": 107
       },
       {
         "slug": "la-frairie-de-la-toussaint",
@@ -141,7 +141,7 @@
       },
       {
         "name": "Le Noël du Carillon",
-        "count": 102
+        "count": 107
       },
       {
         "name": "Le Mystère de Noël",
@@ -1659,7 +1659,7 @@
       },
       {
         "date": "2027-01-01",
-        "count": 13
+        "count": 14
       }
     ],
     "seasonal_evolution": [
@@ -3173,7 +3173,7 @@
       },
       {
         "date": "2027-01-01",
-        "count": 26
+        "count": 31
       }
     ],
     "hourly_distribution": [
@@ -3191,11 +3191,11 @@
       },
       {
         "hour": "11:00",
-        "count": 2377
+        "count": 2378
       },
       {
         "hour": "12:00",
-        "count": 2098
+        "count": 2099
       },
       {
         "hour": "13:00",
@@ -3215,15 +3215,15 @@
       },
       {
         "hour": "17:00",
-        "count": 1596
+        "count": 1597
       },
       {
         "hour": "18:00",
-        "count": 1308
+        "count": 1309
       },
       {
         "hour": "19:00",
-        "count": 886
+        "count": 887
       },
       {
         "hour": "20:00",
@@ -3291,7 +3291,7 @@
       },
       {
         "name": "Le Noël du Carillon",
-        "count": 102
+        "count": 107
       },
       {
         "name": "La Frairie de la Toussaint",
@@ -3336,7 +3336,7 @@
     },
     {
       "year": 2026,
-      "total_representations": 9378,
+      "total_representations": 9383,
       "total_spectacles": 19,
       "days_collected": 195
     },

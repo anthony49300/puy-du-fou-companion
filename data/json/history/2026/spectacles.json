@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30T01:08:36+00:00",
+  "updated_at": "2026-12-30T19:26:19+00:00",
   "categories": [
     "spectacle",
     "spectacle_nocturne",
@@ -180,10 +180,10 @@
       "former_names": [],
       "stats": {
         "today_count": 8,
-        "avg_per_day": 7.85,
-        "days_present": 13,
-        "days_absent": 1,
-        "total_representations": 102
+        "avg_per_day": 7.64,
+        "days_present": 14,
+        "days_absent": 0,
+        "total_representations": 107
       }
     },
     {
