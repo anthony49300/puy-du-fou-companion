@@ -464,7 +464,7 @@ def _detect_status_and_clean_name(name: str) -> tuple[str, str]:
     le nouveau format (nom d'abord, horaires "HH:MM") au moment de
     l'écriture de cette fonction — cette détection par mot-clé est reprise
     par prudence de l'ancien format mais n'est pas garantie de correspondre
-    à la façon dont le site officiel signale ce statut aujourd'hui.
+    à la façon dont la source signale ce statut aujourd'hui.
     À ajuster dès qu'un exemple réel sera observé.
 
     Pas de statut "annulé" : en pratique, un spectacle publié au programme

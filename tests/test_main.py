@@ -21,7 +21,7 @@ from tests.fixtures import build_schedule_html
 class _RecordingAdapter(SourceAdapter):
     """N'effectue aucun vrai réseau : enregistre juste quelles dates ont été
     demandées, pour vérifier le comportement de cmd_collect_daily sans
-    dépendre du site officiel."""
+    dépendre de la source."""
 
     source_url = "https://example.test/fake"
     calls = []
@@ -43,7 +43,7 @@ def _isolate_db(tmp_path, monkeypatch):
 
 @pytest.fixture()
 def fake_collector(monkeypatch):
-    """cmd_collect construit Collector()/PuyDuFouSourceAdapter() lui-même
+    """cmd_collect construit Collector()/PdfAdapter() lui-même
     (pas d'injection de dépendance côté CLI) : on remplace src.main.Collector
     par une factory qui utilise toujours _RecordingAdapter, quel que soit
     l'adapter (today/tomorrow/après-demain) normalement choisi par cmd_collect."""
@@ -57,7 +57,7 @@ def fake_collector(monkeypatch):
 def _seed_date(conn, date_str, *, status=config.DATE_STATUS_OK):
     season_id = database.get_or_create_season(conn, int(date_str[:4]))
     date_id, _ = database.create_date_version(
-        conn, date_str=date_str, season_id=season_id, source_url="https://example.test",
+        conn, date_str=date_str, season_id=season_id,
         source_file=None, source_hash=f"h-{date_str}", retrieved_at=now_iso(),
         program_published_at=None, status=status,
     )
@@ -91,7 +91,7 @@ def test_collect_daily_catches_up_today_when_unknown(fake_collector):
 def test_collect_daily_no_network_call_when_all_three_already_known(fake_collector):
     """Cas normal en pratique (run de filet de sécurité le matin, alors que
     les runs précédents ont déjà tout collecté) : aucun appel réseau, donc
-    aucune consommation inutile du proxy résidentiel."""
+    aucune consommation inutile du proxy."""
     with database.connect() as conn:
         _seed_date(conn, TODAY.isoformat())
         _seed_date(conn, TOMORROW.isoformat())

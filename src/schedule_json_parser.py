@@ -67,7 +67,7 @@ STRATEGY_NAME = "drupal_settings_json"
 _SETTINGS_JSON_RE = re.compile(
     r'data-drupal-selector="drupal-settings-json">(?P<json>.*?)</script>', re.S
 )
-# Le numéro d'ordre du site officiel est le CONTENU du span (ex:
+# Le numéro d'ordre de la source est le CONTENU du span (ex:
 # "<span class='entity-number'>2</span>Les Vikings"), pas juste sa balise :
 # il faut retirer l'élément entier, pas seulement les chevrons, sous peine
 # de laisser le chiffre collé au nom ("2Les Vikings").
@@ -119,7 +119,7 @@ def _extract_timeline_schedule(html: str) -> dict | None:
 
 def _clean_section_name(raw_html: str) -> str:
     """Retire le préfixe "<span class='entity-number'>N</span>" (numéro
-    d'ordre du site officiel, avec son contenu) et les espaces superflus du
+    d'ordre de la source, avec son contenu) et les espaces superflus du
     nom du spectacle."""
     without_number = _ENTITY_NUMBER_SPAN_RE.sub("", raw_html)
     return _TAG_RE.sub("", without_number).strip()
@@ -154,7 +154,7 @@ def parse_schedule_html(html: str, requested_date: str, *, is_today: bool = Fals
     qui y figure mais sans aucune entrée dans `events` (ou une entrée
     vide) signifie que le parc est fermé ce jour-là — c'est ce que
     l'utilisateur voit s'afficher comme "Le Puy du Fou est fermé" sur la
-    page officielle. Une date ABSENTE de `dates_open` signifie
+    source. Une date ABSENTE de `dates_open` signifie
     normalement autre chose : elle est simplement hors de la fenêtre de 3
     jours publiée (pas encore atteinte), ce qui n'implique rien sur son
     statut réel.

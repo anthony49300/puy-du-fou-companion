@@ -106,7 +106,6 @@ def _build_date_payload(conn: sqlite3.Connection, date_row: sqlite3.Row) -> dict
         "status": date_row["status"],
         "warnings": warnings,
         "source": {
-            "url": date_row["source_url"],
             "retrieved_at": date_row["retrieved_at"],
             "program_published_at": date_row["program_published_at"],
         },
@@ -125,7 +124,7 @@ def _build_date_payload(conn: sqlite3.Connection, date_row: sqlite3.Row) -> dict
 def _find_nocturne_highlight(reps: list[sqlite3.Row]) -> Optional[dict]:
     """Détermine le spectacle nocturne à mettre en avant (le premier de la
     journée). Pas de "prochain spectacle"/"prochain grand spectacle" ici :
-    la catégorie "grand spectacle" n'existe pas côté site officiel, et la
+    la catégorie "grand spectacle" n'existe pas côté source, et la
     mise en avant générique du prochain spectacle n'apportait pas grand
     chose (voir historique du projet) — seul le repère "spectacle nocturne
     du jour" est conservé.
@@ -209,7 +208,7 @@ def _out_of_season_payload(
         "updated_at": now_iso(),
         "status": config.DATE_STATUS_OUT_OF_SEASON,
         "warnings": [_out_of_season_message(next_opening)],
-        "source": {"url": config.SOURCE_URL, "retrieved_at": None, "program_published_at": None},
+        "source": {"retrieved_at": None, "program_published_at": None},
         "spectacle_count": 0,
         "representation_count": 0,
         "nocturne": None,
@@ -251,7 +250,7 @@ def export_today(conn: sqlite3.Connection, *, reference_date: Optional[str] = No
                 "updated_at": now_iso(),
                 "status": config.DATE_STATUS_ERROR,
                 "warnings": ["Aucune donnée collectée pour le moment."],
-                "source": {"url": config.SOURCE_URL, "retrieved_at": None, "program_published_at": None},
+                "source": {"retrieved_at": None, "program_published_at": None},
                 "spectacle_count": 0,
                 "representation_count": 0,
                 "nocturne": None,

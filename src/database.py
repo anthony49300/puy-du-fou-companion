@@ -96,6 +96,7 @@ def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     _migrate_missing_columns(conn)
     conn.commit()
+    _clear_source_addresses(conn)
 
 
 def _migrate_missing_columns(conn: sqlite3.Connection) -> None:
@@ -114,6 +115,20 @@ def _migrate_missing_columns(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE seasons ADD COLUMN start_date TEXT")
     if "end_date" not in existing_seasons:
         conn.execute("ALTER TABLE seasons ADD COLUMN end_date TEXT")
+
+
+def _clear_source_addresses(conn: sqlite3.Connection) -> None:
+    """L'adresse de la source n'est plus conservée : vide celles des anciennes
+    lignes, puis compacte le fichier, qui garderait sinon l'ancien texte."""
+    cleared = conn.execute("UPDATE dates SET source_url = '' WHERE source_url LIKE 'http%'").rowcount
+    cleared += conn.execute("UPDATE collection_logs SET source_url = '' WHERE source_url LIKE 'http%'").rowcount
+    cleared += conn.execute(
+        "UPDATE dates SET warnings = REPLACE(warnings, 'page officielle', 'source')"
+        " WHERE warnings LIKE '%page officielle%'"
+    ).rowcount
+    conn.commit()
+    if cleared:
+        conn.execute("VACUUM")
 
 
 @contextmanager
@@ -227,7 +242,6 @@ def create_date_version(
     *,
     date_str: str,
     season_id: int,
-    source_url: str,
     source_file: Optional[str],
     source_hash: Optional[str],
     content_hash: Optional[str] = None,
@@ -257,15 +271,14 @@ def create_date_version(
     cur = conn.execute(
         """
         INSERT INTO dates (
-            date, season_id, source_url, source_file, source_hash, content_hash,
+            date, season_id, source_file, source_hash, content_hash,
             retrieved_at, program_published_at, status, version, is_active,
             warnings, next_opening_date, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
         """,
         (
             date_str,
             season_id,
-            source_url,
             source_file,
             source_hash,
             content_hash,
@@ -429,10 +442,10 @@ def get_all_active_representations(conn: sqlite3.Connection, season_year: Option
 # Collection logs
 # ---------------------------------------------------------------------------
 
-def log_collection_start(conn: sqlite3.Connection, source_url: str) -> int:
+def log_collection_start(conn: sqlite3.Connection) -> int:
     cur = conn.execute(
-        "INSERT INTO collection_logs (started_at, status, message, source_url) VALUES (?, ?, ?, ?)",
-        (now_iso(), config.LOG_STATUS_RUNNING, "", source_url),
+        "INSERT INTO collection_logs (started_at, status, message) VALUES (?, ?, ?)",
+        (now_iso(), config.LOG_STATUS_RUNNING, ""),
     )
     conn.commit()
     return cur.lastrowid

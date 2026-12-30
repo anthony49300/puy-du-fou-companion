@@ -9,7 +9,7 @@ toucher au code Python).
 Un spectacle rencontré dans un programme officiel mais absent de la
 configuration n'est PAS rejeté : il est conservé avec la catégorie par
 défaut ("autre") et un slug généré automatiquement, afin de ne jamais
-perdre de données réelles issues de la source officielle.
+perdre de données réelles issues de la source.
 """
 from __future__ import annotations
 

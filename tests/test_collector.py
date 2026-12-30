@@ -242,7 +242,7 @@ def test_collect_keeps_closed_day_status_in_a_planned_gap_with_no_real_data(db_p
 
 
 def test_collect_flags_private_event_when_manually_confirmed_despite_no_real_data(db_path, monkeypatch, tmp_path):
-    """Cas réel (09/12/2026) : la page officielle ne montre qu'une fermeture
+    """Cas réel (09/12/2026) : la source ne montre qu'une fermeture
     générique (0 représentation, comme un creux planifié normal), mais la
     date est confirmée à la main dans data/known_private_events.json — ce
     signal doit l'emporter, alors même que la détection automatique (voir
@@ -518,7 +518,7 @@ def test_collect_backfill_never_overwrites_an_already_resolved_day(db_path, monk
     with database.connect(db_path) as conn:
         season_id = database.get_or_create_season(conn, 2026)
         database.create_date_version(
-            conn, date_str="2026-09-08", season_id=season_id, source_url="https://example.test",
+            conn, date_str="2026-09-08", season_id=season_id,
             source_file=None, source_hash="h", retrieved_at="2026-09-06T00:00:00",
             program_published_at=None, status=config.DATE_STATUS_OK,
         )

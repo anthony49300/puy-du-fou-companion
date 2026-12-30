@@ -3,8 +3,8 @@
 Architecture :
 
 - `SourceAdapter` est une interface abstraite responsable UNIQUEMENT de
-  récupérer les octets bruts du programme (PDF) depuis la source officielle.
-  Si le site change de méthode de diffusion (nouvelle URL, nouveau format,
+  récupérer les octets bruts du programme (PDF) depuis la source.
+  Si elle change de méthode de diffusion (nouvelle URL, nouveau format,
   page intermédiaire différente...), il suffit d'adapter/remplacer cette
   classe sans toucher au reste du pipeline (parsing, validation, stockage).
 
@@ -17,6 +17,7 @@ cas d'échec : voir `collect()` pour le détail de la gestion d'erreurs.
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass
 from datetime import date as date_cls
 from datetime import datetime
@@ -24,6 +25,7 @@ from datetime import timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional
+from urllib.parse import urlsplit
 
 from src import config, database, manual_representations, normalizer, pdf_parser, planned_closures, schedule_json_parser, season_config
 from src.models import ParsedRepresentation, now_iso, today_paris
@@ -44,8 +46,8 @@ class SourceAdapter:
         raise NotImplementedError
 
 
-class PuyDuFouSourceAdapter(SourceAdapter):
-    """Adapter pour la source officielle actuelle.
+class PdfAdapter(SourceAdapter):
+    """Adapter du programme en PDF (repli).
 
     Robustesse : la page `SOURCE_URL` peut soit répondre directement avec un
     PDF (Content-Type application/pdf ou octets commençant par %PDF), soit
@@ -77,8 +79,8 @@ class PuyDuFouSourceAdapter(SourceAdapter):
             pdf_url = self._find_pdf_link(content, str(response.url))
             if pdf_url is None:
                 raise RuntimeError(
-                    "Réponse de la source officielle non reconnue : ni PDF direct, "
-                    "ni lien PDF trouvé dans la page HTML. Le site a peut-être changé "
+                    "Réponse de la source non reconnue : ni PDF direct, "
+                    "ni lien PDF trouvé dans la page HTML. Elle a peut-être changé "
                     "de structure (voir SourceAdapter.fetch)."
                 )
             pdf_response = _get_with_retry(client, pdf_url)
@@ -104,7 +106,7 @@ class PuyDuFouSourceAdapter(SourceAdapter):
         return None
 
 
-class PuyDuFouScheduleSourceAdapter(SourceAdapter):
+class SchedulePageAdapter(SourceAdapter):
     """Adapter par défaut : récupère la page "programme du jour" (données
     structurées embarquées, voir schedule_json_parser.py) plutôt que le PDF.
 
@@ -161,7 +163,7 @@ def _get_with_retry(client, url: str):
     ponctuels et se résorbent après un court délai. On retente donc
     plusieurs fois avec un backoff exponentiel avant d'abandonner, et on
     enrichit le message d'erreur final avec des indices de diagnostic
-    (statut, en-têtes du WAF éventuel, début du corps de la réponse) pour
+    (statut, en-têtes, début du corps de la réponse) pour
     faciliter l'investigation sans avoir à reproduire l'appel.
     """
     import time
@@ -203,6 +205,15 @@ def _get_with_retry(client, url: str):
     raise last_exc  # pragma: no cover - inatteignable, garde-fou
 
 
+def without_source_address(text: str) -> str:
+    """Retire l'adresse de la source d'un message destiné aux journaux ou à la base."""
+    host = urlsplit(config.SCHEDULE_PAGE_URL).hostname
+    if not host:
+        return text
+    domain = re.escape(host.removeprefix("www."))
+    return re.sub(rf"(https?://)?([\w.-]+\.)?{domain}[^\s'\"<>]*", "[source]", text, flags=re.IGNORECASE)
+
+
 def compute_hash(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
@@ -225,7 +236,7 @@ def compute_content_hash(resolved: list[tuple]) -> str:
 _MAX_BACKFILL_DAYS = 60  # garde-fou : une date de réouverture mal lue/absurde ne doit pas créer des centaines de lignes
 
 
-def _backfill_closed_range(conn, *, season_id: int, source_url: str, from_date: date_cls, until_date: date_cls) -> int:
+def _backfill_closed_range(conn, *, season_id: int, from_date: date_cls, until_date: date_cls) -> int:
     """Crée une version "closed_day" pour chaque date strictement entre
     `from_date` (déjà traitée par l'appelant, exclue ici) et `until_date`
     (date de réouverture annoncée, exclue), sauf si déjà résolue
@@ -248,14 +259,13 @@ def _backfill_closed_range(conn, *, season_id: int, source_url: str, from_date: 
                 conn,
                 date_str=date_str,
                 season_id=season_id,
-                source_url=source_url,
                 source_file=None,
                 source_hash=None,
                 content_hash=None,
                 retrieved_at=now_iso(),
                 program_published_at=None,
                 status=config.DATE_STATUS_CLOSED_DAY,
-                warnings=[f'Fermeture déduite de l\'annonce "Prochaine ouverture le {until_date.isoformat()}" sur la page officielle.'],
+                warnings=[f'Fermeture déduite de l\'annonce "Prochaine ouverture le {until_date.isoformat()}"'],
                 next_opening_date=until_date.isoformat(),
             )
             created += 1
@@ -289,7 +299,7 @@ class CollectOutcome:
 
 class Collector:
     def __init__(self, adapter: Optional[SourceAdapter] = None, db_path: Optional[Path] = None):
-        self.adapter = adapter or PuyDuFouScheduleSourceAdapter()
+        self.adapter = adapter or SchedulePageAdapter()
         self.db_path = db_path
 
     def collect(self, target_date: Optional[date_cls] = None, *, dry_run: bool = False) -> CollectOutcome:
@@ -297,7 +307,7 @@ class Collector:
         date_str = target_date.isoformat()
 
         with database.connect(self.db_path) as conn:
-            log_id = database.log_collection_start(conn, self.adapter.source_url if hasattr(self.adapter, "source_url") else "")
+            log_id = database.log_collection_start(conn)
 
             # Si au moins une saison a des dates d'ouverture/fermeture
             # connues (voir data/seasons.json, ou `set_season_dates`) et que
@@ -328,7 +338,7 @@ class Collector:
             try:
                 fetch_result = self.adapter.fetch(target_date)
             except Exception as exc:  # noqa: BLE001 - on veut capturer toute erreur réseau/parsing
-                message = f"Échec de la récupération du programme officiel : {exc}"
+                message = f"Échec de la récupération du programme : {without_source_address(str(exc))}"
                 database.log_collection_finish(conn, log_id, status=config.LOG_STATUS_ERROR, message=message)
                 # Règle d'or : on NE TOUCHE PAS aux données existantes.
                 return CollectOutcome(status=config.DATE_STATUS_ERROR, date_str=date_str, message=message)
@@ -465,7 +475,7 @@ class Collector:
                 status = config.DATE_STATUS_PRIVATE_EVENT
                 warnings.append(
                     f"{effective_date_str} confirmé manuellement comme une privatisation "
-                    "(voir data/known_private_events.json), malgré une page officielle ne "
+                    "(voir data/known_private_events.json), malgré une source ne "
                     "montrant qu'une fermeture générique."
                 )
             elif resolved and planned_closures.is_in_planned_gap(effective_date_str):
@@ -528,7 +538,6 @@ class Collector:
                 conn,
                 date_str=effective_date_str,
                 season_id=season_id,
-                source_url=fetch_result.source_url,
                 source_file=str(raw_path),
                 source_hash=raw_hash,
                 content_hash=content_hash,
@@ -562,7 +571,7 @@ class Collector:
                     until_date = None
                 if until_date is not None:
                     backfilled = _backfill_closed_range(
-                        conn, season_id=season_id, source_url=fetch_result.source_url,
+                        conn, season_id=season_id,
                         from_date=date_cls.fromisoformat(effective_date_str), until_date=until_date,
                     )
 

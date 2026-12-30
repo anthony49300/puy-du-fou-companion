@@ -103,7 +103,6 @@ def _make_date_version(conn, date_str, source_hash, warnings=()):
         conn,
         date_str=date_str,
         season_id=season_id,
-        source_url="https://example.test/programme",
         source_file=None,
         source_hash=source_hash,
         retrieved_at=now_iso(),
@@ -139,7 +138,7 @@ def test_create_date_version_deactivates_previous_version(conn):
 def test_create_date_version_stores_next_opening_date(conn):
     season_id = database.get_or_create_season(conn, 2026)
     database.create_date_version(
-        conn, date_str="2026-09-29", season_id=season_id, source_url="https://example.test",
+        conn, date_str="2026-09-29", season_id=season_id,
         source_file=None, source_hash="hash", retrieved_at=now_iso(), program_published_at=None,
         status="closed_day", next_opening_date="2026-10-03",
     )
@@ -206,7 +205,7 @@ def test_get_representations_for_spectacle_only_active_dates(conn):
 
 
 def test_collection_logs_lifecycle(conn):
-    log_id = database.log_collection_start(conn, "https://example.test")
+    log_id = database.log_collection_start(conn)
     conn.commit()
     database.log_collection_finish(conn, log_id, status="success", message="ok")
     logs = database.list_collection_logs(conn)
