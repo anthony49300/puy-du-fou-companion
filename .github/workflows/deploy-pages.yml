@@ -15,6 +15,7 @@ on:
     paths:
       - "site/**"
       - "data/json/**"
+      - "scripts/build_site.js"
 
 permissions:
   contents: read
@@ -36,33 +37,10 @@ jobs:
         env:
           CHECKED_AT: ${{ inputs.checked_at }}
         run: |
-          mkdir -p _site
-          # On reproduit la même structure relative que dans le dépôt
-          # (site/ et data/json/ côte à côte) pour que les chemins relatifs
-          # utilisés par le frontend (ex: ../data/json/today.json) fonctionnent
-          # à l'identique en local et une fois déployés.
-          cp -r site _site/site
-          mkdir -p _site/data
-          cp -r data/json _site/data/json
+          node scripts/build_site.js _site
           if [ -n "$CHECKED_AT" ]; then
             jq -n --arg t "$CHECKED_AT" '{last_checked_at: $t}' > _site/data/json/meta.json
           fi
-
-          # Redirection depuis la racine du site déployé vers site/index.html,
-          # pour que l'URL de la Page GitHub ouvre directement l'application.
-          cat > _site/index.html <<'EOF'
-          <!doctype html>
-          <html lang="fr">
-            <head>
-              <meta charset="utf-8" />
-              <meta http-equiv="refresh" content="0; url=site/index.html" />
-              <title>Puy du Fou — Programmes</title>
-            </head>
-            <body>
-              <p>Redirection vers <a href="site/index.html">le site</a>…</p>
-            </body>
-          </html>
-          EOF
 
       - name: Configurer GitHub Pages
         uses: actions/configure-pages@v5

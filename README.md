@@ -539,9 +539,9 @@ Deux workflows dans `.github/workflows/` :
   prise en compte quand cette date entre dans la fenêtre.
 - **`deploy-pages.yml`** : déclenché par le workflow précédent (ou
   manuellement, ou par un push sur `master` touchant `site/**`/`data/json/**`). Il
-  reconstitue un dossier `_site/` qui reproduit la structure relative du
-  dépôt (`site/` + `data/json/` côte à côte, avec une redirection
-  `_site/index.html` vers `site/index.html`), puis publie sur GitHub Pages
+  prépare un dossier `_site/` avec `scripts/build_site.js` (contenu de `site/`
+  à la racine, `data/json/`, et des redirections depuis les anciennes adresses
+  en `/site/`), puis publie sur GitHub Pages
   via les actions officielles `actions/upload-pages-artifact` et
   `actions/deploy-pages`.
 
