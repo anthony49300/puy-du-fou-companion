@@ -551,13 +551,9 @@ date).
 
 ### Configuration de la collecte
 
-Deux secrets de dépôt (Settings → Secrets and variables → Actions) :
-
-- **`COLLECTOR_SOURCE_URL`** (obligatoire) : adresse de la page collectée ;
-- **`COLLECTOR_PROXY_URL`** (facultatif) : proxy, `http://user:pass@host:port`.
-
-En local, définissez les variables d'environnement du même nom. Aucune des deux
-ne doit apparaître dans le dépôt ; les journaux et la base ne les gardent pas.
+Secret de dépôt **`COLLECTOR_SOURCE_URL`** (Settings → Secrets and variables →
+Actions) : adresse de la page collectée. En local, définissez la variable
+d'environnement du même nom. Elle ne doit pas apparaître dans le dépôt.
 
 ## GitHub Pages
 

@@ -91,7 +91,7 @@ def test_collect_daily_catches_up_today_when_unknown(fake_collector):
 def test_collect_daily_no_network_call_when_all_three_already_known(fake_collector):
     """Cas normal en pratique (run de filet de sécurité le matin, alors que
     les runs précédents ont déjà tout collecté) : aucun appel réseau, donc
-    aucune consommation inutile du proxy."""
+    aucune requête inutile."""
     with database.connect() as conn:
         _seed_date(conn, TODAY.isoformat())
         _seed_date(conn, TOMORROW.isoformat())

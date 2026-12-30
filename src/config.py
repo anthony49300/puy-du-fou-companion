@@ -117,14 +117,10 @@ HTTP_EXTRA_HEADERS = {
     "Referer": SCHEDULE_PAGE_URL.rpartition("/")[0],
 }
 
-# Proxy (optionnel), au format "http://user:pass@host:port" : toujours fourni
-# par l'environnement (secret COLLECTOR_PROXY_URL), jamais dans le dépôt.
 HTTP_PROXY_URL = os.environ.get("COLLECTOR_PROXY_URL") or None
 
-# Nombre de tentatives en cas d'erreur transitoire (403/429/5xx, timeout...)
-# avant d'abandonner la collecte, avec un backoff exponentiel entre chaque
-# essai. Certains blocages anti-bot sont ponctuels (limite de débit, run
-# de vérification) et se résorbent après un court délai.
+# Nombre de tentatives en cas d'erreur transitoire avant d'abandonner la
+# collecte, avec un délai croissant entre chaque essai.
 HTTP_MAX_ATTEMPTS = 3
 HTTP_RETRY_BACKOFF_SECONDS = 5
 

@@ -159,9 +159,7 @@ def clear_schedule_fetch_cache() -> None:
 def _get_with_retry(client, url: str):
     """GET avec quelques tentatives en cas d'erreur transitoire.
 
-    Certains blocages anti-bot (403/429) ou erreurs serveur (5xx) sont
-    ponctuels et se résorbent après un court délai. On retente donc
-    plusieurs fois avec un backoff exponentiel avant d'abandonner, et on
+    On retente plusieurs fois avec un délai croissant avant d'abandonner, et on
     enrichit le message d'erreur final avec des indices de diagnostic
     (statut, en-têtes, début du corps de la réponse) pour
     faciliter l'investigation sans avoir à reproduire l'appel.
@@ -179,10 +177,7 @@ def _get_with_retry(client, url: str):
         except httpx.HTTPStatusError as exc:
             last_exc = exc
             status = exc.response.status_code
-            # Pas la peine de retenter une 404 ou autre erreur client
-            # définitive : seuls le rate-limiting (429), les blocages
-            # anti-bot ponctuels (403) et les erreurs serveur (5xx)
-            # justifient une nouvelle tentative.
+            # Pas la peine de retenter une erreur client définitive (404...).
             retriable = status == 429 or status == 403 or status >= 500
             if not retriable or attempt == config.HTTP_MAX_ATTEMPTS:
                 diag_headers = {
