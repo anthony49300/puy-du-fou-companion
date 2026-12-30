@@ -1,7 +1,7 @@
 """Tests du module src.schedule_json_parser (analyse de la page "programme
 du jour" -> représentations), miroir de tests/test_parser.py pour la
 source JSON structurée qui a remplacé le PDF par défaut (voir
-src/collector.py, PuyDuFouScheduleSourceAdapter).
+src/collector.py, SchedulePageAdapter).
 """
 from src import config, schedule_json_parser
 from tests.fixtures import HTML_WITHOUT_SETTINGS_JSON, SAMPLE_SCHEDULE_HTML, build_schedule_html

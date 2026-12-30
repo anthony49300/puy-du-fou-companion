@@ -254,7 +254,7 @@ def spectacle_start_durations(conn: sqlite3.Connection, slug: str, valid_dates: 
     filtrage ici d'une façon qui pourrait diverger.
 
     Sert à reconstruire une fin plausible pour un horaire du "programme
-    probable" (voir site/js/schedule-stats.js) : la source officielle ne
+    probable" (voir site/js/schedule-stats.js) : la source ne
     donne qu'un début pour la plupart des spectacles ponctuels.
     """
     spectacle = database.get_spectacle_by_slug(conn, slug)

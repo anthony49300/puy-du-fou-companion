@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from urllib.parse import urljoin
 
 # ---------------------------------------------------------------------------
 # Chemins
@@ -37,8 +38,8 @@ SEASONS_CONFIG_PATH = DATA_DIR / "seasons.json"
 # privatisation plutôt qu'un jour ouvert normal (voir src/planned_closures.py).
 PLANNED_CLOSURES_PATH = DATA_DIR / "planned_closures.json"
 
-# Dates confirmées manuellement comme une privatisation alors que la page
-# officielle ne montre qu'une fermeture générique (aucune représentation
+# Dates confirmées manuellement comme une privatisation alors que la
+# source ne montre qu'une fermeture générique (aucune représentation
 # publiée) : ce cas est indiscernable d'un creux planifié normal par la
 # seule analyse de la source (voir src/planned_closures.py,
 # is_known_private_event). Éditable directement ici, même principe que
@@ -46,7 +47,7 @@ PLANNED_CLOSURES_PATH = DATA_DIR / "planned_closures.json"
 KNOWN_PRIVATE_EVENTS_PATH = DATA_DIR / "known_private_events.json"
 
 # Représentations saisies à la main (horaires vus sur une source que le
-# scraper ne lit pas — ex: l'application mobile officielle, qui liste
+# scraper ne lit pas — ex: l'application mobile, qui liste
 # certains spectacles éphémères absents de la page web "programme du jour").
 # Fusionnées par Collector.collect() avec ce qui est scrapé automatiquement
 # pour la même date. Voir src/collector.py, _load_manual_representations.
@@ -83,43 +84,25 @@ for _d in (DATA_DIR, JSON_DIR, HISTORY_JSON_DIR, RAW_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------------------
-# Source officielle
+# Source
 # ---------------------------------------------------------------------------
 
-# Page publique "programme du jour". Ne contient pas le programme en HTML
-# visible (l'onglet "Spectacles" est vide, rempli par du JavaScript) : mais
-# Drupal y embarque les données structurées du widget calendrier dans un
-# bloc <script data-drupal-selector="drupal-settings-json"> (clé
-# `timelineSchedule`), qu'on extrait directement plutôt que de
-# télécharger/parser un PDF (voir src/schedule_json_parser.py). Un seul
-# chargement de cette page couvre TOUJOURS aujourd'hui + demain +
-# après-demain (`timelineSchedule.dates_open`), donc une seule requête
-# réseau par collecte quotidienne (au lieu de deux téléchargements PDF
-# séparés) et un poids d'environ 16 Ko compressé contre ~1 Mo par PDF —
-# un gain important sur le volume transporté par le proxy résidentiel
-# (voir HTTP_PROXY_URL ci-dessous), qui reste nécessaire (le WAF bloque
-# tout le domaine, pas seulement l'ancienne URL de téléchargement PDF).
-SCHEDULE_PAGE_URL = "https://www.puydufou.com/france/fr/programme-du-jour"
+# Adresse de la page "programme du jour", fournie par l'environnement (secret
+# COLLECTOR_SOURCE_URL) : jamais écrite dans le dépôt, la base ou les exports.
+# La page embarque les données du calendrier (clé `timelineSchedule`, voir
+# src/schedule_json_parser.py) et couvre toujours aujourd'hui + demain +
+# après-demain : une seule requête par collecte.
+SCHEDULE_PAGE_URL = os.environ.get("COLLECTOR_SOURCE_URL", "").strip()
 
 # --- Ancienne source (PDF), conservée pour référence/repli mais plus ---
-# --- utilisée par défaut (voir PuyDuFouScheduleSourceAdapter dans -------
+# --- utilisée par défaut (voir SchedulePageAdapter dans -------
 # --- collector.py, adapter par défaut de Collector). --------------------
 
-# Page qui déclenche le téléchargement du programme du jour. Le site peut
-# répondre directement avec un PDF, ou avec une page HTML intermédiaire
-# contenant un lien vers le PDF réel : le SourceAdapter (voir collector.py)
-# gère les deux cas pour rester robuste à un changement de comportement du
-# site officiel.
-SOURCE_URL = "https://www.puydufou.com/france/fr/program-day/download-today"
-
-# Le site publie aussi le programme du lendemain (disponible dès 17h30 la
-# veille). Une seule collecte quotidienne suffit donc pour couvrir les deux
-# jours (aujourd'hui + demain) en récupérant les deux PDF l'un après
-# l'autre, plutôt que de dépendre d'un déclenchement matinal fiable — les
-# workflows planifiés GitHub Actions peuvent être retardés de plusieurs
-# heures (limite de la plateforme, pas de notre côté), donc collecter
-# "demain" la veille au soir est plus robuste que d'attendre le matin même.
-SOURCE_URL_TOMORROW = "https://www.puydufou.com/france/fr/program-day/download-tomorrow"
+# Téléchargement du programme du jour et du lendemain, adresses déduites de la
+# précédente. La réponse est soit le PDF, soit une page contenant un lien vers
+# lui : PdfAdapter gère les deux cas.
+SOURCE_URL = urljoin(SCHEDULE_PAGE_URL, "program-day/download-today") if SCHEDULE_PAGE_URL else ""
+SOURCE_URL_TOMORROW = urljoin(SCHEDULE_PAGE_URL, "program-day/download-tomorrow") if SCHEDULE_PAGE_URL else ""
 
 HTTP_TIMEOUT_SECONDS = 30
 HTTP_USER_AGENT = (
@@ -127,26 +110,15 @@ HTTP_USER_AGENT = (
     "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 )
 
-# En-têtes additionnels envoyés avec chaque requête vers la source officielle.
-# Certains WAF/anti-bot (Cloudflare, Akamai...) se basent aussi sur l'absence
-# d'en-têtes "normaux" de navigateur (Accept, Accept-Language...) pour
-# distinguer un script d'un navigateur réel, en plus du User-Agent.
+# En-têtes additionnels envoyés avec chaque requête vers la source.
 HTTP_EXTRA_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
-    "Referer": "https://www.puydufou.com/france/fr",
+    "Referer": SCHEDULE_PAGE_URL.rpartition("/")[0],
 }
 
-# Proxy résidentiel (optionnel). Le WAF (CloudFront + AWS WAF) du site
-# officiel bloque systématiquement toute IP d'hébergeur/datacenter, quel
-# que soit le fournisseur, le pays ou la page visée (constaté sur les
-# runners GitHub-hébergés, plusieurs IP de VPS OVH, et même en imitant
-# l'empreinte TLS d'un vrai navigateur) : seule une IP résidentielle passe.
-# Format attendu : "http://user:pass@host:port" (voir README/docs pour le
-# fournisseur utilisé). Toujours fourni via variable d'environnement/secret
-# CI — jamais en clair dans le code ou committé dans le dépôt.
-# Non défini = aucun proxy utilisé (cas normal en local, où l'IP réelle du
-# poste n'est pas bloquée).
+# Proxy (optionnel), au format "http://user:pass@host:port" : toujours fourni
+# par l'environnement (secret COLLECTOR_PROXY_URL), jamais dans le dépôt.
 HTTP_PROXY_URL = os.environ.get("COLLECTOR_PROXY_URL") or None
 
 # Nombre de tentatives en cas d'erreur transitoire (403/429/5xx, timeout...)
@@ -163,10 +135,7 @@ HTTP_RETRY_BACKOFF_SECONDS = 5
 # faisant autorité : le reste du code (normalizer, exporter, frontend)
 # doit s'y référer plutôt que de coder des catégories en dur.
 #
-# Ces 3 catégories (+ "autre" en repli) sont les seules utilisées par le
-# site officiel (vérifié sur la page de chaque spectacle) : pas de "Grand
-# spectacle" ni d'"Animation" côté Puy du Fou, ce sont des catégories
-# maison qu'on avait inventées — retirées pour rester fidèle à la source.
+# Ces 3 catégories (+ "autre" en repli) sont celles de la source.
 CATEGORIES: dict[str, str] = {
     "spectacle": "Spectacle",
     "spectacle_nocturne": "Spectacle nocturne",

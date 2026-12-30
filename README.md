@@ -55,7 +55,7 @@ document n'est pas historisé nulle part de façon publique : ce projet vise
 7. **Automatiser** tout ça quotidiennement via GitHub Actions, avec
    déploiement sur GitHub Pages.
 
-Le tout en restant robuste : si la source officielle est indisponible ou
+Le tout en restant robuste : si la source est indisponible ou
 change de mise en page, le projet ne doit **jamais** remplacer des données
 fiables par du vide, et doit rendre l'échec visible (logs + statut affiché
 sur le site).
@@ -147,11 +147,11 @@ puy-du-fou-companion/
 ### Principes de conception
 
 - **`SourceAdapter`** (`src/collector.py`) isole la façon de récupérer le
-  programme officiel. Si le site change (nouvelle URL, nouveau format), on
+  programme. Si la source change (nouvelle adresse, nouveau format), on
   adapte cette seule classe. Deux implémentations existent :
-  `PuyDuFouScheduleSourceAdapter` (par défaut) récupère la page "programme
+  `SchedulePageAdapter` (par défaut) récupère la page "programme
   du jour" et en extrait les données JSON déjà structurées qu'elle embarque
-  (voir `src/schedule_json_parser.py`) ; `PuyDuFouSourceAdapter` (ancien,
+  (voir `src/schedule_json_parser.py`) ; `PdfAdapter` (ancien,
   conservé pour repli) télécharge et parse le PDF (voir `src/pdf_parser.py`).
   La source JSON couvre toujours 3 jours (aujourd'hui/demain/après-demain)
   en une seule requête d'environ 16 Ko compressés, contre deux
@@ -241,7 +241,7 @@ toujours la sortie de la commande et les `warnings` du JSON exporté.
 
 ## Saisir des horaires
 
-Pour les spectacles absents de la page officielle (ceux que seule
+Pour les spectacles absents de la source (ceux que seule
 l'application mobile affiche), depuis un téléphone :
 **[ouvrir le formulaire](https://github.com/anthony49300/puy-du-fou-companion/issues/new?template=horaires.yml)**.
 
@@ -353,7 +353,7 @@ Le module `src/statistics.py` couvre :
 
 Au-delà du programme officiel du jour, le site montre **quand un spectacle
 joue habituellement** et peut **estimer un programme probable** pour une
-date que le site officiel n'a pas encore publiée (la fenêtre officielle ne
+date pas encore publiée (la fenêtre publiée ne
 couvre qu'aujourd'hui/demain/après-demain, voir "Limites connues").
 
 **Données (Python)**
@@ -549,37 +549,15 @@ Lancer la collecte manuellement depuis GitHub : onglet **Actions** →
 *Mise à jour quotidienne du programme* → **Run workflow** (avec ou sans
 date).
 
-### Proxy résidentiel requis pour la collecte
+### Configuration de la collecte
 
-Le site officiel bloque (403, WAF CloudFront + AWS WAF) systématiquement
-toute requête venant d'une IP d'hébergeur/datacenter — constaté sur les
-runners GitHub-hébergés et sur plusieurs VPS (différents fournisseurs,
-différentes IP, y compris en imitant l'empreinte TLS d'un vrai navigateur).
-C'est un blocage au niveau du DOMAINE entier, pas d'une URL en particulier :
-passer de la source PDF à la source JSON (voir ci-dessus) ne change donc
-rien à ce besoin. Seule une IP résidentielle passe. La collecte passe donc
-par un **proxy résidentiel** :
+Deux secrets de dépôt (Settings → Secrets and variables → Actions) :
 
-1. Créer un compte chez un fournisseur de proxy résidentiel légitime (ex.
-   [IPRoyal](https://iproyal.com/)) et souscrire un petit volume — le
-   volume consommé est minime (une page JSON d'environ 16 Ko compressés,
-   une fois par jour, soit moins d'1 Mo par mois).
-2. Récupérer l'URL de connexion au format `http://user:pass@host:port`
-   (le mot de passe peut inclure un suffixe de ciblage géographique, ex.
-   `..._country-fr`, selon le fournisseur).
-3. Créer le secret de dépôt **`COLLECTOR_PROXY_URL`** (Settings → Secrets
-   and variables → Actions → New repository secret) avec cette URL comme
-   valeur. Ne JAMAIS committer cette URL en clair dans le code.
+- **`COLLECTOR_SOURCE_URL`** (obligatoire) : adresse de la page collectée ;
+- **`COLLECTOR_PROXY_URL`** (facultatif) : proxy, `http://user:pass@host:port`.
 
-Sans ce secret configuré, `HTTP_PROXY_URL` (voir `src/config.py`) reste
-vide et le collecteur se connecte directement — ce qui échouera (403)
-depuis un runner GitHub-hébergé. En local, sur un poste avec une IP
-résidentielle, aucun proxy n'est nécessaire (voir "Lancer une collecte"
-plus haut).
-
-Historique des pistes explorées (runner auto-hébergé, IPv6, empreinte
-TLS...) et pourquoi elles ne suffisaient pas : voir
-[`docs/self-hosted-runner.md`](docs/self-hosted-runner.md).
+En local, définissez les variables d'environnement du même nom. Aucune des deux
+ne doit apparaître dans le dépôt ; les journaux et la base ne les gardent pas.
 
 ## GitHub Pages
 
@@ -647,7 +625,7 @@ Le passage d'une saison à l'autre se prépare **avant** la fermeture, pour que
 le site annonce la réouverture dès le lendemain du dernier jour :
 
 1. `data/seasons.json` : ajouter l'année avec `start_date` et `end_date`
-   (calendrier de puydufou.com). `end_date` peut tomber en janvier suivant.
+   (calendrier du parc). `end_date` peut tomber en janvier suivant.
 2. `data/planned_closures.json` : le creux d'automne, entre la fin de la
    saison principale et l'ouverture de Noël.
 3. `data/calendar.json` : vacances scolaires zone B
@@ -681,11 +659,11 @@ modifiez la ligne correspondante dans la table `seasons` ou étendez
 ## Adapter le parser si le site change
 
 Le parser est volontairement découpé pour limiter l'impact d'un changement
-côté site officiel :
+côté source :
 
 1. **Le site change de méthode de diffusion** (nouvelle URL, page
    différente) → adaptez uniquement `fetch()` de l'adapter concerné
-   (`PuyDuFouScheduleSourceAdapter` ou `PuyDuFouSourceAdapter`, dans
+   (`SchedulePageAdapter` ou `PdfAdapter`, dans
    `src/collector.py`). La classe abstraite `SourceAdapter` garantit que le
    reste du pipeline n'a pas à changer.
 2. **La structure `drupal-settings-json`/`timelineSchedule` change** (le
@@ -697,7 +675,7 @@ côté site officiel :
 3. **Retour au PDF nécessaire** (ex: la source JSON disparaît) →
    `extract_text_from_pdf` (dans `src/pdf_parser.py`) essaie déjà plusieurs
    stratégies d'extraction (texte simple, puis blocs positionnés triés) et
-   garde la meilleure ; passez `Collector(adapter=PuyDuFouSourceAdapter())`
+   garde la meilleure ; passez `Collector(adapter=PdfAdapter())`
    pour la réactiver. Le format des horaires/mentions se règle via les
    regex et listes de mots-clés en tête de `src/pdf_parser.py` (`TIME_RE`,
    `CONTINUOUS_KEYWORDS`, `COMPLET_KEYWORDS`, etc.) — **le parser ne doit

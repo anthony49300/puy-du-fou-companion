@@ -30,7 +30,7 @@ SAMPLE_TIMELINE_SCHEDULE = {
     # reconnaît) mais absentes de `events` (respectivement : clé absente,
     # et clé présente mais vide) : les deux variantes possibles d'une
     # fermeture ponctuelle EN saison (constatée par l'utilisateur comme
-    # "Le Puy du Fou est fermé" sur la page officielle), à distinguer
+    # "Le Puy du Fou est fermé" sur la source), à distinguer
     # d'une date simplement hors de la fenêtre de 3 jours (absente de
     # dates_open, voir tests correspondants).
     "dates_open": ["2026-08-26", "2026-08-27", "2026-08-28", "2026-08-29"],

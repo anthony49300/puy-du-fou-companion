@@ -38,7 +38,6 @@ def _add_day(conn, date_str, *, status="ok"):
         conn,
         date_str=date_str,
         season_id=season_id,
-        source_url="https://example.test",
         source_file=None,
         source_hash=f"hash-{date_str}",
         retrieved_at=now_iso(),
@@ -93,7 +92,7 @@ def test_export_history_exposes_next_opening_for_a_closed_day(conn, tmp_path, mo
     monkeypatch.setattr(config, "HISTORY_JSON_DIR", tmp_path / "history")
     season_id = database.get_or_create_season(conn, 2026)
     database.create_date_version(
-        conn, date_str="2026-09-30", season_id=season_id, source_url="https://example.test",
+        conn, date_str="2026-09-30", season_id=season_id,
         source_file=None, source_hash="hash", retrieved_at=now_iso(), program_published_at=None,
         status=config.DATE_STATUS_CLOSED_DAY, next_opening_date="2026-10-03",
     )
@@ -125,7 +124,7 @@ def test_export_today_passes_through_closed_day_status(conn, tmp_path, monkeypat
     monkeypatch.setattr(config, "TODAY_JSON", tmp_path / "today.json")
     season_id = database.get_or_create_season(conn, 2026)
     database.create_date_version(
-        conn, date_str="2026-08-28", season_id=season_id, source_url="https://example.test",
+        conn, date_str="2026-08-28", season_id=season_id,
         source_file=None, source_hash="hash-closed", retrieved_at=now_iso(),
         program_published_at=None, status=config.DATE_STATUS_CLOSED_DAY,
         warnings=["Le Puy du Fou est fermé le 2026-08-28."],
@@ -148,7 +147,7 @@ def test_export_today_exposes_next_opening_for_a_directly_known_closed_day(conn,
     monkeypatch.setattr(config, "TODAY_JSON", tmp_path / "today.json")
     season_id = database.get_or_create_season(conn, 2026)
     database.create_date_version(
-        conn, date_str="2026-09-29", season_id=season_id, source_url="https://example.test",
+        conn, date_str="2026-09-29", season_id=season_id,
         source_file=None, source_hash="hash-closed", retrieved_at=now_iso(),
         program_published_at=None, status=config.DATE_STATUS_CLOSED_DAY,
         warnings=["Le Puy du Fou est fermé le 2026-09-29."],
@@ -320,7 +319,7 @@ def test_export_season_recap_counts_closed_days(conn, tmp_path, monkeypatch):
     _add_day(conn, "2026-08-26")
     season_id = database.get_or_create_season(conn, 2026)
     database.create_date_version(
-        conn, date_str="2026-08-27", season_id=season_id, source_url="https://example.test",
+        conn, date_str="2026-08-27", season_id=season_id,
         source_file=None, source_hash="hash-closed", retrieved_at=now_iso(), program_published_at=None,
         status=config.DATE_STATUS_CLOSED_DAY,
     )
@@ -522,7 +521,7 @@ def test_export_schedule_index_uses_ranges_for_continuous_shows(conn, tmp_path, 
     monkeypatch.setattr(config, "HISTORY_JSON_DIR", tmp_path / "history")
     season_id = database.get_or_create_season(conn, 2026)
     date_id, _ = database.create_date_version(
-        conn, date_str="2026-08-26", season_id=season_id, source_url="https://example.test",
+        conn, date_str="2026-08-26", season_id=season_id,
         source_file=None, source_hash="hash", retrieved_at=now_iso(), program_published_at=None, status="ok",
     )
     spectacle_id = database.get_or_create_spectacle(
@@ -573,7 +572,7 @@ def test_export_schedule_index_never_predicts_an_ephemeral_show_outside_its_peri
     try:
         season_id = database.get_or_create_season(conn, 2026)
         date_id, _ = database.create_date_version(
-            conn, date_str="2026-08-26", season_id=season_id, source_url="https://example.test",
+            conn, date_str="2026-08-26", season_id=season_id,
             source_file=None, source_hash="hash", retrieved_at=now_iso(), program_published_at=None, status="ok",
         )
         spectacle_id = database.get_or_create_spectacle(
@@ -664,7 +663,7 @@ def test_export_spectacles_history_file_carries_durations(conn, tmp_path, monkey
     monkeypatch.setattr(config, "HISTORY_JSON_DIR", tmp_path / "history")
     season_id = database.get_or_create_season(conn, 2026)
     date_id, _ = database.create_date_version(
-        conn, date_str="2026-08-26", season_id=season_id, source_url="https://example.test",
+        conn, date_str="2026-08-26", season_id=season_id,
         source_file=None, source_hash="hash", retrieved_at=now_iso(), program_published_at=None, status="ok",
     )
     spectacle_id = database.get_or_create_spectacle(
@@ -697,7 +696,7 @@ def test_former_names_are_exposed_and_resolved(tmp_path, monkeypatch):
 
 
 def _log(conn, status, finished_at):
-    log_id = database.log_collection_start(conn, "https://example.test")
+    log_id = database.log_collection_start(conn)
     conn.execute(
         "UPDATE collection_logs SET finished_at = ?, status = ? WHERE id = ?", (finished_at, status, log_id)
     )

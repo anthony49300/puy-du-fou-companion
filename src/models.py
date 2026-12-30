@@ -39,7 +39,6 @@ class DateEntry:
     id: Optional[int]
     date: str  # ISO "YYYY-MM-DD"
     season_id: int
-    source_url: str
     source_file: Optional[str]
     source_hash: Optional[str]  # hash des octets bruts du PDF (audit)
     retrieved_at: str
@@ -81,7 +80,6 @@ class CollectionLog:
     finished_at: Optional[str]
     status: str
     message: str
-    source_url: str
 
 
 @dataclass

@@ -36,16 +36,17 @@ concurrency:
 
 jobs:
   collect:
-    # Runner GitHub hébergé classique. Le site officiel bloque (403, WAF
-    # CloudFront + AWS WAF) systématiquement toute IP d'hébergeur/datacenter,
-    # quel que soit le fournisseur ou le pays (constaté sur les runners
-    # GitHub-hébergés ET sur plusieurs VPS OVH avec IP différentes) : seule
-    # une IP résidentielle passe. La collecte passe donc par un proxy
-    # résidentiel (secret COLLECTOR_PROXY_URL, voir l'étape de collecte
-    # ci-dessous) plutôt que par un runner auto-hébergé — ce qui permet de
-    # revenir à un runner GitHub standard, plus simple à maintenir.
     runs-on: ubuntu-latest
     steps:
+      - name: Vérifier la configuration
+        env:
+          COLLECTOR_SOURCE_URL: ${{ secrets.COLLECTOR_SOURCE_URL }}
+        run: |
+          if [ -z "$COLLECTOR_SOURCE_URL" ]; then
+            echo "::error::Secret COLLECTOR_SOURCE_URL absent."
+            exit 1
+          fi
+
       - name: Checkout du dépôt
         uses: actions/checkout@v4
         with:
@@ -70,6 +71,7 @@ jobs:
         id: collect
         if: github.event.inputs.date != ''
         env:
+          COLLECTOR_SOURCE_URL: ${{ secrets.COLLECTOR_SOURCE_URL }}
           COLLECTOR_PROXY_URL: ${{ secrets.COLLECTOR_PROXY_URL }}
         run: python -m src.main collect --date "${{ github.event.inputs.date }}" --source "${{ github.event.inputs.source || 'json' }}"
 
@@ -78,6 +80,7 @@ jobs:
         if: github.event.inputs.date == ''
         continue-on-error: true  # une des deux sous-collectes peut échouer sans bloquer export/commit
         env:
+          COLLECTOR_SOURCE_URL: ${{ secrets.COLLECTOR_SOURCE_URL }}
           COLLECTOR_PROXY_URL: ${{ secrets.COLLECTOR_PROXY_URL }}
         run: python -m src.main collect-daily
 

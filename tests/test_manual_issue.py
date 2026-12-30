@@ -168,7 +168,7 @@ def test_usual_duration_prefers_the_database_then_manual_entries(tmp_path):
     with database.connect(db) as conn:
         season_id = database.get_or_create_season(conn, 2026)
         date_id, _ = database.create_date_version(
-            conn, date_str="2026-12-20", season_id=season_id, source_url="x", source_file=None, source_hash=None,
+            conn, date_str="2026-12-20", season_id=season_id, source_file=None, source_hash=None,
             content_hash=None, retrieved_at="2026-12-20T08:00:00", program_published_at=None,
             status=config.DATE_STATUS_OK, warnings=[],
         )

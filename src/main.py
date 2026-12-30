@@ -19,7 +19,7 @@ from datetime import date as date_cls
 from datetime import timedelta
 
 from src import config, database, exporter, manual_representations, normalizer, season_config, statistics
-from src.collector import Collector, PuyDuFouSourceAdapter
+from src.collector import Collector, PdfAdapter
 from src.models import now_iso, today_paris
 
 
@@ -28,6 +28,10 @@ def _print_header(title: str) -> None:
 
 
 def cmd_collect(args: argparse.Namespace) -> int:
+    if not config.SCHEDULE_PAGE_URL:
+        print("Adresse de la source absente : définissez COLLECTOR_SOURCE_URL.")
+        return 2
+
     if args.tomorrow:
         # La page "programme du jour" publie toujours aujourd'hui + demain +
         # après-demain en un seul chargement (voir SCHEDULE_PAGE_URL /
@@ -41,20 +45,19 @@ def cmd_collect(args: argparse.Namespace) -> int:
         target_date = date_cls.fromisoformat(args.date) if args.date else today_paris()
 
     # --source pdf : repli explicite sur l'ancienne méthode (téléchargement
-    # + parsing du PDF officiel), conservée intacte et fonctionnelle pour le
+    # + parsing du PDF), conservée intacte et fonctionnelle pour le
     # jour où la source JSON deviendrait indisponible ou peu fiable — voir
-    # PuyDuFouSourceAdapter dans src/collector.py. `getattr` par prudence :
+    # PdfAdapter dans src/collector.py. `getattr` par prudence :
     # les appels internes (cmd_collect_daily) construisent leur propre
     # Namespace sans cet attribut, et doivent alors utiliser le défaut JSON.
     use_pdf = getattr(args, "source", "json") == "pdf"
     if use_pdf:
         source_url = config.SOURCE_URL_TOMORROW if args.tomorrow else config.SOURCE_URL
-        adapter = PuyDuFouSourceAdapter(source_url=source_url)
+        adapter = PdfAdapter(source_url=source_url)
     else:
-        adapter = None  # défaut : PuyDuFouScheduleSourceAdapter (voir Collector.__init__)
-        source_url = config.SCHEDULE_PAGE_URL
+        adapter = None  # défaut : SchedulePageAdapter (voir Collector.__init__)
 
-    print(f"Collecte du programme pour le {target_date.isoformat()} (source: {source_url})")
+    print(f"Collecte du programme pour le {target_date.isoformat()}")
     if args.dry_run:
         print("Mode --dry-run : aucune écriture en base ne sera effectuée.\n")
 
@@ -113,7 +116,6 @@ def _promote_unresolved_past_days_to_closed(conn, today: str) -> int:
             conn,
             date_str=row["date"],
             season_id=row["season_id"],
-            source_url=row["source_url"],
             source_file=None,
             source_hash=None,
             content_hash=None,
@@ -168,7 +170,7 @@ def cmd_collect_daily(args: argparse.Namespace) -> int:
     jours en un seul chargement (voir SCHEDULE_PAGE_URL /
     schedule_json_parser.py) : les couvrir tous les trois ne coûte donc
     jamais plus d'UNE requête réseau au total, même quand les trois sont
-    inconnus en même temps (le cache dans PuyDuFouScheduleSourceAdapter
+    inconnus en même temps (le cache dans SchedulePageAdapter
     évite de re-télécharger la même page pour chaque date). En régime
     stable, "aujourd'hui" et "demain" sont déjà connus (collectés
     respectivement avant-hier et hier), seul "après-demain" — le nouveau

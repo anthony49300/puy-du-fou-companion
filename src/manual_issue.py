@@ -30,7 +30,7 @@ MODE_REPLACE = "Remplacer"
 MODE_ADD = "Ajouter"
 
 MAX_DAYS_AHEAD = 365
-# La page officielle publie aujourd'hui, demain et après-demain.
+# La source publie aujourd'hui, demain et après-demain.
 COLLECT_WINDOW_DAYS = 2
 # Une fin avant le début n'est un passage de minuit que si la séance reste courte.
 MAX_OVERNIGHT_MINUTES = 180
@@ -109,7 +109,7 @@ def parse_date(text: str, today: date_cls) -> str:
         raise IssueError([f"La date {_quote(text)} n'existe pas."]) from None
     if value < today:
         raise IssueError([
-            f"Le {format_date(value.isoformat())} est passé : la page officielle ne publie plus ce jour, "
+            f"Le {format_date(value.isoformat())} est passé : la source ne publie plus ce jour, "
             "le recollecter effacerait son programme."
         ])
     if value > today + timedelta(days=MAX_DAYS_AHEAD):

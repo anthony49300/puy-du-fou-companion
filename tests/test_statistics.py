@@ -37,7 +37,6 @@ def _add_day(conn, date_str, entries, *, status="ok"):
         conn,
         date_str=date_str,
         season_id=season_id,
-        source_url="https://example.test",
         source_file=None,
         source_hash=f"hash-{date_str}",
         retrieved_at=now_iso(),
