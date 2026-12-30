@@ -2,9 +2,9 @@ name: Tests de fumée du site
 
 on:
   push:
-    paths: ["site/**", "tests/smoke/**", "package.json", "package-lock.json", ".github/workflows/test-smoke.yml"]
+    paths: ["site/**", "tests/smoke/**", "scripts/build_site.js", "package.json", "package-lock.json", ".github/workflows/test-smoke.yml"]
   pull_request:
-    paths: ["site/**", "tests/smoke/**", "package.json", "package-lock.json", ".github/workflows/test-smoke.yml"]
+    paths: ["site/**", "tests/smoke/**", "scripts/build_site.js", "package.json", "package-lock.json", ".github/workflows/test-smoke.yml"]
 
 permissions:
   contents: read

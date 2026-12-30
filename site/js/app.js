@@ -9,11 +9,11 @@
 
   /* ----------------------------------------------------------------------
    * 1. Emplacement des données
-   *    Centralisé ici : le site vit dans site/ et les JSON dans data/json/
-   *    (dossiers frères). Ne JAMAIS utiliser de chemin absolu ("/...")
+   *    Centralisé ici. Ne JAMAIS utiliser de chemin absolu ("/...")
    *    car le site est aussi déployé sous un sous-chemin GitHub Pages.
    * -------------------------------------------------------------------- */
-  const DATA_BASE = "../data/json/";
+  // En ligne, les données sont à côté des pages ; dans le dépôt, à côté de site/.
+  const DATA_BASE = /\/site\//.test(global.location ? global.location.pathname : "") ? "../data/json/" : "data/json/";
   const GITHUB_REPO_URL = "https://github.com/anthony49300/puy-du-fou-companion";
 
   /**

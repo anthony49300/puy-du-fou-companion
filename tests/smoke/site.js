@@ -1,9 +1,10 @@
-// Serves site/ with frozen data and a frozen clock: never live data.
+// Serves site/ as published (pages at the root) with frozen data and a frozen clock: never live data.
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
 const { AxeBuilder } = require("@axe-core/playwright");
 const base = require("@playwright/test");
+const { legacyPage } = require("../../scripts/build_site");
 
 const ROOT = path.join(__dirname, "..", "..");
 const FIXTURES = path.join(__dirname, "fixtures");
@@ -24,11 +25,10 @@ const DAYS = {
 };
 
 function resolveFile(url) {
-  const [, day, area, ...rest] = decodeURIComponent(new URL(url, "http://x").pathname).split("/");
+  const [, day, ...rest] = decodeURIComponent(new URL(url, "http://x").pathname).split("/");
   if (!DAYS[day] || rest.includes("..")) return null;
-  if (area === "site") return path.join(ROOT, "site", ...rest);
-  if (area !== "data" || rest.shift() !== "json") return null;
-  const name = rest.join("/");
+  if (rest[0] !== "data") return path.join(ROOT, "site", ...rest, rest[rest.length - 1] ? "" : "index.html");
+  const name = rest.slice(2).join("/");
   if ((DAYS[day].missing || []).includes(name)) return null;
   return DAYS[day].layers.map((l) => path.join(FIXTURES, l, name)).find((f) => fs.existsSync(f)) || null;
 }
@@ -36,6 +36,12 @@ function resolveFile(url) {
 const test = base.test.extend({
   origin: [async ({}, use) => {
     const server = http.createServer((req, res) => {
+      const legacy = /^\/[^/]+\/site\/([\w-]+\.html)?(\?|$)/.exec(req.url);
+      if (legacy) {
+        res.writeHead(200, { "Content-Type": TYPES[".html"] });
+        res.end(legacyPage(legacy[1] || "index.html"));
+        return;
+      }
       const file = resolveFile(req.url);
       fs.readFile(file || "", (err, content) => {
         res.writeHead(err ? 404 : 200, { "Content-Type": TYPES[path.extname(file || "")] || "text/plain", "Cache-Control": "no-store" });
@@ -71,7 +77,7 @@ const test = base.test.extend({
     await use(async (nextDay, target) => {
       if (day !== nextDay) await page.clock.setFixedTime(new Date(DAYS[nextDay].now));
       day = nextDay;
-      await page.goto(`${origin}/${day}/site/${target}`, { waitUntil: "networkidle" });
+      await page.goto(`${origin}/${day}/${target}`, { waitUntil: "networkidle" });
     });
   },
 });
