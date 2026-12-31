@@ -41,13 +41,6 @@ test("filterByPeriod counts calendar days, closed days included", () => {
   assert.deepStrictEqual(stats.filterByPeriod([], 30), []);
 });
 
-test("comparedYear: previous season, else the next one", () => {
-  const { comparedYear } = loadModule("statistiques.js");
-  assert.strictEqual(comparedYear([2027, 2026, 2025], 2027), 2026);
-  assert.strictEqual(comparedYear([2026, 2025], 2025), 2026);
-  assert.strictEqual(comparedYear([2026], 2026), null);
-});
-
 const INDEX = {
   spectacles: {
     a: { name: "Vikings", category: "spectacle", days: { "2026-05-01": "11:00,14:30", "2026-05-04": "11:00", "2026-05-05": "16:00" } },

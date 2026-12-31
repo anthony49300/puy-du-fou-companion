@@ -1,36 +1,32 @@
 /* =========================================================================
-   spectacles.js — logique de la page "Spectacles"
-   Liste + recherche + filtre catégorie + panneau détail avec mini-graphique
-   Chart.js (historique du nombre de représentations par jour).
+   spectacles.js — page "Spectacles" : la liste, puis la fiche d'un spectacle
+   (#slug) avec trois onglets. Sur téléphone la fiche remplace la liste, sur
+   ordinateur la liste reste à gauche.
    ========================================================================= */
 (function () {
   "use strict";
   var PDF = window.PDF;
+  var TABS = ["essentiel", "horaires", "saison"];
+  var TAB_LABELS = { essentiel: "L'essentiel", horaires: "Horaires", saison: "Saison" };
+  var PERIOD_LABELS = { all: "Toute la saison", holidays: "Vacances scolaires", school: "Hors vacances", custom: "Période personnalisée…" };
+  var MONTH_SHORT = ["Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."];
 
   var state = {
-    data: null,
-    query: "",
-    category: "",
-    sort: "name",
-    selectedSlug: null,
-    years: [],
-    year: null,
-    today: null, // today.json, null si indisponible
-    scheduleIndex: null, // jours joués par spectacle (saison en cours), null si absent
-    currentHistory: null, // historique du spectacle actuellement affiché (voir loadSpectacleHistory) — pour un redessin sans refetch (ex: pdf:themechange)
-    scheduleDayType: "all", // "all" | "weekday" | "weekend" — filtre "Horaires habituels"
-    schedulePeriod: "all", // "all" | "holidays" | "school" | "month:N" | "custom"
-    scheduleFrom: null, // bornes ISO de la période "custom" (null = début/fin de l'historique)
-    scheduleTo: null,
-    calendar: null, // résolu une fois (voir PDF.fetchCalendarOnce), null si absent
-    currentDurations: null, // durée habituelle par heure de début du spectacle affiché
-    otherSeasonCache: {}, // "slug:year" -> {year, history, durations} de la saison précédente (null pendant le chargement)
+    shows: [], // spectacles.json : toutes saisons, avec les périodes à venir
+    lists: {}, // année -> spectacles de cette saison
+    years: [], year: null,
+    today: null, scheduleIndex: null, calendar: null, // null si indisponible
+    query: "", category: "", sort: "name", listScroll: 0,
+    selectedSlug: null, tab: TABS[0],
+    histories: {}, // "année/slug" -> promesse de { year, history, durations }
+    current: null, other: null, // saison affichée et saison comparée
+    dayType: "all", period: "all", from: null, to: null, // onglet Horaires ; from/to : période "custom"
   };
 
-  var chartInstance = null;
+  function $(id) { return document.getElementById(id); }
 
   function filteredSpectacles() {
-    var list = (state.data.spectacles || []).filter(function (s) {
+    var list = (state.lists[state.year] || []).filter(function (s) {
       if (state.category && s.category !== state.category) return false;
       if (state.query && !PDF.matchesSearch(s.name, state.query) &&
         !(s.former_names || []).some(function (n) { return PDF.matchesSearch(n, state.query); })) return false;
@@ -100,36 +96,58 @@
       (next ? "prochaine à " + PDF.formatTimeFR(next) : "plus de séance à venir");
   }
 
-  // Out-of-run show: last day it played, or its next opening.
-  function outOfPeriodLine(s, daysPlayed, dateStr) {
-    var shortDate = function (d) { return d.slice(8, 10) + "/" + d.slice(5, 7); };
-    var last = (daysPlayed || []).filter(function (d) { return d <= dateStr; }).sort().pop();
-    if (last) return "Vu pour la dernière fois le " + shortDate(last);
-    var next = (s.active_periods || []).map(function (p) { return p.from; }).filter(function (d) { return d > dateStr; }).sort()[0];
-    return next ? "À partir du " + shortDate(next) : averageLine(s);
+  // Outside its run: last day it played and next opening, null when unknown.
+  function offSeasonDates(periods, daysPlayed, dateStr) {
+    return {
+      last: (daysPlayed || []).filter(function (d) { return d <= dateStr; }).sort().pop() || null,
+      next: (periods || []).map(function (p) { return p.from; }).filter(function (d) { return d > dateStr; }).sort()[0] || null,
+    };
   }
 
-  function infoLine(s) {
+  // The season files only hold that season's dates: the general list also knows the next ones.
+  function offSeason(slug) {
+    var show = state.shows.filter(function (s) { return s.slug === slug; })[0];
+    var today = PDF.isoDateToday();
+    if (!show || isInPeriod(show, today)) return null;
+    return offSeasonDates(show.active_periods, Object.keys(indexEntry(slug).days || {}), today);
+  }
+
+  function indexEntry(slug) {
+    return (state.scheduleIndex && state.scheduleIndex.spectacles && state.scheduleIndex.spectacles[slug]) || {};
+  }
+
+  function longDate(date, withYear) {
+    var text = PDF.parseISODate(date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: withYear ? "numeric" : undefined });
+    return text.replace(/^1 /, "1er ");
+  }
+
+  // "Retour le 27 mars", or "À partir du" for a show not played yet this season.
+  function offSeasonLabel(off) {
+    return off.next ? (off.last ? "Retour le " : "À partir du ") + longDate(off.next) : "Hors saison";
+  }
+
+  function infoLine(s, off) {
     if (!isCurrentSeason()) return averageLine(s);
-    var today = state.today.date;
-    if (!isInPeriod(s, today)) {
-      var entry = state.scheduleIndex && state.scheduleIndex.spectacles && state.scheduleIndex.spectacles[s.slug];
-      return outOfPeriodLine(s, entry && Object.keys(entry.days || {}), today);
-    }
+    if (off) return off.last ? "Dernière séance le " + longDate(off.last) : averageLine(s);
     if (state.today.status === "closed_day") return averageLine(s); // "0 séance" says nothing on a closed day
     var sp = (state.today.spectacles || []).filter(function (x) { return x.slug === s.slug; })[0];
-    var now = new Date();
-    return todayLine(sp && sp.representations, now.getHours() * 60 + now.getMinutes());
+    return todayLine(sp && sp.representations, nowMinutes());
   }
 
-  function renderCard(s, notes) {
+  function nowMinutes() {
+    var now = new Date();
+    return now.getHours() * 60 + now.getMinutes();
+  }
+
+  function renderCard(s, notes, off) {
     var selected = s.slug === state.selectedSlug;
     return (
       '<div class="card spectacle-card' + (selected ? " is-selected" : "") + '" data-slug="' + PDF.escapeHtml(s.slug) + '" tabindex="0" role="button" aria-pressed="' + selected + '">' +
       PDF.categoryBadgeHtml(s.category) +
       '<h3 class="spectacle-card-name">' + PDF.escapeHtml(s.name) + "</h3>" +
       formerNameMatchHtml(s) +
-      '<p class="spectacle-card-info">' + PDF.escapeHtml(infoLine(s)) + "</p>" +
+      (off ? '<span class="off-tag">' + PDF.icon("calendar") + offSeasonLabel(off) + "</span>" : "") +
+      '<p class="spectacle-card-info">' + PDF.escapeHtml(infoLine(s, off)) + "</p>" +
       (notes[s.slug] ? '<p class="spectacle-card-rating">' + PDF.ratings.summaryHtml(notes[s.slug]) + "</p>" : "") +
       "</div>"
     );
@@ -151,7 +169,7 @@
   }
 
   function renderGrid() {
-    var grid = document.getElementById("spectacles-grid");
+    var grid = $("spectacles-grid");
     var list = filteredSpectacles();
     if (list.length === 0) {
       grid.innerHTML =
@@ -160,695 +178,458 @@
       return;
     }
     var notes = PDF.ratings.notes(readCarnet());
-    var cards = function (items) { return '<div class="spectacle-grid">' + items.map(function (s) { return renderCard(s, notes); }).join("") + "</div>"; };
+    var group = function (title, extra, items) {
+      return items.length ? '<section class="spectacle-group' + extra + '"><h2>' + title + '</h2><div class="spectacle-grid">' +
+        items.map(function (x) { return renderCard(x.show, notes, x.off); }).join("") + "</div></section>" : "";
+    };
     if (isCurrentSeason()) {
-      var inPeriod = function (s) { return isInPeriod(s, state.today.date); };
-      var running = list.filter(inPeriod);
-      var out = list.filter(function (s) { return !inPeriod(s); });
+      var all = list.map(function (s) { return { show: s, off: offSeason(s.slug) }; });
       grid.innerHTML =
-        (running.length ? '<section class="spectacle-group"><h2>À l\'affiche</h2>' + cards(running) + "</section>" : "") +
-        (out.length ? '<section class="spectacle-group is-muted"><h2>Hors période</h2>' + cards(out) + "</section>" : "");
+        group("À l'affiche", "", all.filter(function (x) { return !x.off; })) +
+        group("Hors saison en ce moment", " is-off", all.filter(function (x) { return x.off; }));
     } else {
-      grid.innerHTML = cards(list);
+      grid.innerHTML = '<div class="spectacle-grid">' + list.map(function (s) { return renderCard(s, notes, null); }).join("") + "</div>";
     }
-    grid.querySelectorAll(".spectacle-card").forEach(function (card) {
-      card.addEventListener("click", function () {
-        selectSpectacle(card.getAttribute("data-slug"));
-      });
-      card.addEventListener("keydown", function (e) {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          selectSpectacle(card.getAttribute("data-slug"));
-        }
-      });
-    });
   }
 
-  // L'ancre reflète la sélection (lien partageable vers un spectacle précis)
-  // via replaceState plutôt qu'un simple location.hash = ... : ce dernier
-  // déclenche un saut natif du navigateur qui romprait le scroll "smooth"
-  // juste en dessous, et empilerait une entrée d'historique à chaque clic.
-  function selectSpectacle(slug) {
-    state.selectedSlug = slug;
-    renderGrid();
-    renderDetail();
-    history.replaceState(null, "", slug ? "#" + slug : location.pathname + location.search);
-    var panel = document.getElementById("detail-panel");
-    if (panel && !panel.hidden) {
-      panel.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }
+  /* ---------- Ouverture et fermeture de la fiche ---------- */
 
   function findSpectacle(slug) {
-    return (state.data.spectacles || []).find(function (s) { return s.slug === slug; });
+    return (state.lists[state.year] || []).find(function (s) { return s.slug === slug; });
   }
 
-  // Spectacle éphémère (Toussaint, Noël...) : badge avec sa plage de dates
-  // pour la saison affichée (voir active_periods, src/statistics.py).
-  // Permanent (aucune période configurée) : pas de badge.
+  function yearsOf(slug) {
+    return state.years.filter(function (y) { return (state.lists[y] || []).some(function (s) { return s.slug === slug; }); });
+  }
+
+  function cardOf(slug) {
+    return document.querySelector('.spectacle-card[data-slug="' + slug + '"]');
+  }
+
+  // slug null : retour à la liste.
+  function show(slug) {
+    var previous = state.selectedSlug;
+    if (slug && !previous) state.listScroll = window.scrollY;
+    if (slug !== previous) Object.assign(state, { tab: TABS[0], dayType: "all", period: "all", from: null, to: null });
+    state.selectedSlug = slug;
+    $("spectacles-page").classList.toggle("is-open", !!slug);
+    renderYearSelect();
+    renderGrid();
+    renderDetail();
+    if (slug) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      $("sheet-title").focus({ preventScroll: true });
+    } else if (previous) {
+      window.scrollTo({ top: state.listScroll, behavior: "instant" });
+      if (cardOf(previous)) cardOf(previous).focus({ preventScroll: true });
+    }
+  }
+
+  // L'ancre est le lien partageable. Depuis la liste, la fiche ajoute une étape
+  // à l'historique : le bouton Retour du téléphone ramène à la liste.
+  function openFromList(slug) {
+    if (slug === state.selectedSlug) return;
+    if (state.selectedSlug) history.replaceState(history.state, "", "#" + slug);
+    else history.pushState({ fromList: true }, "", "#" + slug);
+    show(slug);
+  }
+
+  function closeSheet() {
+    if (history.state && history.state.fromList) { history.back(); return; } // voir popstate
+    history.replaceState(null, "", location.pathname + location.search);
+    show(null);
+  }
+
+  // Un lien vers un spectacle absent de la saison affichée ouvre celle où il a joué.
+  function openFromHash() {
+    var slug = decodeURIComponent(location.hash.slice(1));
+    var years = slug ? yearsOf(slug) : [];
+    if (years.length && years.indexOf(state.year) === -1) state.year = years[0];
+    var target = years.length ? slug : null;
+    if (target !== state.selectedSlug) show(target);
+  }
+
+  /* ---------- Fiche ---------- */
+
+  // Spectacle éphémère (Toussaint, Noël...) : badge avec ses dates de la
+  // saison affichée. Permanent (aucune période configurée) : pas de badge.
   function activePeriodsBadgeHtml(periods) {
-    if (!periods || !periods.length) return "";
-    return periods.map(function (p) {
-      return (
-        '<span class="badge badge-default">' + PDF.icon("calendar") + " " +
-        PDF.escapeHtml(PDF.formatDateFR(p.from)) + " → " + PDF.escapeHtml(PDF.formatDateFR(p.to)) +
-        "</span>"
-      );
+    return (periods || []).map(function (p) {
+      return '<span class="badge badge-default">' + PDF.icon("calendar") + " " +
+        PDF.escapeHtml(PDF.formatDateFR(p.from)) + " → " + PDF.escapeHtml(PDF.formatDateFR(p.to)) + "</span>";
     }).join("");
   }
 
-  // data/json/history/{year}/spectacle-history/{slug}.json (ou
-  // data/json/spectacle-history/{slug}.json sans sélecteur d'année) : voir
-  // src/exporter.py:export_spectacles — l'historique détaillé (un point
-  // par jour) n'est plus embarqué dans la liste principale des spectacles,
-  // chargé seulement ici, à l'ouverture du panneau d'UN spectacle.
-  function spectacleHistoryPath(slug) {
-    return state.year
-      ? "history/" + state.year + "/spectacle-history/" + slug + ".json"
-      : "spectacle-history/" + slug + ".json";
+  function segmentedHtml(label, attr, options, current) {
+    return '<div class="segmented" role="group" aria-label="' + label + '">' + options.map(function (o) {
+      var on = o[0] === current;
+      return '<button type="button" class="segment' + (on ? " active" : "") + '" data-' + attr + '="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + "</button>";
+    }).join("") + "</div>";
   }
 
   function renderDetail() {
-    var panel = document.getElementById("detail-panel");
+    var panel = $("detail-panel");
     var s = state.selectedSlug ? findSpectacle(state.selectedSlug) : null;
-    state.currentHistory = null; // voir le listener pdf:themechange plus bas
+    panel.hidden = !s;
+    if (!s) { panel.innerHTML = ""; return; }
 
-    if (!s) {
-      panel.hidden = true;
-      panel.innerHTML = "";
-      if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
-      return;
-    }
-
-    panel.hidden = false;
-    var stats = s.stats || {};
+    var years = yearsOf(s.slug);
+    var loading = '<div class="skeleton" style="height:8rem;"></div>';
+    var tabPanel = function (name, title, html) {
+      return '<section id="tab-' + name + '" role="tabpanel" aria-labelledby="tab-btn-' + name + '"><h2 class="sr-only">' + title + "</h2>" + html + "</section>";
+    };
     panel.innerHTML =
-      '<div class="detail-panel-head">' +
-      "<div><h2>" + PDF.escapeHtml(s.name) + "</h2>" + PDF.categoryBadgeHtml(s.category) +
-      activePeriodsBadgeHtml(s.active_periods) + formerNamesHtml(s) + "</div>" +
-      '<button type="button" class="btn btn-outline" id="close-detail">' + PDF.icon("x") + "Fermer</button>" +
-      "</div>" +
-      '<div class="stat-grid">' +
-      '<div class="stat-tile"><div class="stat-label">Représentations totales</div><div class="stat-value">' + (stats.total_representations != null ? stats.total_representations : "—") + "</div></div>" +
-      '<div class="stat-tile"><div class="stat-label">Moyenne / jour</div><div class="stat-value">' + PDF.formatNumberFR(stats.avg_per_day) + "</div></div>" +
-      '<div class="stat-tile"><div class="stat-label">Jours présents</div><div class="stat-value">' + (stats.days_present != null ? stats.days_present : "—") + "</div></div>" +
-      '<div class="stat-tile"><div class="stat-label">Jours absents</div><div class="stat-value">' + (stats.days_absent != null ? stats.days_absent : "—") + "</div></div>" +
-      "</div>" +
-      '<section class="my-rating" aria-labelledby="my-rating-title"><h3 id="my-rating-title">Mon avis</h3>' +
-      '<p class="text-muted">Visible uniquement sur cet appareil.</p>' +
-      PDF.ratings.controlHtml(s.slug, s.name, PDF.ratings.get(readCarnet(), s.slug)) + "</section>" +
-      '<div id="spectacle-history-slot"><div class="empty-state"><div class="skeleton" style="height:14rem;"></div></div></div>';
-
-    var closeBtn = document.getElementById("close-detail");
-    if (closeBtn) closeBtn.addEventListener("click", function () { selectSpectacle(null); });
+      '<button type="button" class="link-button sheet-back" id="close-detail">' + PDF.icon("chevron-left") + "Tous les spectacles</button>" +
+      '<div class="sheet-head"><div><h1 id="sheet-title" tabindex="-1">' + PDF.escapeHtml(s.name) + "</h1>" +
+      PDF.categoryBadgeHtml(s.category) + " " + activePeriodsBadgeHtml(s.active_periods) + formerNamesHtml(s) + "</div>" +
+      '<div class="visit-tools">' + (years.length > 1
+        ? segmentedHtml("Saison", "year", years.map(function (y) { return [y, y]; }), state.year)
+        : '<span class="text-muted">Saison ' + state.year + "</span>") + "</div></div>" +
+      '<div class="tab-bar" role="tablist" aria-label="Sections de la fiche">' + TABS.map(function (name) {
+        return '<button type="button" class="tab" role="tab" id="tab-btn-' + name + '" data-tab="' + name + '" aria-controls="tab-' + name + '">' + TAB_LABELS[name] + "</button>";
+      }).join("") + "</div>" +
+      tabPanel("essentiel", TAB_LABELS.essentiel,
+        '<div class="sheet-cards">' + nextShowingsHtml(s) +
+        '<div class="card" id="sheet-regular">' + loading + "</div>" +
+        '<div class="card" id="sheet-figures">' + loading + "</div>" +
+        '<section class="card my-rating" aria-labelledby="my-rating-title"><h3 id="my-rating-title">Mon avis</h3>' +
+        '<p class="text-muted">Visible uniquement sur cet appareil.</p>' +
+        PDF.ratings.controlHtml(s.slug, s.name, PDF.ratings.get(readCarnet(), s.slug)) + "</section></div>") +
+      tabPanel("horaires", TAB_LABELS.horaires, loading) +
+      tabPanel("saison", TAB_LABELS.saison, loading);
 
     PDF.ratings.bind(panel.querySelector(".my-rating"), { read: readCarnet, write: writeCarnet }, renderGrid);
-    loadSpectacleHistory(s);
+    $("site-header") && panel.style.setProperty("--header-height", $("site-header").offsetHeight + "px");
+    switchTab(state.tab);
+    loadHistory(s);
   }
 
-  // Charge l'historique détaillé d'UN spectacle à la demande (voir
-  // spectacleHistoryPath) plutôt que de compter sur `s.history`, qui
-  // n'existe plus dans la liste principale (voir spectacleHistoryPath).
-  function loadSpectacleHistory(s) {
-    var slot = document.getElementById("spectacle-history-slot");
-    Promise.all([PDF.fetchJSON(spectacleHistoryPath(s.slug)), PDF.fetchCalendarOnce()])
-      .then(function (results) {
-        var data = results[0];
-        state.calendar = results[1];
-        // La sélection a pu changer pendant le chargement (clic rapide sur
-        // une autre carte) : ne pas écraser le panneau d'un AUTRE spectacle.
-        if (state.selectedSlug !== s.slug || !slot.isConnected) return;
-        var history = data.history || [];
-        if (!history.length) {
-          slot.innerHTML = '<p class="text-muted">Aucun historique disponible pour ce spectacle.</p>';
-          return;
-        }
-        state.currentHistory = history;
-        state.currentDurations = data.durations || {};
-        slot.innerHTML =
-          '<div class="chart-wrap"><canvas id="spectacle-history-chart" role="img" aria-label="Historique du nombre de représentations par jour pour ' + PDF.escapeHtml(s.name) + '"></canvas></div>' +
-          '<details class="chart-table-details"><summary>Voir les données en tableau</summary>' +
-          '<div class="table-wrap" tabindex="0" role="region" aria-label="Données du graphique"><table class="data-table" id="spectacle-history-table"></table></div></details>' +
-          '<div id="schedule-section-slot"></div>';
-        drawHistoryChart(history);
-        renderScheduleSection(s);
-      })
-      .catch(function (err) {
-        if (state.selectedSlug !== s.slug || !slot.isConnected) return;
-        PDF.renderErrorMessage(slot, "Impossible de charger l'historique de ce spectacle (" + err.message + ").");
-      });
-  }
-
-  /* ----------------------------------------------------------------------
-   * "Horaires habituels" : distribution par créneau, heatmap,
-   * chronologie des créneaux, comparaison inter-saisons (voir
-   * site/js/schedule-stats.js pour les calculs purs, ici seulement le rendu).
-   * ---------------------------------------------------------------------- */
-  var PERIOD_LABELS = { all: "Toute la saison", holidays: "Vacances scolaires", school: "Hors vacances", custom: "Période personnalisée…" };
-
-  function monthOptionsFromHistory(history) {
-    var seen = {};
-    var months = [];
-    history.forEach(function (h) {
-      var m = +h.date.slice(5, 7);
-      if (!seen[m]) { seen[m] = true; months.push(m); }
+  function switchTab(tab) {
+    state.tab = tab;
+    TABS.forEach(function (name) {
+      var btn = $("tab-btn-" + name), active = name === tab;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", String(active));
+      btn.setAttribute("tabindex", active ? "0" : "-1");
+      $("tab-" + name).hidden = !active;
     });
-    months.sort(function (a, b) { return a - b; });
-    return months;
   }
 
-  function renderScheduleFilters(s, history) {
-    var hasCalendar = !!state.calendar;
-    var months = monthOptionsFromHistory(history);
-    var periodOptions = ["all"].concat(hasCalendar ? ["holidays", "school"] : []).concat(
-      months.map(function (m) { return "month:" + m; })
-    ).concat(["custom"]);
-    var segmented =
-      '<div class="segmented schedule-daytype">' +
-      ["all", "weekday", "weekend"].map(function (key) {
-        var label = key === "all" ? "Tous" : key === "weekday" ? "Semaine" : "Week-end";
-        var active = state.scheduleDayType === key;
-        return '<button type="button" class="segment' + (active ? " active" : "") + '" data-daytype="' + key + '" aria-pressed="' + active + '"><span>' + label + "</span></button>";
-      }).join("") +
-      "</div>";
-    var select =
-      '<select class="filter-select" id="schedule-period-select" aria-label="Période">' +
-      periodOptions.map(function (key) {
-        var label = PERIOD_LABELS[key] || PDF.MONTH_LABELS[+key.slice(6) - 1];
-        return '<option value="' + key + '"' + (state.schedulePeriod === key ? " selected" : "") + ">" + label + "</option>";
-      }).join("") +
-      "</select>";
-    return '<div class="schedule-filters">' + segmented + select + "</div>";
+  // data/json/history/{année}/spectacle-history/{slug}.json, une seule fois par
+  // saison et par spectacle (voir src/exporter.py:export_spectacles).
+  function fetchHistory(slug, year) {
+    var key = year + "/" + slug;
+    if (!state.histories[key]) {
+      state.histories[key] = PDF.fetchJSON((year ? "history/" + year + "/" : "") + "spectacle-history/" + slug + ".json").then(function (data) {
+        return { year: year, history: data.history || [], durations: data.durations || {} };
+      });
+      state.histories[key].catch(function () { delete state.histories[key]; });
+    }
+    return state.histories[key];
   }
 
-  function heatmapHtml(heatmap) {
-    if (!heatmap.hours.length) return "";
-    var cols = heatmap.hours.length;
-    var header = '<div class="heatmap-corner"></div>' + heatmap.hours.map(function (h) {
-      return '<div class="heatmap-hour-label">' + h + "h</div>";
-    }).join("");
-    var rows = heatmap.rows.map(function (row) {
-      var label = '<div class="heatmap-row-label">' + PDF.DOW_LABELS[row.weekday] + "</div>";
-      var cells = row.cells.map(function (cell) {
-        var pct = Math.round(cell.share * 100);
-        var title = PDF.DOW_LABELS[row.weekday] + ", " + cell.hour + " h : " + pct + "% des jours (" + cell.count + "/" + cell.total + ")";
-        return (
-          '<div class="heatmap-cell" style="--cell-share:' + cell.share + '" title="' + PDF.escapeHtml(title) + '" ' +
-          'tabindex="0" role="img" aria-label="' + PDF.escapeHtml(title) + '"></div>'
-        );
+  // L'autre saison sert seulement de repère : la fiche reste complète sans elle.
+  function loadHistory(s) {
+    var year = state.year;
+    var other = PDF.comparedYear(yearsOf(s.slug), year);
+    Promise.all([
+      fetchHistory(s.slug, year),
+      other ? fetchHistory(s.slug, other).catch(function () { return null; }) : null,
+      PDF.fetchCalendarOnce(),
+    ]).then(function (results) {
+      // La sélection a pu changer pendant le chargement.
+      if (state.selectedSlug !== s.slug || state.year !== year) return;
+      state.current = results[0];
+      state.other = results[1];
+      state.calendar = results[2];
+      renderHistory();
+    }).catch(function (err) {
+      if (state.selectedSlug !== s.slug || state.year !== year) return;
+      $("sheet-figures").hidden = true;
+      ["sheet-regular", "tab-horaires", "tab-saison"].forEach(function (id) {
+        PDF.renderErrorMessage($(id), "Impossible de charger l'historique de ce spectacle (" + err.message + ").");
+      });
+    });
+  }
+
+  function isContinuous() {
+    return !state.current.history.some(function (d) { return d.starts && d.starts.length; });
+  }
+
+  function frequencies(days) {
+    return PDF.scheduleStats[isContinuous() ? "rangeFrequencies" : "startFrequencies"](days);
+  }
+
+  function renderHistory() {
+    if (!state.current.history.length) {
+      $("sheet-figures").hidden = true;
+      ["sheet-regular", "tab-horaires", "tab-saison"].forEach(function (id) {
+        $(id).innerHTML = '<p class="text-muted">Aucun historique disponible pour ce spectacle.</p>';
+      });
+      return;
+    }
+    $("sheet-regular").innerHTML = regularHtml();
+    $("sheet-figures").innerHTML = figuresHtml();
+    renderSchedule();
+    $("tab-saison").innerHTML = seasonHtml();
+  }
+
+  /* ---------- Onglet "L'essentiel" ---------- */
+
+  function addDay(date, n) {
+    var d = PDF.parseISODate(date);
+    d.setDate(d.getDate() + n);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  // Trois jours à partir d'aujourd'hui. `times` null : programme pas encore connu.
+  function nextDays(index, slug, today) {
+    var shows = (index && index.spectacles) || {};
+    var known = function (date) { return Object.keys(shows).some(function (k) { return (shows[k].days || {})[date]; }); };
+    return ["Aujourd'hui", "Demain", "Après-demain"].map(function (label, i) {
+      var date = addDay(today, i);
+      var times = shows[slug] && (shows[slug].days || {})[date];
+      return { label: label, times: times ? times.split(",").sort() : known(date) ? [] : null };
+    });
+  }
+
+  function timeText(time) { return time.split("-").map(PDF.formatTimeFR).join("–"); }
+
+  function nextShowingsHtml(s) {
+    var off = offSeason(s.slug);
+    if (off) {
+      return '<div class="card off-card"><span class="off-tag">Hors saison</span>' +
+        "<h3>" + (off.next ? (off.last ? "Retour prévu le " : "À partir du ") + longDate(off.next, true) : "Pas de date de retour connue") + "</h3>" +
+        "<p>" + (off.last ? "Dernière séance le " + longDate(off.last, true) + ". " : "") + "Les horaires et les chiffres restent consultables.</p></div>";
+    }
+    var today = state.today && PDF.isDataForToday(state.today.date) ? state.today : {};
+    var closed = today.status === "closed_day" || today.status === "out_of_season";
+    var days = nextDays(state.scheduleIndex, s.slug, PDF.isoDateToday());
+    var body;
+    if (days.every(function (d) { return !d.times; })) {
+      body = "<p>" + (closed
+        ? "Le parc est fermé." + (today.next_opening ? " Réouverture le " + longDate(today.next_opening, true) + "." : "")
+        : "Le programme des prochains jours n'est pas encore disponible.") + "</p>";
+    } else {
+      body = days.map(function (d, i) {
+        var chips = (d.times || []).map(function (t) {
+          var past = i === 0 && PDF.timeToMinutes(t.split("-").pop()) < nowMinutes();
+          var tag = past ? "s" : "span";
+          return "<" + tag + ' class="time-chip' + (past ? " is-past" : "") + '">' + PDF.escapeHtml(timeText(t)) + "</" + tag + ">";
+        }).join("");
+        return '<div class="sheet-day"><span>' + d.label + '</span><div class="hist-times">' +
+          (chips || '<span class="text-muted">' + (d.times ? "pas joué" : i === 0 && closed ? "parc fermé" : "programme pas encore connu") + "</span>") + "</div></div>";
       }).join("");
-      return label + cells;
-    }).join("");
-    var table =
-      '<table class="data-table"><thead><tr><th></th>' +
-      heatmap.hours.map(function (h) { return "<th>" + h + "h</th>"; }).join("") + "</tr></thead><tbody>" +
-      heatmap.rows.map(function (row) {
-        return "<tr><th>" + PDF.DOW_LABELS[row.weekday] + "</th>" +
-          row.cells.map(function (c) { return "<td>" + Math.round(c.share * 100) + "%</td>"; }).join("") + "</tr>";
-      }).join("") + "</tbody></table>";
-    return (
-      '<div class="heatmap-wrap">' +
-      '<div class="heatmap-grid" style="grid-template-columns:auto repeat(' + cols + ',minmax(1.8rem,3rem))">' + header + rows + "</div>" +
-      '<div class="heatmap-legend"><span class="heatmap-legend-swatch"></span> Part des jours avec une séance à cette heure</div>' +
-      '<details class="chart-table-details"><summary>Voir en tableau</summary><div class="table-wrap" tabindex="0" role="region" aria-label="Données du graphique">' + table + "</div></details>" +
-      "</div>"
-    );
+    }
+    return '<div class="card"><h3>Prochaines séances</h3>' + body + "</div>";
   }
 
-  function sparklineHtml(series) {
-    return '<span class="sparkline">' + series.map(function (w) {
-      return '<span class="sparkline-dot' + (w.present ? " is-on" : "") + '"></span>';
-    }).join("") + "</span>";
+  function regularHtml() {
+    var slots = frequencies(state.current.history).items.slice(0, 3);
+    if (!slots.length) return '<h3>Horaire le plus régulier</h3><p class="text-muted">Aucune séance en ' + state.year + ".</p>";
+    var end = PDF.scheduleStats.endTimeFor(slots[0].time, state.current.durations);
+    return "<h3>" + (isContinuous() ? "Ouverture la plus régulière" : "Horaire le plus régulier") + "</h3>" +
+      '<p class="sheet-big">' + PDF.escapeHtml(timeText(slots[0].time)) + "</p>" +
+      "<p>" + percent(slots[0].share) + " des jours en " + state.year + (end ? ", fin vers " + PDF.formatTimeFR(end) : "") + "</p>" +
+      (slots.length > 1 ? '<p class="text-muted">Sinon : ' + slots.slice(1).map(function (x) {
+        return PDF.escapeHtml(timeText(x.time)) + " (" + percent(x.share) + ")";
+      }).join(", ") + "</p>" : "");
   }
 
-  function slotTimelineHtml(timeline, unit) {
-    if (!timeline.length) return "";
-    return (
-      '<div class="slot-timeline">' +
-      timeline.map(function (t) {
-        var label = unit === "range" ? t.time.replace("-", "–") : PDF.formatTimeFR(t.time);
-        return (
-          '<div class="slot-timeline-row">' +
-          '<span class="slot-timeline-time">' + PDF.escapeHtml(label) + "</span>" +
-          sparklineHtml(t.series) +
-          '<span class="slot-timeline-dates text-muted">' +
-          (t.firstSeen ? PDF.formatDateFR(t.firstSeen) : "—") + " → " + (t.lastSeen ? PDF.formatDateFR(t.lastSeen) : "—") +
-          "</span></div>"
-        );
-      }).join("") +
-      "</div>"
-    );
+  function figuresHtml() {
+    var ss = PDF.scheduleStats;
+    var now = ss.periodSummary(state.current.history, state.current.durations);
+    var before = state.other && state.other.history.length ? ss.periodSummary(state.other.history, state.other.durations) : null;
+    function figure(label, format, note) {
+      return "<div><dt>" + label + "</dt><dd><strong>" + format(now) + "</strong>" +
+        (note ? "<span>" + note + "</span>" : before ? "<span>" + state.other.year + " : " + format(before) + "</span>" : "") + "</dd></div>";
+    }
+    var played = figure(isContinuous() ? "Jours ouverts" : "Jours de jeu", function (x) { return x.playedDays + " / " + x.sampleDays; });
+    var hours = function (minutes) { return PDF.formatNumberFR(Math.round(minutes / 60)) + " h"; };
+    return "<h3>Saison " + state.year + '</h3><dl class="sheet-figures">' + (isContinuous()
+      ? figure("Ouverture par jour", function (x) { return duration(x.openAvg); }) +
+        figure("Total de la saison", function (x) { return hours(x.openTotal); }) + played
+      : figure("Séances", function (x) { return PDF.formatNumberFR(x.sessions); }) +
+        figure("Par jour de jeu", function (x) { return decimal(x.perPlayedDay); }) + played +
+        figure("Durée", function (x) { return x.typicalDuration ? x.typicalDuration + " min" : "—"; },
+          now.totalMinutes ? hours(now.totalMinutes) + " de jeu au total" : "")) + "</dl>";
   }
 
-  /* ----------------------------------------------------------------------
-   * Saison précédente (repères sur la fiche) : chargée à la demande, une
-   * requête par saison/slug mise en cache, jamais bloquante.
-   * ---------------------------------------------------------------------- */
-  function previousYear() {
-    return state.years.find(function (y) { return state.year && y < state.year; }) || null;
-  }
+  /* ---------- Onglet "Horaires" ---------- */
 
-  function loadOtherSeason(s) {
-    var otherYear = previousYear();
-    if (!otherYear) return;
-    var key = s.slug + ":" + otherYear;
-    if (state.otherSeasonCache[key] !== undefined) return;
-    state.otherSeasonCache[key] = null;
-    PDF.fetchJSON("history/" + otherYear + "/spectacle-history/" + s.slug + ".json")
-      .then(function (data) {
-        state.otherSeasonCache[key] = { year: otherYear, history: data.history || [], durations: data.durations || {} };
-        if (state.selectedSlug === s.slug) renderScheduleSection(s);
-      })
-      .catch(function () { /* pas de repère : la fiche reste complète sans */ });
-  }
+  function percent(share) { return Math.round(share * 100) + " %"; }
 
-  function otherSeason(s) {
-    var otherYear = previousYear();
-    return otherYear ? state.otherSeasonCache[s.slug + ":" + otherYear] || null : null;
-  }
-
-  function filterOptions(yearShift) {
-    var shift = function (d) { return d ? (+d.slice(0, 4) + yearShift) + d.slice(4) : d; };
-    return {
-      dayType: state.scheduleDayType,
-      period: state.schedulePeriod,
-      from: shift(state.scheduleFrom),
-      to: shift(state.scheduleTo),
-    };
-  }
-
-  /* ---------------- Formats ---------------- */
-  var MONTH_SHORT = ["Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."];
-
-  function fmtDuration(minutes) {
-    var m = Math.round(minutes || 0);
-    if (m < 60) return m + " min";
+  function duration(minutes) {
+    var m = Math.round(minutes);
     return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0");
   }
 
-  function fmtHours(minutes) {
-    return PDF.formatNumberFR(Math.round((minutes || 0) / 60)) + " h";
+  function decimal(n) { return PDF.formatNumberFR(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+
+  // Une barre pour la saison affichée, une plus fine pour l'autre.
+  // rows : { label, note, value, other, text, otherText }, valeurs entre 0 et `max`.
+  function pairBarsHtml(rows, max) {
+    var kind = isContinuous() ? " bar-fill-immersive" : "";
+    var other = state.other && state.other.year;
+    var fill = function (value, extra) { return '<span class="bar-fill' + extra + '" style="width:' + (value / max * 100) + '%"></span>'; };
+    return '<div class="bars-legend"><span><span class="legend-swatch bar-fill' + kind + '"></span>' + state.year + "</span>" +
+      (other ? '<span><span class="legend-swatch bar-fill bar-fill-before"></span>' + other + "</span>" : "") + "</div>" +
+      '<div class="pair-bars' + (isContinuous() ? " is-wide" : "") + '">' + rows.map(function (r) {
+        return '<div class="pair-bar"><span><strong>' + PDF.escapeHtml(r.label) + "</strong>" + (r.note ? "<small>" + PDF.escapeHtml(r.note) + "</small>" : "") + "</span>" +
+          '<span class="pair-tracks" aria-hidden="true">' + fill(r.value, kind) + (other ? fill(r.other || 0, " bar-fill-before") : "") + "</span>" +
+          "<span>" + r.text + (other ? '<span class="sr-only"> (' + other + " : " + r.otherText + ")</span>" : "") + "</span></div>";
+      }).join("") + "</div>";
   }
 
-  function fmtDecimal(n) {
-    return PDF.formatNumberFR(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  // La période "custom" est décalée d'une saison à l'autre.
+  function filteredDays(season) {
+    var shift = function (d) { return d ? +d.slice(0, 4) + season.year - state.year + d.slice(4) : null; };
+    return PDF.scheduleStats.filterDays(season.history, state.calendar, {
+      dayType: state.dayType, period: state.period, from: shift(state.from), to: shift(state.to),
+    });
   }
 
-  function fmtChange(ratio) {
-    if (ratio == null || !isFinite(ratio)) return "";
-    var pct = Math.round(ratio * 1000) / 10;
-    if (pct === 0) return "stable";
-    return (pct > 0 ? "+" : "−") + PDF.formatNumberFR(Math.abs(pct), { maximumFractionDigits: 1 }) + " %";
+  function periodOptions(history) {
+    var months = Array.from(new Set(history.map(function (d) { return d.date.slice(0, 7); }))).sort()
+      .map(function (key) { return +key.slice(5); });
+    return ["all"].concat(state.calendar ? ["holidays", "school"] : [], Array.from(new Set(months)).map(function (m) { return "month:" + m; }), "custom");
   }
 
-  function kpiTile(label, value, sub) {
-    return (
-      '<div class="stat-tile"><div class="stat-label">' + label + '</div><div class="stat-value">' + value + "</div>" +
-      (sub ? '<div class="stat-sub">' + sub + "</div>" : "") + "</div>"
-    );
+  function renderSchedule() {
+    var history = state.current.history;
+    $("tab-horaires").innerHTML =
+      '<div class="visit-tools" id="schedule-filters">' +
+      segmentedHtml("Type de jour", "daytype", [["all", "Tous"], ["weekday", "Semaine"], ["weekend", "Week-end"]], state.dayType) +
+      '<select class="filter-select" id="schedule-period-select" aria-label="Période">' + periodOptions(history).map(function (key) {
+        return '<option value="' + key + '"' + (state.period === key ? " selected" : "") + ">" + (PERIOD_LABELS[key] || PDF.MONTH_LABELS[+key.slice(6) - 1]) + "</option>";
+      }).join("") + "</select></div>" +
+      '<div class="schedule-custom-range" id="schedule-range">' + ["from", "to"].map(function (which) {
+        var first = history[0].date, last = history[history.length - 1].date;
+        return "<label>" + (which === "from" ? "Du" : "au") + ' <input type="date" data-bound="' + which + '" value="' +
+          (state[which] || (which === "from" ? first : last)) + '" min="' + first + '" max="' + last + '"></label>';
+      }).join("") + "</div>" +
+      '<div class="sheet-cards" id="schedule-results"></div>';
+    renderScheduleResults();
   }
 
-  /* ---------------- Indicateurs de la période ---------------- */
-  function kpiHtml(summary, freq, other, isContinuous) {
-    var o = other ? other.summary : null;
-    var oy = other ? other.year : null;
-    var top = freq.items[0];
-    if (isContinuous) {
-      var openDelta = o && o.openDays ? Math.round(summary.openAvg - o.openAvg) : null;
-      return (
-        '<div class="stat-grid schedule-kpis">' +
-        kpiTile("Jours ouverts", summary.openDays, o ? oy + " : " + o.openDays : "sur la période") +
-        kpiTile("Ouverture moyenne", summary.openDays ? fmtDuration(summary.openAvg) : "—",
-          openDelta != null ? (openDelta === 0 ? "comme en " + oy : (openDelta > 0 ? "+" : "−") + Math.abs(openDelta) + " min / jour vs " + oy) : "par jour d'ouverture") +
-        kpiTile("Durée totale d'ouverture", fmtHours(summary.openTotal), o ? oy + " : " + fmtHours(o.openTotal) : "") +
-        kpiTile("Plage la plus fréquente", top ? PDF.escapeHtml(top.time.replace("-", "–")) : "—", top ? Math.round(top.share * 100) + " % des jours" : "") +
-        "</div>"
-      );
-    }
-    var totalSub = summary.typicalDuration ? summary.sessions + " × " + summary.typicalDuration + " min" : "";
-    if (summary.missingDurations) totalSub = "durée inconnue pour " + summary.missingDurations + " séance" + (summary.missingDurations > 1 ? "s" : "");
-    return (
-      '<div class="stat-grid schedule-kpis">' +
-      kpiTile("Jours de jeu", summary.playedDays, "sur " + summary.sampleDays + " jour" + (summary.sampleDays > 1 ? "s" : "") + " d'ouverture") +
-      kpiTile("Séances", PDF.formatNumberFR(summary.sessions), o ? oy + " : " + PDF.formatNumberFR(o.sessions) : "") +
-      kpiTile("Séances / jour de jeu", summary.playedDays ? fmtDecimal(summary.perPlayedDay) : "—",
-        o && o.playedDays ? oy + " : " + fmtDecimal(o.perPlayedDay) + " (" + fmtChange((summary.perPlayedDay - o.perPlayedDay) / o.perPlayedDay) + ")" : "en moyenne") +
-      kpiTile("Temps de jeu total", summary.totalMinutes ? fmtDuration(summary.totalMinutes) : "—", totalSub) +
-      kpiTile("Créneau le plus fréquent", top ? PDF.escapeHtml(PDF.formatTimeFR(top.time)) : "—", top ? Math.round(top.share * 100) + " % des jours" : "") +
-      "</div>"
-    );
+  // Séparé des réglages : les redessiner ferait perdre le focus.
+  function renderScheduleResults() {
+    $("schedule-range").hidden = state.period !== "custom";
+    var days = filteredDays(state.current);
+    var freq = frequencies(days);
+    var before = {};
+    if (state.other) frequencies(filteredDays(state.other)).items.forEach(function (x) { before[x.time] = x.share; });
+    var items = freq.items.filter(function (x) { return x.share >= 0.02; }).slice(0, 10);
+    var count = freq.sample + (freq.sample > 1 ? " jours" : " jour");
+    var heat = isContinuous() ? { hours: [] } : PDF.scheduleStats.weekdayHourHeatmap(days);
+    $("schedule-results").innerHTML =
+      '<div class="card"><h3>' + (isContinuous() ? "Plages d'ouverture" : "Horaires habituels") + "</h3>" +
+      (items.length
+        ? '<p class="text-muted">Part des jours ' + (isContinuous() ? "où il est ouvert sur cette plage" : "où une séance commence à cette heure") + " (" + count + (freq.sample < 10 ? ", peu de données" : "") + ").</p>" +
+          pairBarsHtml(items.map(function (x) {
+            var end = PDF.scheduleStats.endTimeFor(x.time, state.current.durations);
+            var other = before[x.time] || 0;
+            return { label: timeText(x.time), note: end ? "–" + PDF.formatTimeFR(end) : "", value: x.share, other: other, text: percent(x.share), otherText: percent(other) };
+          }), 1)
+        : '<p class="text-muted">Aucune séance avec ces choix.</p>') + "</div>" +
+      (heat.hours.length ? '<div class="card"><h3>Selon le jour</h3><p class="text-muted">Plus c\'est foncé, plus il y a souvent une séance à cette heure (10 = 10 h).</p>' + heatmapHtml(heat) + "</div>" : "");
   }
 
-  /* ---------------- Créneaux habituels (barres) ---------------- */
-  function slotBarsHtml(freq, durations, otherFreq, otherYear) {
-    var items = freq.items.filter(function (it) { return it.share >= 0.02; }).slice(0, 10);
-    if (!items.length) return '<p class="text-muted">Aucune séance pour ce filtre.</p>';
-    var otherByTime = {};
-    if (otherFreq) otherFreq.items.forEach(function (it) { otherByTime[it.time] = it; });
-    var rows = items.map(function (it) {
-      var pct = Math.round(it.share * 100);
-      var end = PDF.scheduleStats.endTimeFor(it.time, durations);
-      var prev = otherFreq ? otherByTime[it.time] : null;
-      var prevPct = prev ? Math.round(prev.share * 100) : 0;
-      var label = PDF.formatTimeFR(it.time) + " : " + pct + " % des jours" + (otherFreq ? " (" + otherYear + " : " + prevPct + " %)" : "");
-      return (
-        '<div class="slot-bar-row">' +
-        '<span class="slot-bar-time tnum"><strong>' + PDF.escapeHtml(PDF.formatTimeFR(it.time)) + "</strong>" +
-        (end ? '<span class="text-muted"> – ' + PDF.escapeHtml(PDF.formatTimeFR(end)) + "</span>" : "") + "</span>" +
-        '<span class="slot-bar-track" role="img" aria-label="' + PDF.escapeHtml(label) + '">' +
-        '<span class="slot-bar-fill" style="width:' + pct + '%"></span>' +
-        (otherFreq ? '<span class="slot-bar-mark" style="left:' + prevPct + '%"></span>' : "") +
-        "</span>" +
-        '<span class="slot-bar-val tnum"><strong>' + pct + " %</strong> · " + it.days + " j" + (it.fixed ? " · fixe" : "") + "</span>" +
-        "</div>"
-      );
+  function heatmapHtml(heat) {
+    var rows = heat.rows.map(function (row) {
+      return '<div class="heatmap-row-label">' + PDF.DOW_LABELS[row.weekday] + "</div>" + row.cells.map(function (cell) {
+        var title = PDF.DOW_LABELS[row.weekday] + ", " + cell.hour + " h : " + percent(cell.share) + " des jours (" + cell.count + "/" + cell.total + ")";
+        return '<div class="heatmap-cell" style="--cell-share:' + cell.share + '" title="' + title + '"></div>';
+      }).join("");
     }).join("");
-    var legend = otherFreq
-      ? '<div class="bars-legend"><span><span class="legend-swatch legend-swatch--fill"></span>' + state.year + '</span><span><span class="legend-swatch legend-swatch--mark"></span>' + otherYear + " (même filtre)</span></div>"
-      : "";
-    var lowSample = freq.sample < 10
-      ? '<p class="text-muted schedule-low-sample">Peu de données (' + freq.sample + " jour" + (freq.sample > 1 ? "s" : "") + ").</p>"
-      : "";
-    return '<div class="slot-bars">' + rows + "</div>" + legend + lowSample;
+    return '<div class="heatmap-grid" aria-hidden="true" style="grid-template-columns:2.4rem repeat(' + heat.hours.length + ',minmax(0,1fr))"><div></div>' +
+      heat.hours.map(function (h) { return '<div class="heatmap-hour-label">' + h + "</div>"; }).join("") + rows + "</div>" +
+      tableHtml("Voir en tableau", [""].concat(heat.hours.map(function (h) { return h + " h"; })), heat.rows.map(function (row) {
+        return [PDF.DOW_LABELS[row.weekday]].concat(row.cells.map(function (c) { return percent(c.share); }));
+      }));
   }
 
-  /* ---------------- Plages d'ouverture (frise, immersifs) ---------------- */
-  function rangeFriseHtml(freq) {
-    var items = freq.items.filter(function (it) { return it.share >= 0.02; }).slice(0, 8);
-    if (!items.length) return '<p class="text-muted">Aucune plage pour ce filtre.</p>';
+  function tableHtml(summary, head, rows) {
+    return '<details class="chart-table-details"><summary>' + summary + '</summary><div class="table-wrap" tabindex="0" role="region" aria-label="' + summary + '"><table class="data-table"><thead><tr>' +
+      head.map(function (h) { return h ? "<th>" + h + "</th>" : "<td></td>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r) { return "<tr>" + r.map(function (c, i) { return i ? "<td>" + c + "</td>" : "<th>" + c + "</th>"; }).join("") + "</tr>"; }).join("") +
+      "</tbody></table></div></details>";
+  }
+
+  /* ---------- Onglet "Saison" ---------- */
+
+  function seasonHtml() {
     var ss = PDF.scheduleStats;
-    var min = null, max = null;
-    items.forEach(function (it) {
-      var p = it.time.split("-");
-      var s = ss.timeToMinutes(p[0]), e = s + ss.rangeMinutes(it.time);
-      if (min == null || s < min) min = s;
-      if (max == null || e > max) max = e;
-    });
-    min = Math.floor(min / 60) * 60;
-    max = Math.ceil(max / 60) * 60;
-    var span = Math.max(60, max - min);
-    var hours = [];
-    for (var h = min; h <= max; h += 60) hours.push(h / 60);
-    var axis =
-      '<div class="frise-row frise-axis"><span></span><span class="frise-hours">' +
-      hours.map(function (hh) { return '<span style="left:' + (((hh * 60 - min) / span) * 100) + '%">' + hh + "h</span>"; }).join("") +
-      "</span><span></span></div>";
-    var rows = items.map(function (it) {
-      var p = it.time.split("-");
-      var s = ss.timeToMinutes(p[0]);
-      var left = ((s - min) / span) * 100;
-      var width = (ss.rangeMinutes(it.time) / span) * 100;
-      var pct = Math.round(it.share * 100);
-      var label = it.time.replace("-", "–");
-      return (
-        '<div class="frise-row">' +
-        '<strong class="tnum">' + PDF.escapeHtml(label) + "</strong>" +
-        '<span class="frise-track" role="img" aria-label="' + PDF.escapeHtml(label + " : " + pct + " % des jours") + '">' +
-        '<span class="frise-block' + (pct >= 50 ? " is-strong" : pct >= 20 ? "" : " is-light") + '" style="left:' + left + "%;width:" + width + '%"></span></span>' +
-        '<span class="tnum"><strong>' + pct + " %</strong></span>" +
-        "</div>"
-      );
-    }).join("");
-    return '<div class="range-frise">' + axis + rows + "</div>";
+    var continuous = isContinuous();
+    var value = function (m) { return continuous ? m.openAvg : m.perPlayedDay; };
+    var format = function (v) { return !v ? "—" : continuous ? duration(v) : decimal(v); };
+    var before = {};
+    if (state.other) ss.monthlyBreakdown(state.other.history, state.other.durations).forEach(function (m) { before[m.month] = value(m); });
+    var months = ss.monthlyBreakdown(state.current.history, state.current.durations).filter(function (m) { return value(m) > 0; });
+    var max = Math.max.apply(null, months.map(function (m) { return Math.max(value(m), before[m.month] || 0); }));
+    return '<div class="sheet-cards"><div class="card"><h3>' + (continuous ? "Ouverture moyenne par mois" : "Séances par jour de jeu") + "</h3>" +
+      pairBarsHtml(months.map(function (m) {
+        return { label: MONTH_SHORT[m.month - 1], note: m.playedDays + " j", value: value(m), other: before[m.month], text: format(value(m)), otherText: format(before[m.month]) };
+      }), max) + "</div>" +
+      '<div class="card"><h3>Jour par jour</h3>' + playStripHtml(continuous) +
+      tableHtml("Voir en tableau", ["Date", continuous ? "Plages" : "Séances"], state.current.history.map(function (d) { return [PDF.formatDateFR(d.date), d.count]; })) +
+      "</div></div>";
   }
 
-  /* ---------------- Moyenne par mois ---------------- */
-  function monthBarsHtml(months, otherMonths, otherYear, isContinuous) {
-    var value = function (m) { return isContinuous ? m.openAvg : m.perPlayedDay; };
-    // Un mois où le spectacle n'a jamais joué n'a pas de moyenne à montrer.
-    months = months.filter(function (m) { return value(m) > 0; });
-    if (!months.length) return "";
-    var otherByMonth = {};
-    (otherMonths || []).forEach(function (m) { otherByMonth[m.month] = m; });
-    var maxV = 0;
-    months.forEach(function (m) {
-      maxV = Math.max(maxV, value(m));
-      var om = otherByMonth[m.month];
-      if (om) maxV = Math.max(maxV, value(om));
-    });
-    if (!maxV) return "";
-    var cols = months.map(function (m) {
-      var v = value(m);
-      var om = otherByMonth[m.month];
-      var label = isContinuous ? fmtDuration(v) : fmtDecimal(v);
-      var aria = PDF.MONTH_LABELS[m.month - 1] + " " + m.year + " : " + label + (isContinuous ? " d'ouverture par jour" : " séances par jour de jeu") +
-        (om ? " (" + otherYear + " : " + (isContinuous ? fmtDuration(value(om)) : fmtDecimal(value(om))) + ")" : "");
-      return (
-        '<div class="month-col" role="img" aria-label="' + PDF.escapeHtml(aria) + '">' +
-        '<span class="month-val tnum">' + label + "</span>" +
-        '<span class="month-bars-pair">' +
-        (om ? '<span class="month-bar is-other" style="height:' + Math.round((value(om) / maxV) * 100) + '%"></span>' : "") +
-        '<span class="month-bar' + (isContinuous ? " is-immersive" : "") + '" style="height:' + Math.round((v / maxV) * 100) + '%"></span>' +
-        "</span>" +
-        '<span class="month-label"><strong>' + MONTH_SHORT[m.month - 1] + "</strong><br>" +
-        (isContinuous ? m.openDays : m.playedDays) + " j</span>" +
-        "</div>"
-      );
-    }).join("");
-    var legend = otherMonths && otherMonths.length
-      ? '<div class="bars-legend"><span><span class="legend-swatch legend-swatch--fill' + (isContinuous ? " is-immersive" : "") + '"></span>' + state.year + '</span><span><span class="legend-swatch legend-swatch--other"></span>' + otherYear + "</span></div>"
-      : "";
-    return '<div class="month-bars" style="grid-template-columns:repeat(' + months.length + ',minmax(0,1fr))">' + cols + "</div>" + legend;
+  // Trois teintes selon le jour le plus chargé du spectacle : max 5 -> 1, 2 à 3, 4 à 5.
+  function stripLevels(max) {
+    var levels = [];
+    for (var n = 1; n <= max; n++) {
+      var level = Math.ceil(n / Math.max(max, 3) * 3);
+      if (!levels[level - 1]) levels[level - 1] = { from: n, to: n };
+      levels[level - 1].to = n;
+    }
+    return levels;
   }
 
-  /* ---------------- Jours de jeu (bande) ---------------- */
-  function playStripHtml(history, isContinuous) {
-    var strip = PDF.scheduleStats.playStrip(history);
-    if (!strip.length) return "";
-    var unit = isContinuous ? "plage" : "séance";
-    var rows = strip.map(function (row) {
+  function playStripHtml(continuous) {
+    var levels = stripLevels(continuous ? 0 : Math.max.apply(null, state.current.history.map(function (d) { return d.count; })));
+    var kind = function (count) {
+      if (count == null) return "is-off";
+      if (!count) return "is-zero";
+      return continuous ? "is-open" : "lvl-" + (levels.findIndex(function (l) { return count <= l.to; }) + 1);
+    };
+    var rows = PDF.scheduleStats.playStrip(state.current.history).map(function (row) {
       var played = row.cells.filter(function (c) { return c.count > 0; }).length;
       var open = row.cells.filter(function (c) { return c.count != null; }).length;
-      var monthName = PDF.MONTH_LABELS[row.month - 1];
-      var cells = row.cells.map(function (c) {
-        if (!c.inMonth) return '<span class="strip-cell is-out"></span>';
-        var dayLabel = PDF.formatDateFR(c.date);
-        if (c.count == null) return '<span class="strip-cell is-off" title="' + dayLabel + ' : parc fermé ou hors période"></span>';
-        if (c.count === 0) return '<span class="strip-cell is-zero" title="' + dayLabel + ' : non joué"></span>';
-        return '<span class="strip-cell lvl-' + Math.min(3, c.count) + '" title="' + dayLabel + " : " + c.count + " " + unit + (c.count > 1 ? "s" : "") + '"></span>';
-      }).join("");
-      return (
-        '<div class="strip-row" role="img" aria-label="' + PDF.escapeHtml(monthName + " " + row.year + " : joué " + played + " jour" + (played > 1 ? "s" : "") + " sur " + open) + '">' +
-        '<span class="strip-label">' + MONTH_SHORT[row.month - 1] + " " + String(row.year).slice(2) + "</span>" +
-        '<span class="strip-cells">' + cells + "</span>" +
-        "</div>"
-      );
+      return '<div class="strip-row" role="img" aria-label="' + PDF.MONTH_LABELS[row.month - 1] + " " + row.year + " : joué " + played + (played > 1 ? " jours" : " jour") + " sur " + open + '">' +
+        '<span class="strip-label">' + MONTH_SHORT[row.month - 1] + '</span><span class="strip-cells">' + row.cells.map(function (c) {
+          return c.inMonth ? '<span class="strip-cell ' + kind(c.count) + '" title="' + PDF.formatDateFR(c.date) + " : " +
+            (c.count == null ? "parc fermé ou hors période" : c.count ? (continuous ? "ouvert" : c.count + (c.count > 1 ? " séances" : " séance")) : "non joué") + '"></span>' : "<span></span>";
+        }).join("") + "</span></div>";
     }).join("");
-    return (
-      '<div class="play-strip">' + rows + "</div>" +
-      '<div class="bars-legend">' +
-      '<span><span class="strip-cell is-off"></span>Fermé / hors période</span>' +
-      '<span><span class="strip-cell is-zero"></span>Non joué</span>' +
-      '<span><span class="strip-cell lvl-1"></span>1 ' + unit + "</span>" +
-      '<span><span class="strip-cell lvl-2"></span>2</span>' +
-      '<span><span class="strip-cell lvl-3"></span>3 et plus</span>' +
-      "</div>"
-    );
+    var legend = [["is-off", "Fermé ou hors période"], ["is-zero", "Non joué"]].concat(continuous ? [["is-open", "Ouvert"]] : levels.map(function (l, i) {
+      return ["lvl-" + (i + 1), (l.from === l.to ? l.to : l.from + " à " + l.to) + (l.to > 1 ? " séances" : " séance")];
+    }));
+    return '<div class="play-strip">' + rows + '</div><div class="bars-legend">' + legend.map(function (l) {
+      return '<span><span class="strip-cell ' + l[0] + '"></span>' + l[1] + "</span>";
+    }).join("") + "</div>";
   }
 
-  function customRangeHtml(history) {
-    if (state.schedulePeriod !== "custom") return "";
-    var first = history.length ? history[0].date : "";
-    var last = history.length ? history[history.length - 1].date : "";
-    return (
-      '<div class="schedule-custom-range">' +
-      '<label>Du <input type="date" id="schedule-from" value="' + (state.scheduleFrom || first) + '" min="' + first + '" max="' + last + '"></label>' +
-      '<label>au <input type="date" id="schedule-to" value="' + (state.scheduleTo || last) + '" min="' + first + '" max="' + last + '"></label>' +
-      "</div>"
-    );
-  }
+  /* ---------- Saisons, réglages et chargement ---------- */
 
-  function renderScheduleSection(s) {
-    var el = document.getElementById("schedule-section-slot");
-    if (!el) return;
-    var history = state.currentHistory || [];
-    if (!PDF.scheduleStats) { el.innerHTML = ""; return; }
-    var ss = PDF.scheduleStats;
-
-    var filtered = ss.filterDays(history, state.calendar, filterOptions(0));
-    var hasRanges = history.some(function (h) { return h.ranges && h.ranges.length; });
-    var hasStarts = history.some(function (h) { return h.starts && h.starts.length; });
-    var isContinuous = hasRanges && !hasStarts;
-    var freq = isContinuous ? ss.rangeFrequencies(filtered) : ss.startFrequencies(filtered);
-    var heatmap = isContinuous ? { hours: [], rows: [] } : ss.weekdayHourHeatmap(filtered);
-    var timeline = isContinuous ? [] : ss.slotTimeline(filtered);
-    var durations = state.currentDurations || {};
-    var summary = ss.periodSummary(filtered, durations);
-
-    var prev = otherSeason(s);
-    var other = null;
-    if (prev) {
-      var prevFiltered = ss.filterDays(prev.history, state.calendar, filterOptions(prev.year - state.year));
-      if (prevFiltered.length) {
-        other = {
-          year: prev.year,
-          summary: ss.periodSummary(prevFiltered, prev.durations),
-          freq: isContinuous ? ss.rangeFrequencies(prevFiltered) : ss.startFrequencies(prevFiltered),
-          months: ss.monthlyBreakdown(prevFiltered, prev.durations),
-        };
-      }
-    }
-
-    el.innerHTML =
-      '<div class="section schedule-section">' +
-      "<h3>Horaires habituels</h3>" +
-      renderScheduleFilters(s, history) +
-      customRangeHtml(history) +
-      kpiHtml(summary, freq, other, isContinuous) +
-      '<div class="section-label">' + (isContinuous ? "Plages d'ouverture habituelles" : "Créneaux habituels") + "</div>" +
-      '<p class="text-muted schedule-hint">' + (isContinuous
-        ? "Chaque barre est une plage placée sur la journée ; sa teinte suit sa fréquence."
-        : "Part des jours où une séance commence à cette heure, avec l'heure de fin habituelle.") + "</p>" +
-      (isContinuous ? rangeFriseHtml(freq) : slotBarsHtml(freq, durations, other && other.freq, other && other.year)) +
-      '<div class="section-label">' + (isContinuous ? "Ouverture moyenne par mois" : "Séances par jour de jeu, par mois") + "</div>" +
-      monthBarsHtml(ss.monthlyBreakdown(filtered, durations), other && other.months, other && other.year, isContinuous) +
-      (heatmap.hours.length ? '<div class="section-label">Répartition par jour et heure</div>' + heatmapHtml(heatmap) : "") +
-      (timeline.length ? '<div class="section-label">Chronologie des créneaux</div>' + slotTimelineHtml(timeline, isContinuous ? "range" : "start") : "") +
-      '<div class="section-label">Jours de jeu sur la saison</div>' +
-      playStripHtml(history, isContinuous) +
-      "</div>";
-
-    el.querySelectorAll(".schedule-daytype .segment").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        state.scheduleDayType = btn.getAttribute("data-daytype");
-        renderScheduleSection(s);
-      });
-    });
-    var periodSelect = document.getElementById("schedule-period-select");
-    if (periodSelect) {
-      periodSelect.addEventListener("change", function () {
-        state.schedulePeriod = periodSelect.value;
-        renderScheduleSection(s);
-      });
-    }
-    ["from", "to"].forEach(function (which) {
-      var input = document.getElementById("schedule-" + which);
-      if (!input) return;
-      input.addEventListener("change", function () {
-        if (which === "from") state.scheduleFrom = input.value || null;
-        else state.scheduleTo = input.value || null;
-        renderScheduleSection(s);
-      });
-    });
-
-    loadOtherSeason(s);
-  }
-
-  // Rempli dans tous les cas (voir drawHistoryChart) : seule vue possible
-  // si Chart.js ne s'est pas chargé (CDN hors service, bloqueur de script...).
-  function renderHistoryTable(history) {
-    var table = document.getElementById("spectacle-history-table");
-    if (!table) return;
-    table.innerHTML =
-      "<thead><tr><th>Date</th><th>Représentations</th></tr></thead><tbody>" +
-      history.map(function (h) {
-        return "<tr><td>" + PDF.escapeHtml(PDF.formatDateFR(h.date)) + "</td><td>" + h.count + "</td></tr>";
-      }).join("") +
-      "</tbody>";
-  }
-
-  function drawHistoryChart(history) {
-    var canvas = document.getElementById("spectacle-history-chart");
-    if (!canvas) return;
-    renderHistoryTable(history);
-
-    if (typeof Chart === "undefined") {
-      var panel = document.getElementById("detail-panel");
-      var details = panel && panel.querySelector(".chart-table-details");
-      if (details) details.open = true;
-      var chartWrap = canvas.closest(".chart-wrap");
-      if (chartWrap) {
-        chartWrap.innerHTML = '<div class="empty-state"><p>Graphique indisponible (bibliothèque non chargée) — voir le tableau ci-dessous.</p></div>';
-      }
-      return;
-    }
-
-    if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
-
-    var theme = PDF.getChartTheme();
-    var labels = history.map(function (h) { return PDF.formatDateFR(h.date); });
-    var values = history.map(function (h) { return h.count; });
-
-    chartInstance = new Chart(canvas.getContext("2d"), {
-      type: "line",
-      data: {
-        labels: labels,
-        datasets: [{
-          label: "Représentations / jour",
-          data: values,
-          borderColor: theme.bordeaux,
-          backgroundColor: theme.bordeaux + "33",
-          borderWidth: 2,
-          pointRadius: 3,
-          pointBackgroundColor: theme.bordeaux,
-          fill: true,
-          tension: 0.25,
-        }],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            backgroundColor: theme.surface,
-            titleColor: theme.text,
-            bodyColor: theme.text,
-            borderColor: theme.border,
-            borderWidth: 1,
-          },
-        },
-        scales: {
-          x: { ticks: { color: theme.textSoft }, grid: { color: theme.grid } },
-          y: {
-            beginAtZero: true,
-            ticks: { color: theme.textSoft, precision: 0 },
-            grid: { color: theme.grid },
-          },
-        },
-      },
-    });
-  }
-
-  // Charge la liste des spectacles d'UNE saison (ou le fichier global si
-  // year est absent/inconnu) — data/json/history/{year}/spectacles.json,
-  // même forme que spectacles.json (voir src/exporter.py:export_spectacles).
-  function loadYear(year) {
-    var path = year ? "history/" + year + "/spectacles.json" : "spectacles.json";
-    return PDF.fetchJSON(path).then(function (data) {
-      state.data = data;
-      state.selectedSlug = null; // la sélection ne survit pas à un changement de saison
-      renderGrid();
-      renderDetail();
-    });
+  function chooseYear(year) {
+    state.year = year;
+    Object.assign(state, { period: "all", from: null, to: null });
+    renderYearSelect();
+    renderGrid();
+    renderDetail();
   }
 
   function renderYearSelect() {
-    var wrap = document.getElementById("spectacles-year-select");
-    if (!wrap) return;
-    if (state.years.length <= 1) { wrap.hidden = true; return; }
-    wrap.hidden = false;
-    wrap.innerHTML = state.years.map(function (y) {
-      return '<button type="button" class="chip' + (y === state.year ? " active" : "") + '" data-year="' + y + '">' + y + "</button>";
-    }).join("");
-    wrap.querySelectorAll(".chip").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        state.year = +btn.getAttribute("data-year");
-        renderYearSelect();
-        loadYear(state.year).catch(function (err) {
-          PDF.renderErrorMessage(
-            document.getElementById("spectacles-grid"),
-            "Impossible de charger les spectacles de " + state.year + " (" + err.message + ")."
-          );
-        });
-      });
-    });
+    var wrap = $("spectacles-year-select");
+    wrap.hidden = state.years.length < 2;
+    wrap.innerHTML = segmentedHtml("Saison", "year", state.years.map(function (y) { return [y, y]; }), state.year);
   }
 
-  function populateCategoryFilter() {
-    var select = document.getElementById("category-filter");
-    var cats = state.data.categories || [];
-    cats.forEach(function (cat) {
+  function populateCategoryFilter(cats) {
+    var select = $("category-filter");
+    (cats || []).forEach(function (cat) {
       var opt = document.createElement("option");
       opt.value = cat;
       opt.textContent = PDF.categoryLabel(cat);
@@ -860,65 +641,111 @@
     });
   }
 
-  // Today's programme and the days played this season, both optional.
-  function fetchTodayContext() {
-    return Promise.all([PDF.fetchJSON("today.json").catch(function () { return null; }), PDF.fetchScheduleIndexOnce()])
-      .then(function (results) { state.today = results[0]; state.scheduleIndex = results[1]; });
-  }
-
-  // Ouvre directement le spectacle désigné par l'ancre de l'URL (lien
-  // partagé) une fois les données chargées — sans ça, un lien vers
-  // "#les-vikings" n'ouvrirait rien de plus qu'un chargement normal.
-  function openFromHash() {
-    var slug = location.hash.replace(/^#/, "");
-    if (slug && findSpectacle(slug)) selectSpectacle(slug);
-  }
-
-  function init() {
-    PDF.createSearchBar(document.getElementById("search-slot"), {
+  function initList() {
+    PDF.createSearchBar($("search-slot"), {
       placeholder: "Rechercher un spectacle, même sous un ancien nom…",
       onChange: function (value) {
         state.query = value;
         renderGrid();
       },
     });
-    document.getElementById("sort-select").addEventListener("change", function (e) {
+    $("sort-select").addEventListener("change", function (e) {
       state.sort = e.target.value;
       renderGrid();
     });
+    $("spectacles-grid").addEventListener("click", function (e) {
+      var card = e.target.closest(".spectacle-card");
+      if (card) openFromList(card.getAttribute("data-slug"));
+    });
+    $("spectacles-grid").addEventListener("keydown", function (e) {
+      var card = e.target.closest(".spectacle-card");
+      if (!card || (e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault();
+      openFromList(card.getAttribute("data-slug"));
+    });
+    $("spectacles-year-select").addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-year]");
+      if (!btn) return;
+      chooseYear(+btn.getAttribute("data-year"));
+      this.querySelector(".active").focus();
+    });
+  }
 
-    Promise.all([
-      PDF.fetchJSON("dates.json").then(function (datesData) {
-        state.years = Array.from(new Set((datesData.dates || []).filter(function (d) { return d.representation_count > 0; }).map(function (d) { return d.season_year; }).filter(Boolean)))
-          .sort(function (a, b) { return b - a; });
-        state.year = state.years[0] || null;
-        renderYearSelect();
-      }),
-      fetchTodayContext(),
-    ])
-      .then(function () { return loadYear(state.year); })
+  function initSheet() {
+    var panel = $("detail-panel");
+    panel.addEventListener("click", function (e) {
+      var btn = e.target.closest("button");
+      if (!btn) return;
+      if (btn.id === "close-detail") closeSheet();
+      else if (btn.hasAttribute("data-tab")) switchTab(btn.getAttribute("data-tab"));
+      else if (btn.hasAttribute("data-year")) {
+        chooseYear(+btn.getAttribute("data-year"));
+        panel.querySelector("[data-year].active").focus();
+      } else if (btn.hasAttribute("data-daytype")) {
+        state.dayType = btn.getAttribute("data-daytype");
+        panel.querySelectorAll("[data-daytype]").forEach(function (b) {
+          b.classList.toggle("active", b === btn);
+          b.setAttribute("aria-pressed", String(b === btn));
+        });
+        renderScheduleResults();
+      }
+    });
+    panel.addEventListener("keydown", function (e) {
+      var i = TABS.indexOf(e.target.getAttribute("data-tab")), n = TABS.length;
+      var to = { ArrowRight: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
+      if (i === -1 || to === undefined) return;
+      e.preventDefault();
+      switchTab(TABS[to]);
+      $("tab-btn-" + TABS[to]).focus();
+    });
+    panel.addEventListener("change", function (e) {
+      if (e.target.id === "schedule-period-select") state.period = e.target.value;
+      else if (e.target.hasAttribute("data-bound")) state[e.target.getAttribute("data-bound")] = e.target.value || null;
+      else return;
+      renderScheduleResults();
+    });
+    window.addEventListener("popstate", openFromHash);
+  }
+
+  function optional(name) {
+    return PDF.fetchJSON(name).catch(function () { return null; });
+  }
+
+  function init() {
+    initList();
+    initSheet();
+    Promise.all([PDF.fetchJSON("spectacles.json"), PDF.fetchJSON("dates.json"), optional("today.json"), PDF.fetchScheduleIndexOnce()])
+      .then(function (results) {
+        state.shows = results[0].spectacles || [];
+        state.today = results[2];
+        state.scheduleIndex = results[3];
+        state.years = Array.from(new Set((results[1].dates || []).filter(function (d) { return d.representation_count > 0; })
+          .map(function (d) { return d.season_year; }).filter(Boolean))).sort(function (a, b) { return b - a; });
+        populateCategoryFilter(results[0].categories);
+        return Promise.all(state.years.map(function (y) {
+          return optional("history/" + y + "/spectacles.json").then(function (data) { if (data) state.lists[y] = data.spectacles || []; });
+        }));
+      })
       .then(function () {
-        populateCategoryFilter(); // catégories identiques quelle que soit la saison : une seule fois suffit
+        state.years = state.years.filter(function (y) { return state.lists[y]; });
+        state.year = state.years[0] || null;
+        if (!state.year) state.lists[null] = state.shows; // aucune saison : liste générale
+        renderYearSelect();
+        renderGrid();
         openFromHash();
       })
       .catch(function (err) {
-        PDF.renderErrorMessage(
-          document.getElementById("spectacles-grid"),
-          "Impossible de charger la liste des spectacles (" + err.message + ")."
-        );
+        PDF.renderErrorMessage($("spectacles-grid"), "Impossible de charger la liste des spectacles (" + err.message + ").");
       });
-
-    window.addEventListener("pdf:themechange", function () {
-      // Redessine avec l'historique déjà en mémoire (voir
-      // loadSpectacleHistory) plutôt que de le recharger pour rien.
-      if (state.selectedSlug && state.currentHistory) drawHistoryChart(state.currentHistory);
-    });
   }
 
   document.addEventListener("DOMContentLoaded", init);
 
   // Exposé pour les tests (tests/frontend/) — no-op dans un navigateur.
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { isInPeriod: isInPeriod, todayLine: todayLine, averageLine: averageLine, outOfPeriodLine: outOfPeriodLine, sortByMyRating: sortByMyRating };
+    module.exports = {
+      isInPeriod: isInPeriod, todayLine: todayLine, averageLine: averageLine, offSeasonDates: offSeasonDates, offSeasonLabel: offSeasonLabel,
+      nextDays: nextDays, stripLevels: stripLevels, sortByMyRating: sortByMyRating,
+    };
   }
 })();

@@ -25,14 +25,6 @@
     return (bySeason || []).filter(function (s) { return s.days_collected > 0; });
   }
 
-  // La saison d'avant, sinon celle d'après, sinon null.
-  function comparedYear(years, year) {
-    var before = years.filter(function (y) { return y < year; });
-    var after = years.filter(function (y) { return y > year; });
-    if (before.length) return Math.max.apply(null, before);
-    return after.length ? Math.min.apply(null, after) : null;
-  }
-
   function daysBetween(a, b) {
     return Math.round((PDF.parseISODate(b) - PDF.parseISODate(a)) / 86400000);
   }
@@ -128,7 +120,7 @@
 
   function renderTiles() {
     var g = (stats[state.year] || {}).global || {};
-    var other = comparedYear(state.years, state.year);
+    var other = PDF.comparedYear(state.years, state.year);
     var o = other && stats[other] ? stats[other].global : null;
     function days(year) { return ((stats[year] || {}).charts || {}).seasonal_evolution || []; }
     function tile(label, value, sub, wide) {
@@ -346,7 +338,7 @@
   // Exposé pour les tests (tests/frontend/) — no-op dans un navigateur.
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
-      filterByPeriod: filterByPeriod, seasonsWithData: seasonsWithData, comparedYear: comparedYear,
+      filterByPeriod: filterByPeriod, seasonsWithData: seasonsWithData,
       hourlyCounts: hourlyCounts, openingTimes: openingTimes, regularSlots: regularSlots,
     };
   }

@@ -28,8 +28,26 @@ test("averageLine uses one French decimal", () => {
   assert.strictEqual(sp.averageLine({ category: "spectacle", stats: { avg_per_day: 1.04 } }), "1 séance / jour en moyenne");
 });
 
-test("outOfPeriodLine: last day played, or next opening", () => {
+test("offSeasonDates: last day played and next opening, for the card label", () => {
   const sp = loadModule("spectacles.js");
-  assert.strictEqual(sp.outOfPeriodLine(NOEL, ["2026-10-31", "2026-10-03"], "2026-12-29"), "Vu pour la dernière fois le 31/10");
-  assert.strictEqual(sp.outOfPeriodLine(NOEL, null, "2026-10-01"), "À partir du 18/12");
+  const periods = [{ from: "2026-10-03", to: "2026-10-31" }, { from: "2027-10-01", to: "2027-11-06" }];
+  const after = sp.offSeasonDates(periods, ["2026-10-31", "2026-10-03"], "2026-12-29");
+  assert.deepStrictEqual(after, { last: "2026-10-31", next: "2027-10-01" });
+  assert.strictEqual(sp.offSeasonLabel(after), "Retour le 1er octobre");
+  assert.strictEqual(sp.offSeasonLabel(sp.offSeasonDates(periods, null, "2026-09-01")), "À partir du 3 octobre");
+  assert.strictEqual(sp.offSeasonLabel(sp.offSeasonDates([], ["2026-10-31"], "2026-12-29")), "Hors saison");
+});
+
+test("nextDays: played, not played, programme not known yet, across the new year", () => {
+  const sp = loadModule("spectacles.js");
+  const index = { spectacles: { a: { days: { "2026-12-31": "16:00,11:30" } }, b: { days: { "2026-12-31": "10:00", "2027-01-01": "10:00" } } } };
+  assert.deepStrictEqual(sp.nextDays(index, "a", "2026-12-31").map((d) => d.times), [["11:30", "16:00"], [], null]);
+  assert.deepStrictEqual(sp.nextDays(null, "a", "2026-12-31").map((d) => d.times), [null, null, null]);
+});
+
+test("stripLevels: three shades up to the show's busiest day", () => {
+  const { stripLevels } = loadModule("spectacles.js");
+  assert.deepStrictEqual(stripLevels(1), [{ from: 1, to: 1 }]);
+  assert.deepStrictEqual(stripLevels(3), [{ from: 1, to: 1 }, { from: 2, to: 2 }, { from: 3, to: 3 }]);
+  assert.deepStrictEqual(stripLevels(5), [{ from: 1, to: 1 }, { from: 2, to: 3 }, { from: 4, to: 5 }]);
 });

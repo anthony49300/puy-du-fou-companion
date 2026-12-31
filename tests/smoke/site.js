@@ -8,7 +8,6 @@ const { legacyPage } = require("../../scripts/build_site");
 
 const ROOT = path.join(__dirname, "..", "..");
 const FIXTURES = path.join(__dirname, "fixtures");
-const CHART_JS = path.join(ROOT, "node_modules", "chart.js", "dist", "chart.umd.min.js");
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
   ".svg": "image/svg+xml", ".woff2": "font/woff2",
@@ -68,9 +67,6 @@ const test = base.test.extend({
       if (res.status() >= 400 && !(DAYS[day].missing || []).includes(name)) problems.push(res.status() + ": " + res.url());
     });
     await page.route((url) => url.origin !== origin, (route) => {
-      if (/\/chart\.js@4\.5\.1\/dist\/chart\.umd\.min\.js$/.test(route.request().url())) {
-        return route.fulfill({ path: CHART_JS, contentType: "text/javascript", headers: { "Access-Control-Allow-Origin": "*" } });
-      }
       problems.push("external request: " + route.request().url());
       return route.abort();
     });

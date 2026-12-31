@@ -352,3 +352,10 @@ test("the site markup contains no emoji (icons.js instead)", () => {
     });
   });
 });
+
+test("comparedYear: previous season, else the next one", () => {
+  const { comparedYear } = loadModule("app.js");
+  assert.strictEqual(comparedYear([2027, 2026, 2025], 2027), 2026);
+  assert.strictEqual(comparedYear([2026, 2025], 2025), 2026);
+  assert.strictEqual(comparedYear([2026], 2026), null);
+});

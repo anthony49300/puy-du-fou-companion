@@ -388,35 +388,6 @@
   }
 
   /* ----------------------------------------------------------------------
-   * Slot timeline (first/last seen + weekly presence, for a sparkline)
-   * -------------------------------------------------------------------- */
-  function slotTimeline(days) {
-    const freq = startFrequencies(days);
-    const sorted = days.slice().sort((a, b) => a.date.localeCompare(b.date));
-    return freq.items
-      .filter((item) => item.share >= 0.05)
-      .map((item) => {
-        const datesWithSlot = sorted.filter((d) => (d.starts || []).indexOf(item.time) !== -1).map((d) => d.date);
-        // Semaine ISO-ish simplifiée : regroupe par lundi de la semaine du
-        // jour (suffisant pour une mini-sparkline, pas un vrai numéro ISO).
-        const weeks = {};
-        sorted.forEach((d) => {
-          const weekStart = addDays(d.date, -mondayFirstWeekday(d.date));
-          if (!weeks[weekStart]) weeks[weekStart] = false;
-          if ((d.starts || []).indexOf(item.time) !== -1) weeks[weekStart] = true;
-        });
-        const series = Object.keys(weeks).sort().map((weekStart) => ({ weekStart, present: weeks[weekStart] }));
-        return {
-          time: item.time,
-          share: item.share,
-          firstSeen: datesWithSlot[0] || null,
-          lastSeen: datesWithSlot[datesWithSlot.length - 1] || null,
-          series,
-        };
-      });
-  }
-
-  /* ----------------------------------------------------------------------
    * Unusual today
    * -------------------------------------------------------------------- */
   // `days` doit déjà être filtré par l'appelant sur le MÊME dayType
@@ -635,7 +606,6 @@
     startFrequencies,
     rangeFrequencies,
     weekdayHourHeatmap,
-    slotTimeline,
     unusualToday,
     indexEntryToDays,
     probableProgramme,

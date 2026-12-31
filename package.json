@@ -9,7 +9,6 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "~1.66.1",
-    "chart.js": "^4.5.1",
     "jsdom": "^24.0.0"
   }
 }

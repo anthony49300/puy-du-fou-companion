@@ -81,13 +81,13 @@ simple redimensionnement :
 
 Pages d'analyse (menu « Explorer ») :
 
-- **Spectacles** : fiche par spectacle avec période libre, indicateurs de
-  la période (séances par jour de jeu, temps de jeu, créneau le plus
-  fréquent), créneaux habituels avec heure de fin et repère de la saison
-  précédente, moyenne par mois, bande des jours de jeu. Les immersifs sont
-  décrits en heures d'ouverture (moyenne, total, frise des plages). La
-  recherche trouve aussi un spectacle sous un ancien nom (`former_names`
-  dans `data/known_spectacles.json`).
+- **Spectacles** : la liste (spectacles hors saison grisés, avec leur date de
+  retour), puis une fiche à trois onglets : l'essentiel (prochaines séances,
+  horaire le plus régulier, chiffres de la saison, mon avis), les horaires
+  habituels par type de jour et par période libre, la saison mois par mois et
+  jour par jour, comparée à l'autre saison. Les immersifs sont décrits en
+  heures d'ouverture. La recherche trouve aussi un spectacle sous un ancien
+  nom (`former_names` dans `data/known_spectacles.json`).
 - **Historique** : calendrier coloré selon le nombre de séances hors
   immersifs (ou celles d'un seul spectacle), infobulle par jour, résumé du
   mois.
@@ -383,8 +383,8 @@ couvre qu'aujourd'hui/demain/après-demain, voir "Limites connues").
 
 `site/js/schedule-stats.js` (`PDF.scheduleStats`) calcule, à partir de ces
 JSON déjà en cache (aucune requête réseau supplémentaire par page) :
-fréquences de créneaux/plages, heatmap jour×heure, chronologie
-des créneaux, écarts "inhabituel aujourd'hui", et le **programme probable**
+fréquences de créneaux/plages, heatmap jour×heure,
+écarts "inhabituel aujourd'hui", et le **programme probable**
 (`probableProgramme`) : jours de référence du même type (semaine/week-end/
 férié) dans une fenêtre ±21 jours (élargie à ±45, puis repliée sur la saison
 précédente si besoin), spectacle inclus si présent sur ≥ 50 % de ces jours
