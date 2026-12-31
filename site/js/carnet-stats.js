@@ -57,7 +57,29 @@
     };
   }
 
-  var carnetStats = { columns: columns, compute: compute };
+  // Tarifs d'une saison : ceux saisis pour elle (`pass.saisons`), sinon les tarifs généraux.
+  function passFor(pass, year) {
+    return Object.assign({}, pass, ((pass && pass.saisons) || {})[year]);
+  }
+
+  // Budget d'une saison, ou de plusieurs une fois additionnées (voir addBudgets).
+  function budget(stats, prices) {
+    var visits = stats.vs.length;
+    return {
+      visits: visits, seances: stats.seances, pass: prices.prixPass,
+      total: prices.prixPass + visits * prices.fraisVisite + stats.cines * prices.prixCine,
+      withoutPass: visits * prices.prixBillet,
+      threshold: prices.prixBillet > 0 ? Math.ceil(prices.prixPass / prices.prixBillet) : 0,
+    };
+  }
+  function addBudgets(budgets) {
+    return budgets.reduce(function (sum, b) {
+      ["visits", "seances", "pass", "total", "withoutPass"].forEach(function (k) { sum[k] += b[k]; });
+      return sum;
+    }, { visits: 0, seances: 0, pass: 0, total: 0, withoutPass: 0 });
+  }
+
+  var carnetStats = { columns: columns, compute: compute, passFor: passFor, budget: budget, addBudgets: addBudgets };
   window.PDF.carnetStats = carnetStats;
   if (typeof module !== "undefined" && module.exports) module.exports = carnetStats;
 })();

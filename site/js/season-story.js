@@ -241,8 +241,8 @@
     }
 
     /* 10. Pass : jamais de montant sans confirmation du prix pour cette saison */
-    var pass = carnet.pass;
-    if (pass && pass.prixPass > 0) {
+    var pass = PDF.carnetStats.passFor(carnet.pass, year);
+    if (pass.prixPass > 0) {
       var confirmed = !!pass.confirme && pass.confirme[year] === pass.prixPass;
       add({
         id: "pass", kicker: "Mon pass", title: confirmed ? "Coût par visite" : "Le prix de mon pass",
