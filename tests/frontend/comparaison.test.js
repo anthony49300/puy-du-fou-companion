@@ -22,3 +22,20 @@ test("periodLabel: month and season labels", () => {
   assert.strictEqual(cmp.periodLabel("2026-08"), "Août 2026");
   assert.strictEqual(cmp.periodLabel("2026"), "Saison 2026");
 });
+
+test("shortLabel: fits the two lists on a phone", () => {
+  const cmp = loadModule("comparaison.js");
+  assert.strictEqual(cmp.shortLabel("2026-10"), "Oct. 2026");
+  assert.strictEqual(cmp.shortLabel("2026"), "2026");
+});
+
+test("visibleRows: new shows rise, absent ones fall, under 0.5 % is stable", () => {
+  const cmp = loadModule("comparaison.js");
+  const row = (name, a, b, change) => ({ name, a: a && { sessions: a }, b: b && { sessions: b }, change });
+  const rows = [row("Up", 10, 12, 0.2), row("Flat", 50, 50, 0.004), row("Down", 40, 20, -0.5), row("New", 0, 5, null), row("Gone", 30, 0, null)];
+  const names = (filter, sort) => cmp.visibleRows(rows, filter, sort).map((r) => r.name);
+  assert.deepStrictEqual(names("all", "played"), ["Flat", "Gone", "Down", "Up", "New"]);
+  assert.deepStrictEqual(names("all", "change"), ["Gone", "New", "Down", "Up", "Flat"]);
+  assert.deepStrictEqual(names("up", "name"), ["New", "Up"]);
+  assert.deepStrictEqual(names("down", "name"), ["Down", "Gone"]);
+});
