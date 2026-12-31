@@ -22,30 +22,41 @@
 
     <div id="compare-error-slot"></div>
 
-    <section class="card compare-controls" aria-label="Périodes comparées">
+    <section class="visit-tools compare-controls" aria-label="Périodes comparées">
       <div class="segmented" id="compare-mode" role="group" aria-label="Type de période">
-        <button type="button" class="segment active" data-mode="month" aria-pressed="true"><span>Mois</span></button>
-        <button type="button" class="segment" data-mode="season" aria-pressed="false"><span>Saison entière</span></button>
+        <button type="button" class="segment active" data-mode="month" aria-pressed="true">Mois</button>
+        <button type="button" class="segment" data-mode="season" aria-pressed="false">Saison entière</button>
       </div>
-      <label class="compare-select">Période A<select id="compare-a" class="filter-select"></select></label>
-      <button type="button" class="icon-btn" id="compare-swap" aria-label="Inverser les périodes A et B">⇄</button>
-      <label class="compare-select">Période B<select id="compare-b" class="filter-select"></select></label>
+      <div class="compare-pick">
+        <label class="compare-select is-before">Avant<select id="compare-a" class="filter-select"></select></label>
+        <button type="button" class="icon-btn" id="compare-swap" aria-label="Inverser les deux périodes">⇄</button>
+        <label class="compare-select">Après<select id="compare-b" class="filter-select"></select></label>
+      </div>
       <button type="button" class="btn btn-outline" id="compare-copy-link">Copier le lien</button>
     </section>
 
-    <div id="compare-summary" class="stat-grid compare-summary"></div>
+    <section class="card compare-summary" id="compare-summary" aria-live="polite"><div class="skeleton" style="height:6rem;"></div></section>
 
-    <p class="text-muted compare-note">Les périodes n'ont pas forcément le même nombre de jours : l'évolution est calculée sur les séances par jour d'ouverture du parc (en petit), pas sur les totaux.</p>
-
-    <section class="section">
+    <section class="section" id="compare-shows-section" hidden>
       <h2>Spectacles</h2>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Séances par spectacle" id="compare-shows"></div>
+      <p class="text-muted">Séances par jour d'ouverture du parc, puis total de la période. L'évolution porte sur les séances par jour, car les périodes n'ont pas toujours le même nombre de jours.</p>
+      <div class="visit-tools compare-tools">
+        <div class="segmented" id="compare-filter" role="group" aria-label="Filtrer les spectacles"></div>
+        <label><span class="sr-only">Trier les spectacles</span>
+          <select id="compare-sort" class="filter-select">
+            <option value="played">Les plus joués</option>
+            <option value="change">Plus gros écarts</option>
+            <option value="name">Nom</option>
+          </select>
+        </label>
+      </div>
+      <div class="compare-list" id="compare-shows"></div>
     </section>
 
-    <section class="section">
+    <section class="section" id="compare-immersives-section" hidden>
       <h2>Spectacles immersifs</h2>
-      <p class="text-muted">L'évolution est calculée sur la durée d'ouverture moyenne par jour où l'immersif a ouvert.</p>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Accès continus" id="compare-immersives"></div>
+      <p class="text-muted">Durée d'ouverture moyenne par jour ouvert, puis nombre de jours ouverts.</p>
+      <div class="compare-list" id="compare-immersives"></div>
     </section>
   </div>
 </main>

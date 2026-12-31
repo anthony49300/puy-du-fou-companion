@@ -15,6 +15,9 @@
     mode: "month", // "month" (clé "2026-08") | "season" (clé "2026")
     a: null,
     b: null,
+    filter: "all", // "all" | "up" | "down"
+    sort: "played", // "played" | "change" | "name"
+    result: null,
     openDates: [], // enregistrements dates.json d'un jour d'ouverture avec programme
     indexes: {}, // année de saison -> promesse du schedule-index
   };
@@ -38,6 +41,13 @@
     if (!key) return "—";
     if (key.length === 4) return "Saison " + key;
     return PDF.MONTH_LABELS[+key.slice(5, 7) - 1] + " " + key.slice(0, 4);
+  }
+
+  // "Oct. 2026" : les deux listes tiennent côte à côte sur téléphone.
+  var SHORT_MONTHS = ["Janv.", "Févr.", "Mars", "Avril", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."];
+
+  function shortLabel(key) {
+    return key.length === 4 ? key : SHORT_MONTHS[+key.slice(5, 7) - 1] + " " + key.slice(0, 4);
   }
 
   function periodDays(key) {
@@ -90,6 +100,32 @@
     });
   }
 
+  /* ---------------- Tri et filtre ---------------- */
+  // Valeur comparée d'un côté : séances par jour, ou minutes d'ouverture pour un immersif.
+  function metric(row, side) {
+    return !row[side] ? 0 : row.immersive ? row[side].openAvg : row[side].perOpenDay;
+  }
+
+  // "up" | "down" | "flat" (moins de 0,5 %). Un spectacle nouveau monte, un absent baisse.
+  function trend(row) {
+    if (!row.a) return "up";
+    if (!row.b) return "down";
+    if (row.change == null || Math.abs(row.change) < 0.005) return "flat";
+    return row.change > 0 ? "up" : "down";
+  }
+
+  function visibleRows(rows, filter, sort) {
+    var byName = function (x, y) { return x.name.localeCompare(y.name, "fr"); };
+    var sessions = function (r) { return (r.b || r.a).sessions; };
+    var gap = function (r) { return r.a && r.b ? Math.abs(r.change || 0) : Infinity; }; // nouveaux et absents en tête
+    var order = {
+      played: function (x, y) { return sessions(y) - sessions(x) || byName(x, y); },
+      change: function (x, y) { return gap(x) === gap(y) ? byName(x, y) : gap(y) - gap(x); },
+      name: byName,
+    }[sort];
+    return rows.filter(function (r) { return filter === "all" || trend(r) === filter; }).sort(order);
+  }
+
   /* ---------------- Rendu ---------------- */
   function fmt1(n) {
     return PDF.formatNumberFR(n, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -100,78 +136,88 @@
     return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0");
   }
 
-  function changeHtml(ratio) {
-    if (ratio == null || !isFinite(ratio)) return '<span class="text-muted">—</span>';
-    var pct = Math.round(ratio * 1000) / 10;
-    if (Math.abs(pct) < 0.5) return '<span class="change is-flat">= stable</span>';
-    var label = PDF.formatNumberFR(Math.abs(pct), { maximumFractionDigits: 1 }) + " %";
-    return pct > 0
-      ? '<span class="change is-up">▲ +' + label + "</span>"
-      : '<span class="change is-down">▼ −' + label + "</span>";
+  function fmtPercent(ratio) {
+    return PDF.formatNumberFR(Math.abs(ratio) * 100, { maximumFractionDigits: 1 }) + " %";
   }
 
-  function tile(label, value, sub) {
-    return '<div class="stat-tile"><div class="stat-label">' + label + '</div><div class="stat-value">' + value + "</div>" +
-      (sub ? '<div class="stat-sub">' + sub + "</div>" : "") + "</div>";
+  function changeHtml(row) {
+    var way = trend(row);
+    var text = !row.a ? "Nouveau" : !row.b ? "Absent" : way === "flat" ? "Stable"
+      : (way === "up" ? "▲ +" : "▼ −") + fmtPercent(row.change);
+    return '<span class="change is-' + way + '">' + text + "</span>";
   }
 
-  function statusBadge(row) {
-    if (row.status === "new") return ' <span class="badge badge-default">Nouveau en ' + PDF.escapeHtml(periodLabel(state.b)) + "</span>";
-    if (row.status === "gone") return ' <span class="badge badge-default">Absent en ' + PDF.escapeHtml(periodLabel(state.b)) + "</span>";
-    return "";
+  // Deux barres à la même échelle ; `values` et `texts` : [avant, après].
+  function pairHtml(values, texts, max) {
+    return '<div class="compare-pair">' + values.map(function (value, i) {
+      return '<div class="bar-track"><div class="bar-fill' + (i ? "" : " bar-fill-before") + '" style="width:' + (max ? value / max * 100 : 0) + '%"></div></div>' +
+        '<div class="compare-value"><span class="sr-only">' + PDF.escapeHtml(periodLabel(i ? state.b : state.a)) + " : </span>" + texts[i] + "</div>";
+    }).join("") + "</div>";
   }
 
-  function showCell(side) {
-    if (!side) return '<td class="num text-muted">—</td>';
-    return '<td class="num">' + PDF.formatNumberFR(side.sessions) + ' <small class="text-muted">' + fmt1(side.perOpenDay) + "/j</small></td>";
+  function sideText(row, side) {
+    var s = row[side];
+    if (!s) return row.immersive ? "fermé" : "pas joué";
+    return row.immersive
+      ? "<strong>" + fmtDuration(s.openAvg) + "</strong> / jour · " + s.playedDays + " j"
+      : "<strong>" + fmt1(s.perOpenDay) + "</strong> / jour · " + PDF.formatNumberFR(s.sessions);
   }
 
-  function immersiveCell(side) {
-    if (!side) return '<td class="num text-muted">—</td>';
-    return '<td class="num">' + fmtDuration(side.openAvg) + ' <small class="text-muted">/ j · ' + side.playedDays + " j</small></td>";
+  function maxMetric(rows) {
+    return rows.reduce(function (max, r) { return Math.max(max, metric(r, "a"), metric(r, "b")); }, 0);
   }
 
-  function tableHtml(rows, cell, total) {
-    if (!rows.length) return '<p class="text-muted">Rien sur ces périodes.</p>';
-    var head = '<thead><tr><th scope="col">Spectacle</th><th scope="col" class="num">' + PDF.escapeHtml(periodLabel(state.a)) +
-      '</th><th scope="col" class="num">' + PDF.escapeHtml(periodLabel(state.b)) + '</th><th scope="col">Évolution</th></tr></thead>';
-    var body = rows.map(function (r) {
-      return '<tr><th scope="row">' + PDF.escapeHtml(r.name) + statusBadge(r) + "</th>" + cell(r.a) + cell(r.b) + "<td>" + changeHtml(r.change) + "</td></tr>";
+  function cardsHtml(rows, max) {
+    return rows.map(function (r) {
+      return '<article class="card compare-item"><header><h3>' + PDF.escapeHtml(r.name) + "</h3>" + changeHtml(r) + "</header>" +
+        pairHtml([metric(r, "a"), metric(r, "b")], [sideText(r, "a"), sideText(r, "b")], max) + "</article>";
+    }).join("") || '<p class="text-muted">Aucun spectacle dans ce cas.</p>';
+  }
+
+  function summaryHtml(t) {
+    var way = trend({ a: t.a, b: t.b, change: t.change });
+    var title = way === "flat" ? "Autant de séances par jour"
+      : fmtPercent(t.change) + " de séances par jour en " + (way === "up" ? "plus" : "moins");
+    var values = [t.a.perOpenDay, t.b.perOpenDay];
+    return "<div><h2>" + title + "</h2>" +
+      '<p class="text-muted">' + t.a.openDays + " → " + t.b.openDays + " jours d'ouverture<br>" +
+      PDF.formatNumberFR(t.a.sessions) + " → " + PDF.formatNumberFR(t.b.sessions) + " séances au total, hors immersifs</p></div>" +
+      pairHtml(values, values.map(function (v) { return "<strong>" + fmt1(v) + "</strong> / jour"; }), Math.max.apply(null, values));
+  }
+
+  function renderShows() {
+    var shows = state.result.rows.filter(function (r) { return !r.immersive; });
+    var filters = [["all", "Tous"], ["up", "Hausse"], ["down", "Baisse"]];
+    document.getElementById("compare-filter").innerHTML = filters.map(function (f) {
+      var on = f[0] === state.filter;
+      return '<button type="button" class="segment' + (on ? " active" : "") + '" data-filter="' + f[0] + '" aria-pressed="' + on + '">' +
+        f[1] + " " + visibleRows(shows, f[0], "name").length + "</button>";
     }).join("");
-    return '<table class="data-table compare-table">' + head + "<tbody>" + body + "</tbody>" + (total || "") + "</table>";
+    document.getElementById("compare-shows").innerHTML = cardsHtml(visibleRows(shows, state.filter, state.sort), maxMetric(shows));
   }
 
   function render(result) {
-    var t = result.totals;
-    document.getElementById("compare-summary").innerHTML =
-      tile("Jours d'ouverture", t.a.openDays + " → " + t.b.openDays, PDF.escapeHtml(periodLabel(state.a) + " → " + periodLabel(state.b))) +
-      tile("Séances par jour", fmt1(t.a.perOpenDay) + " → " + fmt1(t.b.perOpenDay), changeHtml(t.change)) +
-      tile("Séances au total", PDF.formatNumberFR(t.a.sessions) + " → " + PDF.formatNumberFR(t.b.sessions), "hors immersifs");
-
-    var bySessions = function (x, y) {
-      return ((y.b || y.a).sessions - (x.b || x.a).sessions) || x.name.localeCompare(y.name, "fr");
-    };
-    var shows = result.rows.filter(function (r) { return !r.immersive; }).sort(bySessions);
+    state.result = result;
     var immersives = result.rows.filter(function (r) { return r.immersive; }).sort(function (x, y) {
       return (y.b || y.a).openAvg - (x.b || x.a).openAvg;
     });
-    var total = '<tfoot><tr><th scope="row">Total spectacles</th>' +
-      '<td class="num">' + PDF.formatNumberFR(t.a.sessions) + ' <small class="text-muted">' + fmt1(t.a.perOpenDay) + "/j</small></td>" +
-      '<td class="num">' + PDF.formatNumberFR(t.b.sessions) + ' <small class="text-muted">' + fmt1(t.b.perOpenDay) + "/j</small></td>" +
-      "<td>" + changeHtml(t.change) + "</td></tr></tfoot>";
-    document.getElementById("compare-shows").innerHTML = tableHtml(shows, showCell, total);
-    document.getElementById("compare-immersives").innerHTML = tableHtml(immersives, immersiveCell);
+    document.getElementById("compare-summary").innerHTML = summaryHtml(result.totals);
+    document.getElementById("compare-shows-section").hidden = false;
+    document.getElementById("compare-immersives-section").hidden = !immersives.length;
+    renderShows();
+    document.getElementById("compare-immersives").innerHTML = cardsHtml(immersives, maxMetric(immersives));
   }
 
   function run() {
     syncUrl();
     if (!state.a || !state.b) {
-      document.getElementById("compare-shows").innerHTML = '<p class="text-muted">Pas assez de données pour comparer deux périodes.</p>';
+      document.getElementById("compare-summary").innerHTML = '<p class="text-muted">Pas assez de données pour comparer deux périodes.</p>';
       return;
     }
-    document.getElementById("compare-shows").innerHTML = '<div class="skeleton" style="height:12rem;"></div>';
+    var a = state.a, b = state.b;
     Promise.all([loadPeriod(state.a), loadPeriod(state.b)])
       .then(function (periods) {
+        if (a !== state.a || b !== state.b) return; // périodes changées entre-temps
         var result = PDF.scheduleStats.comparePeriods(
           { a: periods[0].spectacles, b: periods[1].spectacles },
           { a: periods[0].openDays, b: periods[1].openDays }
@@ -189,7 +235,7 @@
     ["a", "b"].forEach(function (which) {
       var select = document.getElementById("compare-" + which);
       select.innerHTML = keys.map(function (k) {
-        return '<option value="' + k + '"' + (k === state[which] ? " selected" : "") + ">" + PDF.escapeHtml(periodLabel(k)) + "</option>";
+        return '<option value="' + k + '"' + (k === state[which] ? " selected" : "") + ">" + PDF.escapeHtml(shortLabel(k)) + "</option>";
       }).join("");
     });
     document.querySelectorAll("#compare-mode .segment").forEach(function (btn) {
@@ -257,6 +303,17 @@
       run();
     });
     document.getElementById("compare-copy-link").addEventListener("click", copyLink);
+    document.getElementById("compare-filter").addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-filter]");
+      if (!btn) return;
+      state.filter = btn.getAttribute("data-filter");
+      renderShows();
+      document.querySelector('[data-filter="' + state.filter + '"]').focus();
+    });
+    document.getElementById("compare-sort").addEventListener("change", function (e) {
+      state.sort = e.target.value;
+      renderShows();
+    });
   }
 
   function init() {
@@ -281,6 +338,6 @@
 
   // Exposé pour les tests (tests/frontend/) — no-op dans un navigateur.
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { defaultPair: defaultPair, periodLabel: periodLabel, _state: state };
+    module.exports = { defaultPair: defaultPair, periodLabel: periodLabel, shortLabel: shortLabel, trend: trend, visibleRows: visibleRows, _state: state };
   }
 })();
