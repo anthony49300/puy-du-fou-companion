@@ -536,7 +536,9 @@ Deux workflows dans `.github/workflows/` :
   `data/known_private_events.json`, `data/known_spectacles.json`,
   `data/seasons.json`). `collect-daily` ne couvre qu'aujourd'hui, demain et
   après-demain : une séance manuelle saisie pour une date plus lointaine est
-  prise en compte quand cette date entre dans la fenêtre.
+  prise en compte quand cette date entre dans la fenêtre. Si la
+  collecte échoue, le site est publié avec les données connues, puis le run
+  finit en échec pour que GitHub envoie un e-mail.
 - **`deploy-pages.yml`** : déclenché par le workflow précédent (ou
   manuellement, ou par un push sur `master` touchant `site/**`/`data/json/**`). Il
   prépare un dossier `_site/` avec `scripts/build_site.js` (contenu de `site/`
