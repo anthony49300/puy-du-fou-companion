@@ -17,89 +17,89 @@
   <div class="container">
     <section class="page-hero">
       <h1>Statistiques</h1>
-      <p class="lede">Vue d'ensemble chiffrée du programme : volumes de représentations, répartition horaire et comparaison entre saisons.</p>
+      <p class="lede">Le programme en chiffres : séances, spectacles et horaires les plus réguliers, saison par saison.</p>
     </section>
 
     <div id="stats-error-slot"></div>
 
-    <div class="chip-row" id="stats-year-select"></div>
+    <div class="visit-tools" id="statsYears" hidden></div>
 
-    <div class="stat-grid" id="global-stats">
-      <div class="stat-tile"><div class="skeleton" style="height:2.4rem;"></div></div>
-      <div class="stat-tile"><div class="skeleton" style="height:2.4rem;"></div></div>
-      <div class="stat-tile"><div class="skeleton" style="height:2.4rem;"></div></div>
+    <div class="tab-bar" role="tablist" id="statsTabs" aria-label="Sections des statistiques">
+      <button type="button" class="tab active" role="tab" id="tab-btn-chiffres" data-tab="chiffres" aria-selected="true" aria-controls="tab-chiffres" tabindex="0">Chiffres</button>
+      <button type="button" class="tab" role="tab" id="tab-btn-graphiques" data-tab="graphiques" aria-selected="false" aria-controls="tab-graphiques" tabindex="-1">Graphiques</button>
+      <button type="button" class="tab" role="tab" id="tab-btn-creneaux" data-tab="creneaux" aria-selected="false" aria-controls="tab-creneaux" tabindex="-1">Créneaux</button>
     </div>
 
-    <section class="section">
-      <div class="flex-between">
-        <h2>Comparaison des saisons</h2>
-      </div>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Comparaison des saisons">
-        <table class="data-table" id="season-table">
-          <thead>
-            <tr><th>Saison</th><th>Spectacles</th><th>Représentations</th><th>Jours collectés</th></tr>
-          </thead>
-          <tbody><tr><td colspan="4" class="text-muted">Chargement…</td></tr></tbody>
-        </table>
+    <section id="tab-chiffres" role="tabpanel" aria-labelledby="tab-btn-chiffres">
+      <h2 class="sr-only">Chiffres</h2>
+      <div class="stats-tiles" id="statsTiles">
+        <div class="stat-tile"><div class="skeleton" style="height:2.4rem;"></div></div>
+        <div class="stat-tile"><div class="skeleton" style="height:2.4rem;"></div></div>
       </div>
     </section>
 
-    <section class="section">
-      <div class="flex-between">
-        <h2>Graphiques</h2>
-        <div class="chip-row" id="period-filter" role="group" aria-label="Période affichée (graphiques par jour)">
-          <button type="button" class="chip active" data-days="30">30 jours</button>
-          <button type="button" class="chip" data-days="90">90 jours</button>
-          <button type="button" class="chip" data-days="0">Toute la saison</button>
+    <section id="tab-graphiques" role="tabpanel" aria-labelledby="tab-btn-graphiques" hidden>
+      <h2 class="sr-only">Graphiques</h2>
+      <div class="stats-charts">
+        <div class="card chart-card stats-wide">
+          <div class="visit-tools stats-head">
+            <h3>Jour après jour</h3>
+            <div class="segmented" id="statsPeriod" role="group" aria-label="Période">
+              <button type="button" class="segment" data-days="30" aria-pressed="false">30 jours</button>
+              <button type="button" class="segment" data-days="90" aria-pressed="false">90 jours</button>
+              <button type="button" class="segment active" data-days="0" aria-pressed="true">Saison</button>
+            </div>
+          </div>
+          <p class="stats-readout" id="dailyReadout"></p>
+          <svg class="stats-daily" id="dailyChart" role="img" aria-label="Séances par jour, détail dans le tableau ci-dessous"></svg>
+          <details class="chart-table-details">
+            <summary>Voir les données en tableau</summary>
+            <div class="table-wrap" tabindex="0" role="region" aria-label="Séances par jour"><table class="data-table" id="dailyTable"></table></div>
+          </details>
+        </div>
+        <div class="card chart-card">
+          <h3>Par spectacle</h3>
+          <p class="chart-desc">Du plus au moins programmé. En bleu : nocturne.</p>
+          <div id="showBars"></div>
+        </div>
+        <div class="stats-column">
+          <div class="card chart-card">
+            <h3>Par heure</h3>
+            <p class="chart-desc">Séances qui commencent à chaque heure. Les jours fériés comptent comme un week-end.</p>
+            <div class="visit-tools">
+              <div class="segmented" id="statsDayType" role="group" aria-label="Type de jour">
+                <button type="button" class="segment active" data-daytype="all" aria-pressed="true">Tous</button>
+                <button type="button" class="segment" data-daytype="weekday" aria-pressed="false">Semaine</button>
+                <button type="button" class="segment" data-daytype="weekend" aria-pressed="false">Week-end</button>
+              </div>
+            </div>
+            <div id="hourBars"></div>
+          </div>
+          <div class="card chart-card" id="immersiveCard">
+            <h3>Ouverture des immersifs</h3>
+            <p class="chart-desc">Durée moyenne par jour d'ouverture, puis total de la saison.</p>
+            <div id="immersiveBars"></div>
+          </div>
         </div>
       </div>
-      <p class="text-muted">La période ne s'applique qu'aux deux graphiques par jour.</p>
-      <div class="charts-grid" id="charts-grid">
-        <!-- injecté par statistiques.js -->
-      </div>
     </section>
 
-    <section class="section" id="schedule-density-section">
-      <div class="flex-between">
-        <h2>Densité horaire</h2>
-        <div class="segmented" id="density-daytype" role="group" aria-label="Type de jour">
-          <button type="button" class="segment active" data-daytype="all" aria-pressed="true"><span>Tous</span></button>
-          <button type="button" class="segment" data-daytype="weekday" aria-pressed="false"><span>Semaine</span></button>
-          <button type="button" class="segment" data-daytype="weekend" aria-pressed="false"><span>Week-end</span></button>
+    <section id="tab-creneaux" role="tabpanel" aria-labelledby="tab-btn-creneaux" hidden>
+      <h2 class="sr-only">Créneaux les plus réguliers</h2>
+      <div class="visit-tools stats-head">
+        <p class="text-muted">L'horaire le plus régulier de chaque spectacle. Le pourcentage indique la part des jours où il est joué à cette heure.</p>
+        <div class="segmented" id="statsSort" role="group" aria-label="Trier">
+          <button type="button" class="segment active" data-sort="share" aria-pressed="true">Régularité</button>
+          <button type="button" class="segment" data-sort="name" aria-pressed="false">Nom</button>
         </div>
       </div>
-      <p class="text-muted">Nombre de représentations démarrant à chaque heure sur la saison en cours (jours fériés comptés comme week-end), calculé à partir des horaires habituels de chaque spectacle.</p>
-      <div class="card chart-card">
-        <div class="chart-wrap"><canvas id="chart-density"></canvas></div>
-        <details class="chart-table-details">
-          <summary>Voir les données en tableau</summary>
-          <div class="table-wrap" tabindex="0" role="region" aria-label="Densité des séances"><table class="data-table" id="chart-density-table"></table></div>
-        </details>
-      </div>
-    </section>
-
-    <section class="section" id="safest-slot-section">
-      <h2>Créneau le plus sûr par spectacle</h2>
-      <p class="text-muted">Le créneau (ou la plage en continu) le plus fréquent de chaque spectacle sur la saison en cours.</p>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Créneau le plus sûr par spectacle">
-        <table class="data-table" id="safest-slot-table">
-          <thead>
-            <tr>
-              <th data-sort="name" aria-sort="none">Spectacle</th>
-              <th data-sort="time" aria-sort="none">Meilleur créneau</th>
-              <th data-sort="share" aria-sort="descending">Part</th>
-            </tr>
-          </thead>
-          <tbody><tr><td colspan="3" class="text-muted">Chargement…</td></tr></tbody>
-        </table>
-      </div>
+      <div class="stats-slots" id="statsSlots"></div>
     </section>
   </div>
 </main>
 
 <footer id="site-footer"></footer>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" integrity="sha256-SERKgtTty1vsDxll+qzd4Y2cF9swY9BCq62i9wXJ9Uo=" crossorigin="anonymous"></script>
 <script src="js/icons.js"></script>
 <script src="js/app.js"></script>
 <script src="js/schedule-stats.js"></script>
