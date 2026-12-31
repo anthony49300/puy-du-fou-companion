@@ -256,6 +256,7 @@ html, body { margin: 0; padding: 0; }
 
 html {
   scroll-behavior: smooth;
+  scrollbar-gutter: stable; /* short and long pages keep the same width */
 }
 
 body {
@@ -1117,7 +1118,8 @@ input[type="text"]:focus, select:focus { border-color: var(--accent-2); outline:
   /* No official grid for this day (off-season, closed, estimate, message) */
   .no-official-programme .hgrid-only, .no-official-programme .programme-aside { display: none; }
 }
-.no-official-programme #search-toggle, .no-official-programme #search-bar-wrap#search-bar-wrap { display: none; }
+/* Hidden but still in the grid, so the day selector does not move. */
+.no-official-programme #search-toggle, .no-official-programme #search-bar-wrap { visibility: hidden; }
 
 /* Carte de la grille horaire desktop (voir maquette "Programme — Desktop") :
    avant, un <div> nu sans fond/bordure propres — maintenant une vraie carte,
@@ -1353,14 +1355,14 @@ input[type="text"]:focus, select:focus { border-color: var(--accent-2); outline:
 .tab-bar {
   display: flex;
   gap: 1.5rem;
-  border-bottom: 2px solid var(--border-soft);
+  /* Drawn inside: a tab overlapping a real border would make the bar scroll vertically. */
+  box-shadow: inset 0 -2px var(--border-soft);
   overflow-x: auto;
 }
 .tab-bar .tab {
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
-  margin-bottom: -2px;
   padding: 0.65rem 0.1rem;
   font-size: 0.92rem;
   font-weight: 600;
@@ -2417,6 +2419,11 @@ table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
 .prog-hero-titles h1 { margin-bottom: 0; white-space: nowrap; }
 #today-title { margin-bottom: 0; }
 .prog-freshness { margin: 0.2rem 0 0; font-size: 0.75rem; color: var(--muted); }
+/* Room kept when a day has no programme: the day selector must not move. */
+#programme-meta, .prog-freshness { min-height: 1.55em; }
+@media (max-width: 519px), (min-width: 1360px) and (max-width: 1459px) { .prog-freshness { min-height: 3.1em; } }
+@media (max-width: 439px) { #programme-meta { min-height: 3.1em; } }
+@media (max-width: 379px) { .prog-freshness { min-height: 4.65em; } }
 #search-toggle { grid-area: stoggle; }
 #custom-date-toggle { grid-area: cal; }
 .day-nav { grid-area: days; }
@@ -2653,6 +2660,7 @@ table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
 /* ---------- "Ma saison" (ma-saison.html) : plein écran, écran par écran ---------- */
 body.is-story #site-header, body.is-story #site-footer, body.is-story .tabbar { display: none; }
 body.is-story { padding: 0; }
+html:has(body.is-story) { scrollbar-gutter: auto; }
 body.is-story #ma-saison {
   flex: none; container-type: inline-size;
   display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; padding: 0; margin: 0;
