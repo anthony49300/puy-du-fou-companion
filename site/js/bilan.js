@@ -7,13 +7,20 @@
 
   var state = { years: [], recaps: {}, selectedYear: null };
 
-  function tile(label, value, sub) {
+  function num(n) { return PDF.formatNumberFR(n); }
+
+  function tile(label, value, sub, wide) {
     return (
-      '<div class="stat-tile"><div class="stat-label">' + PDF.escapeHtml(label) + "</div>" +
-      '<div class="stat-value">' + (value == null ? "—" : PDF.escapeHtml(String(value))) + "</div>" +
-      (sub ? '<div class="stat-sub">' + PDF.escapeHtml(sub) + "</div>" : "") +
+      '<div class="stat-tile' + (wide ? " stat-wide" : "") + '"><div class="stat-label">' + label + "</div>" +
+      '<div class="stat-value">' + value + "</div>" +
+      (sub ? '<div class="stat-sub">' + sub + "</div>" : "") +
       "</div>"
     );
+  }
+
+  function recordTile(label, day) {
+    var date = day && PDF.parseISODate(day.date).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    return tile(label, day ? day.count + " séances" : "—", date, true);
   }
 
   function renderBars(entries) {
@@ -23,7 +30,7 @@
       return (
         '<div class="bar"><div class="bar-label">' + PDF.escapeHtml(e.name) + "</div>" +
         '<div class="bar-track"><div class="bar-fill" style="width:' + w + '%"></div></div>' +
-        '<div class="bar-count">' + e.count + "</div></div>"
+        '<div class="bar-count">' + num(e.count) + "</div></div>"
       );
     }).join("") + "</div>";
   }
@@ -46,16 +53,16 @@
       '<p class="text-muted">' + PDF.formatDateFR(recap.start_date) + " → " + PDF.formatDateFR(recap.end_date) + "</p>" +
       '<p><a class="btn btn-outline" href="ma-saison.html?annee=' + recap.year + '">Ma saison ' + recap.year + "</a></p>" +
       banner +
-      '<div class="stat-grid">' +
-      tile("Spectacles distincts", recap.total_spectacles) +
-      tile("Représentations totales", recap.total_representations) +
-      tile("Jours collectés", recap.days_collected) +
-      tile("Jours de fermeture", recap.closed_days_count) +
-      tile("Moyenne / jour", PDF.formatNumberFR(recap.avg_per_day)) +
-      tile("Jour le plus chargé", recap.max_per_day ? recap.max_per_day.count : null, recap.max_per_day ? PDF.formatDateFR(recap.max_per_day.date) : "") +
-      tile("Jour le plus calme", recap.min_per_day ? recap.min_per_day.count : null, recap.min_per_day ? PDF.formatDateFR(recap.min_per_day.date) : "") +
-      tile("Représentations en continu", recap.continuous_count) +
-      tile("Représentations nocturnes", recap.nocturnal_count) +
+      // Le total "en continu" est déjà dans la répartition par catégorie (immersifs).
+      '<div class="stats-tiles">' +
+      tile("Représentations", num(recap.total_representations)) +
+      tile("Moyenne par jour", num(recap.avg_per_day)) +
+      tile("Jours enregistrés", num(recap.days_collected)) +
+      tile("Jours de fermeture", num(recap.closed_days_count)) +
+      tile("Spectacles", num(recap.total_spectacles)) +
+      tile("Nocturnes", num(recap.nocturnal_count)) +
+      recordTile("Journée la plus chargée", recap.max_per_day) +
+      recordTile("Journée la plus calme", recap.min_per_day) +
       "</div>" +
       '<div class="charts-grid" style="margin-top:1.25rem">' +
       '<div class="card chart-card"><h3>Répartition par catégorie</h3>' + renderBars(catEntries) + "</div>" +
@@ -66,17 +73,22 @@
 
   function renderYearSelect() {
     var wrap = document.getElementById("bilan-year-select");
-    if (state.years.length <= 1) { wrap.hidden = true; return; }
-    wrap.hidden = false;
-    wrap.innerHTML = state.years.map(function (y) {
-      return '<button type="button" class="chip' + (y === state.selectedYear ? " active" : "") + '" data-year="' + y + '">' + y + "</button>";
-    }).join("");
-    wrap.querySelectorAll(".chip").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        state.selectedYear = +btn.getAttribute("data-year");
-        renderYearSelect();
-        renderRecap(state.recaps[state.selectedYear]);
-      });
+    wrap.hidden = state.years.length <= 1;
+    wrap.innerHTML = '<div class="segmented" role="group" aria-label="Saison">' + state.years.map(function (y) {
+      var on = y === state.selectedYear;
+      return '<button type="button" class="segment' + (on ? " active" : "") + '" data-year="' + y + '" aria-pressed="' + on + '">' + y + "</button>";
+    }).join("") + "</div>";
+  }
+
+  function initYearSelect() {
+    var wrap = document.getElementById("bilan-year-select");
+    wrap.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-year]");
+      if (!btn) return;
+      state.selectedYear = +btn.getAttribute("data-year");
+      renderYearSelect();
+      wrap.querySelector(".active").focus();
+      renderRecap(state.recaps[state.selectedYear]);
     });
   }
 
@@ -90,6 +102,7 @@
   }
 
   function init() {
+    initYearSelect();
     Promise.all([PDF.fetchJSON("dates.json"), PDF.fetchJSON("today.json").catch(function () { return null; })])
       .then(function (results) {
         var dates = results[0], today = results[1];

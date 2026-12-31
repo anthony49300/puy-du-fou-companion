@@ -2153,7 +2153,7 @@ table.data-table th[data-sort][aria-sort="descending"]::after { content: " \25BC
 .progress-track { background: var(--bg-elevated); border-radius: 999px; height: 0.6rem; overflow: hidden; margin: 0.75rem 0; }
 .progress-fill { height: 100%; background: var(--accent-2); border-radius: 999px; }
 
-/* Page Statistiques */
+/* Page Statistiques (.stats-tiles sert aussi au Bilan de saison) */
 #statsTabs { margin-bottom: 1.25rem; }
 .stats-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
 .stats-tiles .stat-wide { grid-column: 1 / -1; }
