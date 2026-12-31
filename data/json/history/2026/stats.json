@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-31T01:27:57+00:00",
+  "updated_at": "2026-12-31T15:22:02+00:00",
   "global": {
     "total_spectacles": 19,
-    "total_representations": 9422,
-    "avg_per_day": 48.07,
+    "total_representations": 9411,
+    "avg_per_day": 48.02,
     "min_per_day": {
       "date": "2026-12-18",
       "count": 15
@@ -16,12 +16,12 @@
       {
         "slug": "lepee-du-roi-arthur",
         "name": "L'Épée du Roi Arthur",
-        "count": 1094
+        "count": 1090
       },
       {
         "slug": "les-automates-musiciens",
         "name": "Les Automates Musiciens",
-        "count": 995
+        "count": 994
       },
       {
         "slug": "le-mime-et-letoile",
@@ -73,11 +73,11 @@
     "representations_per_spectacle": [
       {
         "name": "L'Épée du Roi Arthur",
-        "count": 1094
+        "count": 1090
       },
       {
         "name": "Les Automates Musiciens",
-        "count": 995
+        "count": 994
       },
       {
         "name": "Le Mime et l'Étoile",
@@ -97,7 +97,7 @@
       },
       {
         "name": "Les Vikings",
-        "count": 665
+        "count": 663
       },
       {
         "name": "Le Bal des Oiseaux Fantômes",
@@ -105,11 +105,11 @@
       },
       {
         "name": "Les Grandes Eaux",
-        "count": 565
+        "count": 563
       },
       {
         "name": "Le Secret de la Lance",
-        "count": 560
+        "count": 558
       },
       {
         "name": "La Renaissance du Château",
@@ -927,7 +927,7 @@
       },
       {
         "date": "2027-01-01",
-        "count": 14
+        "count": 10
       },
       {
         "date": "2027-01-02",
@@ -1713,7 +1713,7 @@
       },
       {
         "date": "2027-01-01",
-        "count": 31
+        "count": 20
       },
       {
         "date": "2027-01-02",
@@ -1735,11 +1735,11 @@
       },
       {
         "hour": "11:00",
-        "count": 1264
+        "count": 1263
       },
       {
         "hour": "12:00",
-        "count": 1053
+        "count": 1048
       },
       {
         "hour": "13:00",
@@ -1747,15 +1747,15 @@
       },
       {
         "hour": "14:00",
-        "count": 912
+        "count": 910
       },
       {
         "hour": "15:00",
-        "count": 981
+        "count": 980
       },
       {
         "hour": "16:00",
-        "count": 732
+        "count": 730
       },
       {
         "hour": "17:00",
@@ -1763,7 +1763,7 @@
       },
       {
         "hour": "18:00",
-        "count": 644
+        "count": 643
       },
       {
         "hour": "19:00",
@@ -1771,7 +1771,7 @@
       },
       {
         "hour": "20:00",
-        "count": 195
+        "count": 196
       },
       {
         "hour": "21:00",
@@ -1789,11 +1789,11 @@
     "top_spectacles": [
       {
         "name": "L'Épée du Roi Arthur",
-        "count": 1094
+        "count": 1090
       },
       {
         "name": "Les Automates Musiciens",
-        "count": 995
+        "count": 994
       },
       {
         "name": "Le Mime et l'Étoile",
@@ -1813,7 +1813,7 @@
       },
       {
         "name": "Les Vikings",
-        "count": 665
+        "count": 663
       },
       {
         "name": "Le Bal des Oiseaux Fantômes",
@@ -1821,11 +1821,11 @@
       },
       {
         "name": "Les Grandes Eaux",
-        "count": 565
+        "count": 563
       },
       {
         "name": "Le Secret de la Lance",
-        "count": 560
+        "count": 558
       }
     ],
     "bottom_spectacles": [
@@ -1867,7 +1867,7 @@
       },
       {
         "name": "Le Secret de la Lance",
-        "count": 560
+        "count": 558
       }
     ]
   }
