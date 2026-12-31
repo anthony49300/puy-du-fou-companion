@@ -1,9 +1,8 @@
 /* =========================================================================
-   historique.js — logique de la page "Historique"
-   Calendrier mensuel (CSS/JS pur) + détail d'une date + comparaison de
-   deux dates. Les dates passées sont chargées depuis
-   ../data/json/history/{année}/{date}.json quand ce fichier existe, avec
-   repli sur le résumé de dates.json sinon.
+   historique.js — page "Historique" : un calendrier, le programme du jour
+   choisi (par spectacle ou par heure) et la comparaison avec une autre date.
+   Chaque jour vient de history/{année}/{date}.json, avec repli sur le
+   résumé de dates.json si ce fichier manque.
    ========================================================================= */
 (function () {
   "use strict";
@@ -15,15 +14,15 @@
     viewYear: null,
     viewMonth: null, // 0-11
     selectedDate: null,
+    otherDate: null, // deuxième date de la comparaison
+    picking: false, // "Comparer" touché : le prochain jour choisi devient otherDate
+    view: "show", // "show" (par spectacle) | "hour" (par heure)
+    days: {}, // date -> détail du jour (null si le fichier manque)
     scale: null, // PDF.scheduleStats.intensityScale des séances (hors immersifs) des jours ouverts
     colorBy: "", // "" = toutes les séances, sinon slug du spectacle qui colore le calendrier
     spectacles: [], // [{slug, name}] proposés dans "Colorer par"
     spectacleDays: {}, // date -> nombre de séances/plages du spectacle choisi
     spectacleScale: null,
-    compare: {
-      a: { year: null, month: null, date: null },
-      b: { year: null, month: null, date: null },
-    },
   };
 
   /* ---------------- Calendrier (composant réutilisable dans app.js) ---------------- */
@@ -33,9 +32,11 @@
   // cette page : ici, un jour sans donnée reste grisé et non cliquable.
   function dayCellInfo(record, isSelected, dateStr) {
     var hasData = !!record;
+    var isBase = isSelected && (state.picking || state.otherDate);
+    isSelected = isSelected || (!!dateStr && dateStr === state.otherDate);
     var isClosed = hasData && (record.status === "closed_day" || record.status === "out_of_season");
     var isPrivate = hasData && record.status === "private_event";
-    var cls = "cal-day" + (hasData ? " has-data" : "") + (isClosed ? " is-closed" : "") + (isPrivate ? " is-private" : "") + (isSelected ? " is-selected" : "");
+    var cls = "cal-day" + (hasData ? " has-data" : "") + (isClosed ? " is-closed" : "") + (isPrivate ? " is-private" : "") + (isSelected ? " is-selected" : "") + (isBase ? " is-base" : "");
     var title = !hasData
       ? "Aucune donnée"
       : isClosed ? "Parc fermé le " + PDF.formatDateFR(dateStr)
@@ -114,12 +115,12 @@
     var options = '<option value="">Toutes les séances</option>' + state.spectacles.map(function (sp) {
       return '<option value="' + PDF.escapeHtml(sp.slug) + '"' + (sp.slug === state.colorBy ? " selected" : "") + ">" + PDF.escapeHtml(sp.name) + "</option>";
     }).join("");
-    el.innerHTML =
-      '<div class="heat-legend" aria-hidden="true">' + (state.colorBy ? "Séances du spectacle" : "Séances hors immersifs") + " : moins " +
-      [0, 1, 2, 3, 4].map(function (l) { return '<span class="heat-swatch heat-' + l + '"></span>'; }).join("") + " plus</div>" +
-      '<label class="cal-color-by">Colorer par <select id="cal-color-by" class="filter-select">' + options + "</select></label>" +
-      '<div class="cal-summary"><h3>' + PDF.MONTH_LABELS[state.viewMonth] + " " + state.viewYear + "</h3>" + monthSummaryHtml() + "</div>";
+    var hadFocus = el.contains(document.activeElement);
+    el.hidden = false;
+    el.innerHTML = "<h3>" + PDF.MONTH_LABELS[state.viewMonth] + " " + state.viewYear + "</h3>" + monthSummaryHtml() +
+      '<label class="cal-color-by">Colorer le calendrier selon<select id="cal-color-by" class="filter-select">' + options + "</select></label>";
     document.getElementById("cal-color-by").addEventListener("change", function (e) { setColorBy(e.target.value); });
+    if (hadFocus) document.getElementById("cal-color-by").focus();
   }
 
   function seasonYears() {
@@ -165,277 +166,251 @@
       .catch(function () { /* "Colorer par" reste limité à toutes les séances */ });
   }
 
+  // "2026-08" pour chaque mois ayant au moins une date enregistrée.
+  function months() {
+    return Array.from(new Set(state.sortedDates.map(function (d) { return d.slice(0, 7); })));
+  }
+
+  function viewedMonth() {
+    return state.viewYear + "-" + String(state.viewMonth + 1).padStart(2, "0");
+  }
+
+  function showMonth(key) {
+    state.viewYear = +key.slice(0, 4);
+    state.viewMonth = +key.slice(5, 7) - 1;
+  }
+
   function renderCalendar() {
+    var wrap = document.getElementById("calendar-wrap");
+    // Le calendrier est redessiné : le focus revient sur le même bouton.
+    var focused = wrap.contains(document.activeElement) ? document.activeElement : null;
+    var refocus = !focused ? null
+      : focused.id ? "#" + focused.id
+      : focused.dataset.date ? '[data-date="' + focused.dataset.date + '"]'
+      : "." + focused.className;
+
     PDF.renderMiniCalendar(
       "calendar-wrap", state.viewYear, state.viewMonth, state.dateMap, state.selectedDate,
-      dayCellInfo, selectDate, changeMonth
+      dayCellInfo, pickDate, changeMonth
     );
+    var keys = months(), at = keys.indexOf(viewedMonth());
+    var select = document.createElement("select");
+    select.id = "cal-month";
+    select.className = "filter-select";
+    select.setAttribute("aria-label", "Mois");
+    select.innerHTML = keys.slice().reverse().map(function (key) {
+      return '<option value="' + key + '"' + (key === viewedMonth() ? " selected" : "") + ">" +
+        PDF.MONTH_LABELS[+key.slice(5, 7) - 1] + " " + key.slice(0, 4) + "</option>";
+    }).join("");
+    select.addEventListener("change", function () { showMonth(select.value); renderCalendar(); });
+    wrap.querySelector(".calendar-title").replaceWith(select);
+    wrap.querySelector(".cal-nav-prev").disabled = at <= 0;
+    wrap.querySelector(".cal-nav-next").disabled = at === keys.length - 1;
+    wrap.querySelectorAll(".cal-day.is-selected").forEach(function (btn) { btn.setAttribute("aria-pressed", "true"); });
+    wrap.insertAdjacentHTML("beforeend", '<div class="heat-legend" aria-hidden="true">moins ' +
+      [0, 1, 2, 3, 4].map(function (l) { return '<span class="heat-swatch heat-' + l + '"></span>'; }).join("") + " plus de séances</div>");
+    if (refocus) {
+      var target = wrap.querySelector(refocus);
+      if (target) (target.disabled ? select : target).focus();
+    }
     renderCalendarExtras();
   }
 
   function changeMonth(delta) {
-    var newMonth = state.viewMonth + delta;
-    var newYear = state.viewYear;
-    if (newMonth < 0) { newMonth = 11; newYear -= 1; }
-    if (newMonth > 11) { newMonth = 0; newYear += 1; }
-    state.viewMonth = newMonth;
-    state.viewYear = newYear;
-    renderCalendar();
+    var keys = months();
+    var key = keys[keys.indexOf(viewedMonth()) + delta];
+    if (key) { showMonth(key); renderCalendar(); }
   }
 
-  /* ---------------- Détail d'une date ---------------- */
+  /* ---------------- Programme d'un jour ---------------- */
 
-  function buildSlotsFromToday(today) {
-    var slots = [];
-    (today.spectacles || []).forEach(function (spectacle) {
-      (spectacle.representations || []).forEach(function (rep) {
-        slots.push({ spectacle: spectacle, rep: rep });
-      });
+  function timeLabel(rep) {
+    var label = PDF.formatTimeFR(rep.start) + (rep.is_continuous && rep.end ? "–" + PDF.formatTimeFR(rep.end) : "");
+    return label + (rep.status === "complet" || rep.status === "exceptionnel" ? " " + rep.status : "");
+  }
+
+  // Une entrée par spectacle, triée par première séance, immersifs à la fin.
+  function dayShows(dayData) {
+    return ((dayData && dayData.spectacles) || []).map(function (sp) {
+      var reps = (sp.representations || []).slice().sort(function (a, b) { return (a.start || "").localeCompare(b.start || ""); });
+      return {
+        slug: sp.slug, name: sp.name, first: reps.length ? reps[0].start || "" : "",
+        kind: sp.category === "spectacle_immersif" ? "immersive" : sp.category === "spectacle_nocturne" ? "night" : "",
+        times: reps.map(timeLabel),
+      };
+    }).filter(function (s) { return s.times.length; }).sort(function (a, b) {
+      return (a.kind === "immersive") - (b.kind === "immersive") || a.first.localeCompare(b.first) || a.name.localeCompare(b.name, "fr");
     });
-    slots.sort(function (a, b) {
-      if (a.rep.is_continuous && b.rep.is_continuous) return 0;
-      if (a.rep.is_continuous) return -1;
-      if (b.rep.is_continuous) return 1;
-      return (a.rep.start || "").localeCompare(b.rep.start || "");
+  }
+
+  // [{ time, names }] dans l'ordre de la journée, immersifs exclus.
+  function byHour(shows) {
+    var hours = {};
+    shows.forEach(function (s) {
+      if (s.kind !== "immersive") s.times.forEach(function (t) { (hours[t] = hours[t] || []).push(s.name); });
     });
-    return slots;
+    return Object.keys(hours).sort().map(function (t) { return { time: t, names: hours[t] }; });
   }
 
-  function renderTimelineHtml(dayData) {
-    var slots = buildSlotsFromToday(dayData);
-    if (!slots.length) return '<p class="text-muted">Aucune représentation enregistrée pour cette date.</p>';
-    return (
-      '<div class="timeline">' +
-      slots.map(function (slot) {
-        var rep = slot.rep, spectacle = slot.spectacle;
-        var timeLabel = rep.is_continuous
-          ? "En continu" + (rep.end ? " " + PDF.formatTimeFR(rep.start) + "–" + PDF.formatTimeFR(rep.end) : "")
-          : PDF.formatTimeFR(rep.start);
-        var cls = "rep-card" +
-          (spectacle.category === "spectacle_nocturne" || PDF.isLateHour(rep.start) ? " is-nocturne" : "");
-        return (
-          '<div class="' + cls + '">' +
-          '<div class="rep-time">' + PDF.escapeHtml(timeLabel) + "</div>" +
-          '<div class="rep-name">' + PDF.escapeHtml(spectacle.name) + "</div>" +
-          '<div class="rep-badges">' + PDF.representationBadges(rep, spectacle.category) + "</div>" +
-          "</div>"
-        );
-      }).join("") +
-      "</div>"
-    );
+  // changed : { name, a, b } (horaires de chaque date) ; same : noms aux horaires identiques.
+  function compareDays(showsA, showsB) {
+    var changed = [], same = [];
+    var find = function (list, slug) { return list.find(function (s) { return s.slug === slug; }); };
+    showsA.concat(showsB.filter(function (s) { return !find(showsA, s.slug); })).forEach(function (s) {
+      var a = (find(showsA, s.slug) || { times: [] }).times, b = (find(showsB, s.slug) || { times: [] }).times;
+      if (a.join() === b.join()) same.push(s.name);
+      else changed.push({ name: s.name, a: a, b: b });
+    });
+    return { changed: changed, same: same };
   }
 
-  function renderSummaryFallback(dateStr, record, extraMsg) {
+  // Jour d'ouverture précédent (delta -1) ou suivant (+1), null au bout.
+  function neighbour(dates, date, delta) {
+    var list = dates.filter(function (d) { return delta < 0 ? d < date : d > date; });
+    return (delta < 0 ? list[list.length - 1] : list[0]) || null;
+  }
+
+  function openDates() {
+    return state.sortedDates.filter(function (d) {
+      var rec = state.dateMap[d];
+      return (rec.status === "ok" || rec.status === "partial") && (rec.representation_count || 0) > 0;
+    });
+  }
+
+  function sessions(shows) {
+    return shows.reduce(function (n, s) { return n + (s.kind === "immersive" ? 0 : s.times.length); }, 0);
+  }
+
+  function shortDate(date, withYear) {
+    return PDF.parseISODate(date).toLocaleDateString("fr-FR", withYear
+      ? { day: "numeric", month: "short", year: "numeric" } : { day: "numeric", month: "short" });
+  }
+
+  function chips(times, cls) {
+    return times.map(function (t) {
+      var extra = typeof cls === "function" ? cls(t) : cls;
+      return '<span class="time-chip' + (extra ? " is-" + extra : "") + '">' + PDF.escapeHtml(t) + "</span>";
+    }).join("");
+  }
+
+  function showLine(s) {
+    return '<div class="hist-line"><h3>' + PDF.escapeHtml(s.name) + '</h3><div class="hist-times">' + chips(s.times, s.kind) + "</div></div>";
+  }
+
+  // Bandeau quand un jour n'a pas de programme normal (fermeture, privatisation, détail absent).
+  function dayNotice(date) {
+    var rec = state.dateMap[date] || {}, day = state.days[date];
+    if (day) return PDF.statusBannerHtml(day.status, date, (day.representation_count || 0) > 0);
+    var closed = rec.status === "closed_day" || rec.status === "out_of_season" || rec.status === "private_event";
+    return (closed ? PDF.statusBannerHtml(rec.status, date, false) : "") ||
+      '<div class="status-banner status-stale">' + PDF.icon("info") + "<span>Horaires indisponibles pour le " + PDF.formatDateFR(date) +
+      (rec.representation_count ? " (" + rec.representation_count + " représentations enregistrées)" : "") + ".</span></div>";
+  }
+
+  function dayHtml() {
+    var date = state.selectedDate, shows = dayShows(state.days[date]);
+    var immersive = shows.filter(function (s) { return s.kind === "immersive"; });
+    var open = openDates(), count = shows.length - immersive.length;
+    var nav = function (delta, label, sign) {
+      return '<button type="button" class="icon-btn" id="day-' + (delta < 0 ? "prev" : "next") + '" aria-label="Jour d\'ouverture ' + label + '"' +
+        (neighbour(open, date, delta) ? "" : " disabled") + ">" + sign + "</button>";
+    };
+    var list = state.view === "hour"
+      ? byHour(shows).map(function (h) {
+        return '<div class="hist-hour"><strong>' + PDF.escapeHtml(h.time) + "</strong><span>" + h.names.map(PDF.escapeHtml).join(", ") + "</span></div>";
+      }).join("") + immersive.map(showLine).join("")
+      : shows.map(showLine).join("");
+    var choice = function (view, label) {
+      var on = state.view === view;
+      return '<button type="button" class="segment' + (on ? " active" : "") + '" id="view-' + view + '" data-view="' + view + '" aria-pressed="' + on + '">' + label + "</button>";
+    };
+    return '<div class="hist-head">' + nav(-1, "précédent", "‹") + "<h2>" + PDF.formatDateLongFR(date) + "</h2>" + nav(1, "suivant", "›") + "</div>" +
+      (shows.length ? '<p class="hist-count">' + plural(count, "spectacle") + ", " + plural(sessions(shows), "séance") +
+        (immersive.length ? " et " + plural(immersive.length, "immersif") + (immersive.length > 1 ? " ouverts" : " ouvert") : "") + "</p>" : "") +
+      dayNotice(date) +
+      (state.picking ? '<p class="hist-tip" role="status">Touchez la deuxième date dans le calendrier.</p>' : "") +
+      '<div class="visit-tools hist-tools">' +
+      (shows.length ? '<div class="segmented" role="group" aria-label="Affichage">' + choice("show", "Par spectacle") + choice("hour", "Par heure") + "</div>" : "<span></span>") +
+      '<button type="button" class="btn btn-outline" id="day-compare">' + (state.picking ? "Annuler" : "Comparer") + "</button></div>" + list;
+  }
+
+  function compareHtml() {
+    var a = state.selectedDate, b = state.otherDate;
+    var showsA = dayShows(state.days[a]), showsB = dayShows(state.days[b]);
+    var both = showsA.length && showsB.length;
+    var result = compareDays(showsA, showsB);
+    var side = function (date, times, others, cls) {
+      return "<span>" + shortDate(date) + '</span><div class="hist-times">' +
+        (times.length ? chips(times, function (t) { return others.indexOf(t) === -1 ? cls : ""; }) : '<span class="hist-none">pas joué</span>') + "</div>";
+    };
+    return '<div class="hist-head is-compare"><h2>' + shortDate(a, a.slice(0, 4) !== b.slice(0, 4)) + " et " + shortDate(b, true) + "</h2></div>" +
+      (both ? '<p class="hist-count">' + plural(sessions(showsA), "séance") + " le " + shortDate(a) + ", " + sessions(showsB) + " le " + shortDate(b) + "</p>" : "") +
+      dayNotice(a) + dayNotice(b) +
+      '<div class="visit-tools hist-tools"><span></span><button type="button" class="btn btn-outline" id="day-compare">Fermer la comparaison</button></div>' +
+      (!both ? '<p class="text-muted">Choisissez une autre date dans le calendrier : il faut deux jours avec un programme.</p>'
+        : '<p class="text-muted">En couleur : les horaires présents à une seule des deux dates.</p>' +
+        result.changed.map(function (r) {
+          return '<div class="hist-line"><h3>' + PDF.escapeHtml(r.name) + '</h3><div class="hist-pair">' + side(a, r.a, r.b, "before") + side(b, r.b, r.a, "after") + "</div></div>";
+        }).join("") +
+        (result.same.length ? '<div class="hist-line"><h3>Mêmes horaires</h3><p>' + result.same.map(PDF.escapeHtml).join(", ") + "</p></div>" : ""));
+  }
+
+  function renderDay() {
     var panel = document.getElementById("day-detail");
-    panel.innerHTML =
-      "<h3>" + PDF.formatDateLongFR(dateStr) + "</h3>" +
-      '<div class="status-banner status-stale">' + PDF.icon("info") + '<span>' +
-      PDF.escapeHtml(extraMsg || "Détail non disponible pour cette date dans l'export JSON, seule la vue résumée (dates.json) est affichée.") +
-      "</span></div>" +
-      '<div class="stat-grid">' +
-      '<div class="stat-tile"><div class="stat-label">Spectacles</div><div class="stat-value">' + (record.spectacle_count != null ? record.spectacle_count : "—") + "</div></div>" +
-      '<div class="stat-tile"><div class="stat-label">Représentations</div><div class="stat-value">' + (record.representation_count != null ? record.representation_count : "—") + "</div></div>" +
-      '<div class="stat-tile"><div class="stat-label">Statut de collecte</div><div class="stat-value" style="font-size:1rem;">' + PDF.escapeHtml(record.status || "—") + "</div></div>" +
-      "</div>";
+    var focusId = panel.contains(document.activeElement) ? document.activeElement.id : "";
+    panel.innerHTML = state.otherDate ? compareHtml() : dayHtml();
+    var target = focusId && document.getElementById(focusId);
+    if (target) (target.disabled ? document.getElementById("day-compare") : target).focus();
   }
 
-  function selectDate(dateStr) {
-    state.selectedDate = dateStr;
+  function loadDay(date) {
+    if (state.days[date] !== undefined) return Promise.resolve();
+    return PDF.fetchJSON(PDF.historyJsonPath(date, (state.dateMap[date] || {}).season_year))
+      .catch(function (err) { return err.notFound ? null : undefined; }) // undefined : à retenter
+      .then(function (data) { state.days[date] = data; });
+  }
+
+  function show() {
+    var a = state.selectedDate, b = state.otherDate;
     renderCalendar();
-    var panel = document.getElementById("day-detail");
-    panel.innerHTML = '<div class="empty-state"><div class="skeleton" style="height:2rem;"></div><p class="text-muted">Chargement du programme du ' + PDF.formatDateFR(dateStr) + "…</p></div>";
-
-    var seasonYear = (state.dateMap[dateStr] || {}).season_year;
-    PDF.fetchJSON(PDF.historyJsonPath(dateStr, seasonYear))
-      .then(function (dayData) {
-        panel.innerHTML =
-          "<h3>" + PDF.formatDateLongFR(dateStr) + "</h3>" +
-          PDF.statusBannerHtml(dayData.status, dayData.date, (dayData.representation_count || 0) > 0) +
-          '<div class="stat-grid">' +
-          '<div class="stat-tile"><div class="stat-label">Spectacles</div><div class="stat-value">' + (dayData.spectacle_count != null ? dayData.spectacle_count : "—") + "</div></div>" +
-          '<div class="stat-tile"><div class="stat-label">Représentations</div><div class="stat-value">' + (dayData.representation_count != null ? dayData.representation_count : "—") + "</div></div>" +
-          "</div>" +
-          renderTimelineHtml(dayData);
-      })
-      .catch(function (err) {
-        var record = state.dateMap[dateStr] || {};
-        if (err.notFound) {
-          renderSummaryFallback(dateStr, record);
-        } else {
-          renderSummaryFallback(
-            dateStr,
-            record,
-            "Erreur lors du chargement du détail (" + err.message + "). Affichage du résumé disponible."
-          );
-        }
-      });
-  }
-
-  /* ---------------- Comparaison de deux dates ---------------- */
-
-  function renderCompareCalendar(which) {
-    var c = state.compare[which];
-    PDF.renderMiniCalendar(
-      "compare-cal-" + which, c.year, c.month, state.dateMap, c.date, dayCellInfo,
-      function (dateStr) { pickCompareDate(which, dateStr); },
-      function (delta) { changeCompareMonth(which, delta); }
-    );
-  }
-
-  function changeCompareMonth(which, delta) {
-    var c = state.compare[which];
-    var m = c.month + delta, y = c.year;
-    if (m < 0) { m = 11; y -= 1; }
-    if (m > 11) { m = 0; y += 1; }
-    c.month = m;
-    c.year = y;
-    renderCompareCalendar(which);
-  }
-
-  function pickCompareDate(which, dateStr) {
-    state.compare[which].date = dateStr;
-    renderCompareCalendar(which);
-    document.getElementById("compare-" + which + "-label").textContent = PDF.formatDateFR(dateStr);
-    document.getElementById("compare-btn").disabled = !(state.compare.a.date && state.compare.b.date);
-    // Sur mobile (un seul calendrier visible à la fois, voir setCompareMode) :
-    // après avoir choisi la date A, enchaîner directement sur B plutôt que de
-    // forcer un aller-retour manuel sur la bascule.
-    if (which === "a" && !state.compare.b.date) setCompareMode("b");
-  }
-
-  // Bascule quel calendrier (A ou B) est visible sur mobile — les deux
-  // restent visibles en permanence sur desktop (voir la media query dans
-  // style.css), cet état n'a donc d'effet que sous ce point de rupture.
-  function setCompareMode(which) {
-    var toggle = document.getElementById("compare-mode-toggle");
-    if (toggle) {
-      toggle.querySelectorAll(".chip").forEach(function (btn) {
-        btn.classList.toggle("active", btn.getAttribute("data-which") === which);
-      });
-    }
-    document.querySelectorAll(".compare-cal-slot").forEach(function (slot) {
-      slot.classList.toggle("is-inactive-mobile", slot.getAttribute("data-which") !== which);
+    Promise.all([loadDay(a)].concat(b ? [loadDay(b)] : [])).then(function () {
+      if (a === state.selectedDate && b === state.otherDate) renderDay();
     });
   }
 
-  function initCompareModeToggle() {
-    var toggle = document.getElementById("compare-mode-toggle");
-    if (!toggle) return;
-    toggle.querySelectorAll(".chip").forEach(function (btn) {
-      btn.addEventListener("click", function () { setCompareMode(btn.getAttribute("data-which")); });
-    });
+  function selectDate(date) {
+    state.selectedDate = date;
+    showMonth(date.slice(0, 7));
+    show();
   }
 
-  function fetchDayOrNull(dateStr) {
-    var seasonYear = (state.dateMap[dateStr] || {}).season_year;
-    return PDF.fetchJSON(PDF.historyJsonPath(dateStr, seasonYear)).catch(function () { return null; });
+  function pickDate(date) {
+    if (!state.picking && !state.otherDate) return selectDate(date);
+    if (date === state.selectedDate) return;
+    state.picking = false;
+    state.otherDate = date;
+    show();
   }
 
-  function spectacleNameSet(dayData) {
-    var names = {};
-    (dayData.spectacles || []).forEach(function (s) { names[s.name] = s; });
-    return names;
-  }
-
-  function formatSpectacleTimes(spectacle) {
-    return (spectacle.representations || [])
-      .slice()
-      .sort(function (a, b) {
-        if (a.is_continuous && b.is_continuous) return 0;
-        if (a.is_continuous) return -1;
-        if (b.is_continuous) return 1;
-        return (a.start || "").localeCompare(b.start || "");
-      })
-      .map(function (r) {
-        return r.is_continuous
-          ? "En continu" + (r.end ? " " + PDF.formatTimeFR(r.start) + "–" + PDF.formatTimeFR(r.end) : "")
-          : PDF.formatTimeFR(r.start);
-      })
-      .join(", ");
-  }
-
-  function renderCompareColumn(dateStr, dayData, record) {
-    if (!dayData) {
-      return (
-        '<div class="compare-col"><h4>' + PDF.formatDateFR(dateStr) + "</h4>" +
-        '<div class="status-banner status-stale">' + PDF.icon("info") + '<span>Détail indisponible — résumé uniquement.</span></div>' +
-        "<p>Spectacles : <strong>" + (record.spectacle_count != null ? record.spectacle_count : "—") + "</strong></p>" +
-        "<p>Représentations : <strong>" + (record.representation_count != null ? record.representation_count : "—") + "</strong></p>" +
-        "</div>"
-      );
+  function toggleCompare() {
+    if (state.otherDate) {
+      state.otherDate = null;
+      return selectDate(state.selectedDate);
     }
-    return (
-      '<div class="compare-col"><h4>' + PDF.formatDateLongFR(dateStr) + "</h4>" +
-      "<p>Spectacles : <strong>" + dayData.spectacle_count + "</strong> — Représentations : <strong>" + dayData.representation_count + "</strong></p>" +
-      "</div>"
-    );
+    state.picking = !state.picking;
+    renderCalendar();
+    renderDay();
+    // Sur téléphone, le calendrier est au-dessus du programme.
+    if (state.picking) document.getElementById("calendar-wrap").scrollIntoView({ block: "nearest" });
   }
 
-  function runCompare() {
-    var dateA = state.compare.a.date;
-    var dateB = state.compare.b.date;
-    var resultEl = document.getElementById("compare-result");
-
-    if (!dateA || !dateB) {
-      resultEl.innerHTML = '<p class="text-muted">Choisissez deux dates à comparer.</p>';
-      return;
-    }
-    if (dateA === dateB) {
-      resultEl.innerHTML = '<p class="text-muted">Choisissez deux dates différentes.</p>';
-      return;
-    }
-
-    resultEl.innerHTML = '<div class="empty-state"><div class="skeleton" style="height:2rem;"></div><p class="text-muted">Comparaison en cours…</p></div>';
-
-    Promise.all([fetchDayOrNull(dateA), fetchDayOrNull(dateB)]).then(function (results) {
-      var dayA = results[0], dayB = results[1];
-      var recA = state.dateMap[dateA] || {};
-      var recB = state.dateMap[dateB] || {};
-
-      var html = '<div class="compare-grid">' +
-        renderCompareColumn(dateA, dayA, recA) +
-        renderCompareColumn(dateB, dayB, recB) +
-        "</div>";
-
-      if (dayA && dayB) {
-        var namesA = spectacleNameSet(dayA);
-        var namesB = spectacleNameSet(dayB);
-        var onlyInA = Object.keys(namesA).filter(function (n) { return !namesB[n]; });
-        var onlyInB = Object.keys(namesB).filter(function (n) { return !namesA[n]; });
-        html +=
-          '<div class="card" style="margin-top:1rem;"><h4>Différences</h4>' +
-          "<p>Spectacles présents le " + PDF.formatDateFR(dateA) + " mais absents le " + PDF.formatDateFR(dateB) + " :</p>" +
-          '<ul class="diff-list">' + (onlyInA.length ? onlyInA.map(function (n) { return "<li>" + PDF.icon("plus") + PDF.escapeHtml(n) + "</li>"; }).join("") : '<li class="text-muted">Aucun</li>') + "</ul>" +
-          "<p>Spectacles présents le " + PDF.formatDateFR(dateB) + " mais absents le " + PDF.formatDateFR(dateA) + " :</p>" +
-          '<ul class="diff-list">' + (onlyInB.length ? onlyInB.map(function (n) { return "<li>" + PDF.icon("plus") + PDF.escapeHtml(n) + "</li>"; }).join("") : '<li class="text-muted">Aucun</li>') + "</ul>" +
-          "</div>";
-
-        var commonNames = Object.keys(namesA).filter(function (n) { return namesB[n]; }).sort();
-        var rows = commonNames.map(function (n) {
-          var timesA = formatSpectacleTimes(namesA[n]);
-          var timesB = formatSpectacleTimes(namesB[n]);
-          var cls = timesA !== timesB ? ' class="is-changed"' : "";
-          return (
-            "<tr" + cls + "><td>" + PDF.escapeHtml(n) + "</td>" +
-            "<td>" + PDF.escapeHtml(timesA || "—") + "</td>" +
-            "<td>" + PDF.escapeHtml(timesB || "—") + "</td></tr>"
-          );
-        }).join("");
-
-        html +=
-          '<div class="card" style="margin-top:1rem;"><h4>Horaires des spectacles communs</h4>' +
-          '<p class="text-muted">Les lignes surlignées ont un horaire différent entre les deux dates.</p>' +
-          '<div class="table-wrap" tabindex="0" role="region" aria-label="Comparaison des deux dates"><table class="data-table"><thead><tr><th>Spectacle</th><th>' +
-          PDF.formatDateFR(dateA) + "</th><th>" + PDF.formatDateFR(dateB) + "</th></tr></thead><tbody>" +
-          (rows || '<tr><td colspan="3" class="text-muted">Aucun spectacle commun aux deux dates.</td></tr>') +
-          "</tbody></table></div></div>";
-      } else {
-        html +=
-          '<div class="status-banner status-stale" style="margin-top:1rem;">' + PDF.icon("alert-triangle") +
-          "<span>Comparaison détaillée (spectacles présents/absents, horaires) limitée : le détail JSON n'est disponible que pour certaines dates. Seuls les chiffres résumés (dates.json) sont fiables pour les dates sans export détaillé.</span></div>";
-      }
-
-      resultEl.innerHTML = html;
+  function initDayPanel() {
+    document.getElementById("day-detail").addEventListener("click", function (e) {
+      var btn = e.target.closest("button");
+      if (!btn) return;
+      if (btn.dataset.view) { state.view = btn.dataset.view; renderDay(); }
+      else if (btn.id === "day-compare") toggleCompare();
+      else if (btn.id === "day-prev" || btn.id === "day-next") selectDate(neighbour(openDates(), state.selectedDate, btn.id === "day-prev" ? -1 : 1));
     });
   }
 
@@ -465,26 +440,14 @@
         // Présélectionne cette même date (pas seulement le mois) : sans ça,
         // le panneau de détail resterait sur son message d'invite initial
         // alors que le calendrier, lui, s'ouvre déjà dessus.
-        if (latest) selectDate(latest);
-        else renderCalendar();
-
-        state.compare.a.year = state.compare.b.year = refDate.getFullYear();
-        state.compare.a.month = state.compare.b.month = refDate.getMonth();
-        renderCompareCalendar("a");
-        renderCompareCalendar("b");
-
-        document.getElementById("compare-btn").addEventListener("click", runCompare);
-        initCompareModeToggle();
+        initDayPanel();
+        if (latest) return selectDate(latest);
+        renderCalendar();
+        document.getElementById("day-detail").innerHTML = '<p class="text-muted">Aucune date enregistrée.</p>';
       })
       .catch(function (err) {
-        PDF.renderErrorMessage(
-          document.getElementById("calendar-wrap"),
-          "Impossible de charger la liste des dates disponibles (" + err.message + ")."
-        );
-        PDF.renderErrorMessage(
-          document.getElementById("dates-error-slot"),
-          "Le calendrier et la comparaison de dates sont indisponibles tant que dates.json ne peut pas être chargé."
-        );
+        document.querySelector(".hist-layout").hidden = true;
+        PDF.renderErrorMessage(document.getElementById("dates-error-slot"), "Impossible de charger les dates disponibles (" + err.message + ").");
       });
   }
 
@@ -492,6 +455,6 @@
 
   // Exposé pour les tests (tests/frontend/) — no-op dans un navigateur.
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { dayCellInfo: dayCellInfo };
+    module.exports = { dayCellInfo: dayCellInfo, dayShows: dayShows, byHour: byHour, compareDays: compareDays, neighbour: neighbour };
   }
 })();
