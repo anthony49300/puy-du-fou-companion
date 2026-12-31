@@ -606,7 +606,7 @@ Voir les fichiers eux-mêmes pour le détail complet des champs ; résumé :
   interrogé la source (un simple export ne la change pas) ; la version en
   ligne peut être plus récente que celle du dépôt
 - `stats.json` : statistiques globales, par saison, et données prêtes à
-  l'emploi pour les graphiques Chart.js.
+  l'emploi pour les graphiques de la page Statistiques.
 - `history/{année}/{date}.json` : le détail complet (même format que
   `today.json`) pour chaque date active, rangé par année de saison (évite
   d'accumuler des milliers de fichiers en vrac dans un seul dossier au fil
