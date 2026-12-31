@@ -132,3 +132,10 @@ jobs:
         run: |
           checked_at=$(python -c "import json; print(json.load(open('data/json/meta.json'))['last_checked_at'])")
           gh workflow run deploy-pages.yml --ref "${{ github.ref_name }}" -f checked_at="$checked_at"
+
+      # Le site est publié avec les données connues, puis le run finit en échec : GitHub envoie un e-mail.
+      - name: Signaler un échec de collecte
+        if: steps.collect_daily.outcome == 'failure'
+        run: |
+          echo "::error::La collecte a échoué : voir l'étape « Collecte quotidienne »."
+          exit 1

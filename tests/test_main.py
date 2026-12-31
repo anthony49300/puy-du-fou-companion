@@ -11,7 +11,7 @@ from datetime import date, timedelta
 import pytest
 
 from src import collector as collector_module
-from src import config, database, main, manual_representations
+from src import config, database, main, manual_representations, season_config
 from src.collector import Collector as RealCollector
 from src.collector import FetchResult, SourceAdapter
 from src.models import now_iso, today_paris
@@ -35,10 +35,14 @@ class _RecordingAdapter(SourceAdapter):
 def _isolate_db(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "test.db")
     monkeypatch.setattr(config, "MANUAL_REPRESENTATIONS_PATH", tmp_path / "manual.json")
+    # Real season dates would make these tests fail once the park is closed.
+    monkeypatch.setattr(config, "SEASONS_CONFIG_PATH", tmp_path / "seasons.json")
     manual_representations.clear_cache()
+    season_config.clear_cache()
     _RecordingAdapter.calls = []
     yield
     manual_representations.clear_cache()
+    season_config.clear_cache()
 
 
 @pytest.fixture()
@@ -150,6 +154,10 @@ def test_collect_daily_retries_a_day_still_stuck_on_partial(fake_collector):
     main.cmd_collect_daily(None)
 
     assert fake_collector.calls == [TODAY, TOMORROW, DAY_AFTER_TOMORROW]
+
+
+def test_collect_daily_reports_a_failed_collection(fake_collector):
+    assert main.cmd_collect_daily(None) == 1
 
 
 def test_collect_daily_retries_a_day_stuck_on_error(fake_collector):
