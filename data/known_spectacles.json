@@ -78,15 +78,6 @@
       {"from": "2027-03-27", "to": "2027-11-07"}
     ]
   },
-  "le-carillon-de-noel": {
-    "name": "Le Carillon de Noël",
-    "category": "spectacle",
-    "aliases": ["Le Carillon de Noël", "Le Carillon de Noel", "LE CARILLON DE NOËL"],
-    "active_periods": [
-      {"from": "2026-12-18", "to": "2027-01-03"},
-      {"from": "2027-11-27", "to": "2028-01-02"}
-    ]
-  },
   "les-grandes-eaux": {
     "name": "Les Grandes Eaux",
     "category": "spectacle",
