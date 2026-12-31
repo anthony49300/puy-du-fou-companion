@@ -10,6 +10,7 @@ for (const theme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await visit("open", "spectacles.html#les-vikings");
     const mine = page.locator(".my-rating");
+    await expect(mine.locator("[data-rating-clear]")).toBeHidden();
     await mine.locator(".rating-star").nth(3).click();
     await page.keyboard.press("ArrowRight");
     await expect(mine.getByRole("radio", { name: "5 sur 5" })).toBeChecked();

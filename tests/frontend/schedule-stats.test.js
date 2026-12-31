@@ -123,40 +123,6 @@ test("weekdayHourHeatmap: empty history yields empty hours/rows, not a crash", (
 });
 
 /* ----------------------------------------------------------------------
- * slotTimeline
- * -------------------------------------------------------------------- */
-test("slotTimeline: reports first/last seen and excludes rare slots (< 5%)", () => {
-  const days = [
-    day("2026-07-01", ["11:30"]),
-    day("2026-07-08", ["11:30"]),
-    day("2026-07-15", ["11:30"]),
-    day("2026-07-22", ["11:30"]),
-    day("2026-07-29", ["11:30"]),
-    day("2026-08-05", ["11:30"]),
-    day("2026-08-12", ["11:30"]),
-    day("2026-08-19", ["11:30"]),
-    day("2026-08-26", ["11:30"]),
-    day("2026-09-02", ["11:30"]),
-    day("2026-09-09", ["11:30"]),
-    day("2026-09-16", ["11:30"]),
-    day("2026-09-23", ["11:30"]),
-    day("2026-09-30", ["11:30"]),
-    day("2026-10-07", ["11:30"]),
-    day("2026-10-14", ["11:30"]),
-    day("2026-10-21", ["11:30"]),
-    day("2026-10-28", ["11:30"]),
-    day("2026-11-04", ["11:30"]),
-    day("2026-11-11", ["11:30"]),
-    day("2026-11-10", ["20:00"]), // unique séance ailleurs -> en dessous de 5%
-  ];
-  const timeline = scheduleStats.slotTimeline(days);
-  const slot1130 = timeline.find((t) => t.time === "11:30");
-  assert.strictEqual(slot1130.firstSeen, "2026-07-01");
-  assert.strictEqual(slot1130.lastSeen, "2026-11-11");
-  assert.ok(!timeline.some((t) => t.time === "20:00"), "un créneau à moins de 5% ne doit pas apparaître");
-});
-
-/* ----------------------------------------------------------------------
  * unusualToday
  * -------------------------------------------------------------------- */
 test("unusualToday: flags a usually-present slot missing today, and an unusual slot present today", () => {

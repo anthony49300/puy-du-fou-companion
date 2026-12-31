@@ -86,6 +86,14 @@
     });
   }
 
+  // La saison d'avant, sinon celle d'après, sinon null.
+  function comparedYear(years, year) {
+    const before = years.filter((y) => y < year);
+    const after = years.filter((y) => y > year);
+    if (before.length) return Math.max.apply(null, before);
+    return after.length ? Math.min.apply(null, after) : null;
+  }
+
   // ISO date or date-time -> {year, month, day, hour, minute} in Paris time,
   // or null. No offset means UTC (timestamps written by the older exports);
   // a date alone is kept as is, without hour.
@@ -1020,9 +1028,6 @@
         document.documentElement.setAttribute("data-theme", next);
         localStorage.setItem(THEME_KEY, next);
         btns.forEach(updateThemeToggleIcon);
-        // Permet aux pages avec graphiques Chart.js de se redessiner avec les
-        // bonnes couleurs (texte/grille) pour le nouveau thème.
-        global.dispatchEvent(new CustomEvent("pdf:themechange", { detail: { theme: next } }));
       });
     });
   }
@@ -1034,37 +1039,6 @@
 
   // Appliquer le thème stocké le plus tôt possible (avant l'injection du header)
   applyStoredTheme();
-
-  /* ----------------------------------------------------------------------
-   * 8bis. Couleurs pour les graphiques Chart.js (lit les tokens CSS actifs,
-   *       clair ou sombre, pour que les graphiques suivent le thème).
-   * -------------------------------------------------------------------- */
-  function getChartTheme() {
-    const cs = getComputedStyle(document.documentElement);
-    const read = (name) => cs.getPropertyValue(name).trim();
-    return {
-      text: read("--text") || "#2c2118",
-      textSoft: read("--text-soft") || "#52453a",
-      grid: read("--border-soft") || "#e9dcb9",
-      border: read("--border") || "#ddcba4",
-      surface: read("--bg-surface") || "#ffffff",
-      bordeaux: read("--color-bordeaux") || "#7c2233",
-      amber: read("--color-amber") || "#c98a2b",
-      forest: read("--color-forest") || "#2f4a3c",
-      accent: read("--accent") || "#7c2233",
-      accent2: read("--accent-2") || "#c98a2b",
-      accent3: read("--accent-3") || "#2f4a3c",
-      // Tokens sémantiques de la refonte (voir §2 design tokens) : utiles
-      // aux graphiques qui veulent distinguer visuellement une catégorie
-      // (spectacle_nocturne, spectacle_immersif) plutôt que de réutiliser
-      // l'accent générique pour toutes les séries.
-      success: read("--success") || "#2F6B45",
-      warn: read("--warn") || "#9A5A0F",
-      danger: read("--danger") || "#A3262E",
-      night: read("--night") || "#3A4F8C",
-      immersive: read("--immersive") || "#2F6B45",
-    };
-  }
 
   /* ----------------------------------------------------------------------
    * 8ter. Carnet (plan du jour) : stockage partagé
@@ -1576,7 +1550,7 @@
     isoDate,
     renderMiniCalendar,
     seasonClosedBannerHtml,
-    getChartTheme,
+    comparedYear,
     injectHeaderFooter,
     createSearchBar,
     renderErrorMessage,
