@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-31T15:22:02+00:00",
+  "updated_at": "2026-12-31T15:26:04+00:00",
   "global": {
     "total_spectacles": 19,
-    "total_representations": 9411,
-    "avg_per_day": 48.02,
+    "total_representations": 9409,
+    "avg_per_day": 48.01,
     "min_per_day": {
       "date": "2026-12-18",
       "count": 15
@@ -53,7 +53,7 @@
       {
         "slug": "le-noel-du-carillon",
         "name": "Le Noël du Carillon",
-        "count": 113
+        "count": 111
       },
       {
         "slug": "les-noces-de-feu",
@@ -137,7 +137,7 @@
       },
       {
         "name": "Le Noël du Carillon",
-        "count": 113
+        "count": 111
       },
       {
         "name": "La Frairie de la Toussaint",
@@ -1713,7 +1713,7 @@
       },
       {
         "date": "2027-01-01",
-        "count": 20
+        "count": 18
       },
       {
         "date": "2027-01-02",
@@ -1735,11 +1735,11 @@
       },
       {
         "hour": "11:00",
-        "count": 1263
+        "count": 1262
       },
       {
         "hour": "12:00",
-        "count": 1048
+        "count": 1047
       },
       {
         "hour": "13:00",
@@ -1839,7 +1839,7 @@
       },
       {
         "name": "Le Noël du Carillon",
-        "count": 113
+        "count": 111
       },
       {
         "name": "Les Noces de Feu",

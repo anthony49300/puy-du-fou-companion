@@ -6,17 +6,17 @@
     "start_date": "2026-04-04",
     "end_date": "2027-01-03"
   },
-  "updated_at": "2026-12-31T15:22:01+00:00",
+  "updated_at": "2026-12-31T15:26:04+00:00",
   "status": "partial",
   "warnings": [
-    "5 représentation(s) saisie(s) à la main pour le 2027-01-01 (voir data/manual_representations.json), en plus de ce qui a été scrapé."
+    "3 représentation(s) saisie(s) à la main pour le 2027-01-01 (voir data/manual_representations.json), en plus de ce qui a été scrapé."
   ],
   "source": {
-    "retrieved_at": "2026-12-31T15:22:00+00:00",
+    "retrieved_at": "2026-12-31T15:26:03+00:00",
     "program_published_at": null
   },
   "spectacle_count": 10,
-  "representation_count": 20,
+  "representation_count": 18,
   "nocturne": {
     "name": "Les Noces de Feu",
     "slug": "les-noces-de-feu",
@@ -112,20 +112,6 @@
       "slug": "le-noel-du-carillon",
       "category": "spectacle",
       "representations": [
-        {
-          "start": "11:30",
-          "end": "11:45",
-          "is_continuous": false,
-          "status": "scheduled",
-          "source_text": "(saisie manuelle, voir data/manual_representations.json)"
-        },
-        {
-          "start": "12:30",
-          "end": "12:45",
-          "is_continuous": false,
-          "status": "scheduled",
-          "source_text": "(saisie manuelle, voir data/manual_representations.json)"
-        },
         {
           "start": "17:00",
           "end": "17:15",
