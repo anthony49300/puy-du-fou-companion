@@ -1388,13 +1388,16 @@
    *    Utilisés par carnet.js et journee.js (et potentiellement d'autres
    *    pages) : évite de réécrire la même mécanique de popup à chaque page.
    * -------------------------------------------------------------------- */
+  // Everything outside an open modal is inert: a sheet that shows toasts hosts them.
+  function toastHost() { return document.querySelector("dialog[open][data-toast-host]") || document.body; }
+
   function toast(msg) {
     document.querySelectorAll(".toast-msg").forEach((t) => t.remove());
     const t = document.createElement("div");
     t.className = "toast-msg";
     t.setAttribute("role", "status");
     t.textContent = msg;
-    document.body.appendChild(t);
+    toastHost().appendChild(t);
     setTimeout(() => t.remove(), 2600);
   }
 
@@ -1414,7 +1417,7 @@
     btn.textContent = "Annuler";
     t.appendChild(span);
     t.appendChild(btn);
-    document.body.appendChild(t);
+    toastHost().appendChild(t);
     const timer = setTimeout(() => t.remove(), 6000);
     btn.addEventListener("click", () => {
       clearTimeout(timer);

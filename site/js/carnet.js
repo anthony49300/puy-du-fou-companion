@@ -45,6 +45,11 @@
     catalogue: [], // [{slug, name, category}] triés par nom
     catalogueBySlug: {},
     currentVisit: null, // visite actuellement ouverte dans le panneau de détail (onglet Visites)
+    seasons: [],
+    season: null, // saison affichée (année) ou "all"
+    allShows: false, // colonnes des spectacles jamais vus
+    shownKeys: {}, // colonnes déjà affichées : décocher la dernière case ne les retire pas
+    openCards: [], // visites dont la carte montre tous les spectacles
   };
 
   function eur(n) {
@@ -193,66 +198,120 @@
     });
   }
 
+  function visitSeason(date) {
+    return PDF.seasonStory.seasonYearOf(date, state.seasons) || +date.slice(0, 4);
+  }
+  function plural(n, word) { return n + " " + word + (n > 1 ? "s" : ""); }
+  function seenCount(v) { return Object.keys(v.seen).reduce(function (n, k) { return n + v.seen[k]; }, 0); }
+  function shortDate(date) {
+    return PDF.parseISODate(date).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  }
+  function visitId(v) { return S.visites.indexOf(v); }
+
+  function showSeason(season) {
+    state.season = season;
+    state.shownKeys = {};
+  }
+
+  function visitToolsHtml(years) {
+    var html = "";
+    if (years.length > 1) {
+      html += '<div class="segmented" role="group" aria-label="Saison affichée">' + years.concat("all").map(function (y) {
+        var on = y === state.season;
+        return '<button type="button" class="segment' + (on ? " active" : "") + '" aria-pressed="' + on + '" data-season="' + y + '">' + (y === "all" ? "Toutes" : y) + "</button>";
+      }).join("") + "</div>";
+    }
+    return html + '<label class="visit-all-shows"><input type="checkbox" id="visitAllShows"' + (state.allShows ? " checked" : "") + "> Afficher les spectacles jamais vus</label>";
+  }
+
+  function visitTableHtml(groups, cols) {
+    var vs = [].concat.apply([], groups.map(function (g) { return g.visits; }));
+    var head = '<thead><tr><th class="visit-date-col" scope="col">Visite</th>' + cols.map(function (c) {
+      return '<th scope="col"><span>' + PDF.escapeHtml(c.name) + "</span></th>";
+    }).join("") + '<th scope="col"><span>Séances vues</span></th></tr></thead>';
+    var body = groups.map(function (g) {
+      return (groups.length > 1 ? '<tr class="visit-season-row"><th colspan="' + (cols.length + 2) + '" scope="colgroup">Saison ' + g.year + "</th></tr>" : "") +
+        g.visits.map(function (v) {
+          var id = visitId(v);
+          return '<tr><th class="visit-date-col" scope="row"><button type="button" data-editv="' + id + '"><span class="sr-only">Modifier la visite : </span>' +
+            "<strong>" + shortDate(v.date) + PDF.icon("pencil") + '</strong><span class="visit-note">' + PDF.escapeHtml((v.moment || "Jour") + (v.com ? " · " + v.com : "")) + "</span></button></th>" +
+            cols.map(function (c) {
+              var n = v.seen[c.key] || 0;
+              var cls = n === 1 ? " is-seen" : n > 1 ? " is-seen-twice" : "";
+              return '<td class="visit-cell' + cls + '"><button type="button" aria-label="' + PDF.escapeHtml(c.name + seenLabel(n)) + '" data-cell="' + PDF.escapeHtml(id + "|" + c.key) + '">' +
+                (n === 0 ? "" : n === 1 ? PDF.icon("check") : "×" + n) + "</button></td>";
+            }).join("") + '<td class="visit-total">' + seenCount(v) + "</td></tr>";
+        }).join("");
+    }).join("");
+    var foot = '<tfoot><tr><th class="visit-date-col" scope="row">Total : ' + plural(vs.length, "visite") + "</th>" + cols.map(function (c) {
+      return "<td>" + (vs.reduce(function (n, v) { return n + (v.seen[c.key] || 0); }, 0) || "·") + "</td>";
+    }).join("") + "<td>" + vs.reduce(function (n, v) { return n + seenCount(v); }, 0) + "</td></tr></tfoot>";
+    return '<div class="visit-table-view"><p class="text-muted">Un clic sur une case = vu, deux = deux fois, trois = efface. Un clic sur la date ouvre la visite.</p>' +
+      '<div class="visit-grid-wrap" tabindex="0" role="region" aria-label="Spectacles vus par visite"><table class="visit-grid" id="tblVisites">' +
+      head + "<tbody>" + body + "</tbody>" + foot + "</table></div></div>";
+  }
+
+  var CARD_SHOWS = 5;
+  function visitCardHtml(v, cols) {
+    var seen = cols.filter(function (c) { return v.seen[c.key]; });
+    var open = seen.length <= CARD_SHOWS || state.openCards.indexOf(v) !== -1;
+    var listed = open ? seen : seen.slice(0, CARD_SHOWS - 1);
+    return '<article class="card visit-card"><header><h4>' + shortDate(v.date) + "</h4>" +
+      '<button type="button" class="link-button" data-editv="' + visitId(v) + '" aria-label="Modifier la visite du ' + PDF.formatDateLongFR(v.date) + '">Modifier</button></header>' +
+      '<p class="text-muted">' + PDF.escapeHtml(v.moment || "Jour") + " · " + plural(seenCount(v), "séance") + "</p>" +
+      (v.com ? '<p class="visit-card-com">' + PDF.escapeHtml(v.com) + "</p>" : "") +
+      '<ul class="visit-shows">' + listed.map(function (c) {
+        var n = v.seen[c.key];
+        return "<li" + (n > 1 ? ' class="is-seen-twice"' : "") + ">" + PDF.escapeHtml(c.name) + (n > 1 ? " ×" + n : "") + "</li>";
+      }).join("") + (open ? "" : '<li class="visit-more"><button type="button" data-morev="' + visitId(v) + '">+ ' + (seen.length - listed.length) + " autres</button></li>") +
+      "</ul>" + (seen.length ? "" : '<p class="text-muted">Aucun spectacle coché.</p>') + "</article>";
+  }
+
+  function visitCardsHtml(groups, cols) {
+    return '<div class="visit-cards">' + groups.map(function (g) {
+      var seances = g.visits.reduce(function (n, v) { return n + seenCount(v); }, 0);
+      return '<h3 class="visit-season">Saison ' + g.year + " <small>" + plural(g.visits.length, "visite") + " · " + plural(seances, "séance") + "</small></h3>" +
+        g.visits.map(function (v) { return visitCardHtml(v, cols); }).join("");
+    }).join("") + "</div>";
+  }
+
+  // Tableau (ordinateur) et cartes (mobile) : le CSS n'affiche que l'un des deux.
   function renderVisites() {
-    var table = $("tblVisites");
-    var cols = toutesLesColonnes();
-    var vs = S.visites.slice().sort(function (a, b) { return a.date.localeCompare(b.date); });
-    var totaux = {};
-    cols.forEach(function (c) { totaux[c.key] = 0; });
-    vs.forEach(function (v) { cols.forEach(function (c) { totaux[c.key] += v.seen[c.key] || 0; }); });
-
-    var head =
-      "<thead><tr><th class=\"visit-date-col\">Date de visite</th>" +
-      cols.map(function (c) {
-        return '<th class="visit-show-col" title="' + PDF.escapeHtml(c.name) + '"><span>' + PDF.escapeHtml(c.name) + "</span></th>";
-      }).join("") +
-      '<th class="no-print"></th></tr></thead>';
-
-    var body = "<tbody>" + (vs.length ? vs.map(function (v, vi) {
-      return (
-        '<tr><td class="visit-date-col">' + PDF.escapeHtml(PDF.formatDateLongFR(v.date)) +
-        '<span class="visit-note">' + PDF.escapeHtml(v.moment || "Jour") + "</span>" +
-        (v.com ? '<span class="visit-note">' + PDF.escapeHtml(v.com) + "</span>" : "") +
-        ' <button type="button" class="visit-date-link" data-editv="' + vi + '">' + PDF.icon("pencil") + "Modifier</button>" +
-        "</td>" +
-        cols.map(function (c) {
-          var n = v.seen[c.key] || 0;
-          var cls = n === 1 ? "is-seen" : n > 1 ? "is-seen-twice" : "";
-          var label = n === 0 ? "" : n === 1 ? PDF.icon("check") : "×" + n;
-          return '<td class="visit-cell ' + cls + '"><button type="button" aria-label="' + PDF.escapeHtml(c.name + seenLabel(n)) + '" data-cell="' + vi + "|" + c.key + '">' + label + "</button></td>";
-        }).join("") +
-        '<td class="no-print"><button type="button" class="btn btn-outline" data-delv="' + vi + '" aria-label="Supprimer">' + PDF.icon("x") + "</button></td></tr>"
-      );
-    }).join("") : (
-      '<tr><td colspan="' + (cols.length + 2) + '" class="text-muted" style="padding:1.5rem;text-align:center">' +
-      "Aucune visite pour le moment. Ajoutez-en une, ou planifiez une journée puis « Enregistrer comme visite »." +
-      "</td></tr>"
-    )) + "</tbody>";
-
-    var foot =
-      '<tfoot><tr><td class="visit-date-col">Total — ' + vs.length + " visite" + (vs.length > 1 ? "s" : "") + "</td>" +
-      cols.map(function (c) { return "<td>" + (totaux[c.key] || "·") + "</td>"; }).join("") +
-      '<td class="no-print"></td></tr></tfoot>';
-
-    table.innerHTML = head + body + foot;
-
-    table.querySelectorAll("[data-cell]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        var parts = btn.getAttribute("data-cell").split("|");
-        var v = vs[+parts[0]];
-        cycleSeen(v.seen, parts[1]);
-        sauver();
-        renderVisites();
-        if (state.currentVisit === v) renderVisitChecklist();
-      });
+    var years = [];
+    var sorted = S.visites.slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
+    sorted.forEach(function (v) { var y = visitSeason(v.date); if (years.indexOf(y) === -1) years.push(y); });
+    $("visitTools").hidden = !sorted.length;
+    if (!sorted.length) {
+      $("visitList").innerHTML = '<div class="card empty-state"><p>Aucune visite pour le moment. Ajoutez-en une, ou planifiez une journée puis « Enregistrer comme visite ».</p></div>';
+      return;
+    }
+    if (years.indexOf(state.season) === -1 && !(state.season === "all" && years.length > 1)) showSeason(years[0]);
+    var groups = years.filter(function (y) { return state.season === "all" || y === state.season; }).map(function (y) {
+      return { year: y, visits: sorted.filter(function (v) { return visitSeason(v.date) === y; }) };
     });
-    table.querySelectorAll("[data-delv]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        deleteVisit(vs[+btn.getAttribute("data-delv")]);
-      });
+    groups.forEach(function (g) {
+      g.visits.forEach(function (v) { Object.keys(v.seen).forEach(function (k) { state.shownKeys[k] = true; }); });
     });
-    table.querySelectorAll("[data-editv]").forEach(function (btn) {
-      btn.addEventListener("click", function () { openVisitDetail(vs[+btn.getAttribute("data-editv")]); });
+    var all = toutesLesColonnes();
+    var cols = all.filter(function (c) { return state.allShows || state.shownKeys[c.key]; });
+
+    var wrap = document.querySelector(".visit-grid-wrap");
+    var scroll = wrap && [wrap.scrollLeft, wrap.scrollTop];
+    $("visitTools").innerHTML = visitToolsHtml(years);
+    $("visitList").innerHTML = visitTableHtml(groups, cols.length ? cols : all) + visitCardsHtml(groups, all);
+    if (scroll) {
+      wrap = document.querySelector(".visit-grid-wrap");
+      wrap.scrollLeft = scroll[0];
+      wrap.scrollTop = scroll[1];
+    }
+  }
+
+  // Le rendu remplace les boutons : rend le focus à celui qui a servi.
+  function focusVisible(selector) {
+    return Array.prototype.some.call(document.querySelectorAll(selector), function (el) {
+      if (!el.offsetParent || el.disabled) return false;
+      el.focus({ preventScroll: true });
+      return true;
     });
   }
 
@@ -260,21 +319,17 @@
 
   function openVisitDetail(visite) {
     state.currentVisit = visite;
-    $("visitDetailWrap").hidden = false;
-    $("visitDetailTitle").textContent = "Visite du " + PDF.formatDateFR(visite.date);
+    $("visitDetailTitle").textContent = shortDate(visite.date);
     $("visitDate").value = visite.date;
     $("visitMoment").value = visite.moment || "Jour";
     $("visitCom").value = visite.com || "";
-    $("visitDetailHint").textContent = "";
     renderVisitChecklist();
-    if (typeof $("visitDetailWrap").scrollIntoView === "function") {
-      $("visitDetailWrap").scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
+    $("visitDetailWrap").showModal();
+    $("visitDetailWrap").scrollTop = 0;
   }
 
   function closeVisitDetail() {
-    state.currentVisit = null;
-    $("visitDetailWrap").hidden = true;
+    if ($("visitDetailWrap").open) $("visitDetailWrap").close();
   }
 
   function seenLabel(n) { return n === 0 ? " : pas vu" : " : vu " + n + " fois"; }
@@ -285,28 +340,78 @@
     var cols = toutesLesColonnes();
     $("visitChecklist").innerHTML = cols.map(function (c) {
       var n = visite.seen[c.key] || 0;
-      var cls = n === 1 ? "is-seen" : n > 1 ? "is-seen-twice" : "";
-      var label = n === 0 ? "—" : n === 1 ? PDF.icon("check") : "×" + n;
+      var step = function (delta, label, icon, disabled) {
+        return '<button type="button" data-step="' + delta + '" data-key="' + PDF.escapeHtml(c.key) + '" aria-label="' + PDF.escapeHtml(label + " : " + c.name) + '"' + (disabled ? " disabled" : "") + ">" + icon + "</button>";
+      };
       return (
-        '<div class="visit-check-item">' +
-        '<button type="button" class="visit-check-btn ' + cls + '" aria-label="' + PDF.escapeHtml(c.name + seenLabel(n)) + '" data-checkkey="' + c.key + '">' + label + "</button>" +
+        '<div class="visit-check-item' + (n ? " is-seen" : "") + '">' +
         '<span class="visit-check-name">' + PDF.escapeHtml(c.name) + "</span>" +
+        '<div class="visit-stepper">' + step(-1, "Retirer une séance", "−", !n) +
+        '<span class="tnum" aria-label="' + PDF.escapeHtml(plural(n, "séance")) + '" role="img">' + n + "</span>" + step(1, "Ajouter une séance", "+", n >= 2) + "</div>" +
         (n ? PDF.ratings.controlHtml(c.key, c.name, PDF.ratings.get(S, c.key), true) : "") +
         "</div>"
       );
     }).join("");
-    $("visitChecklist").querySelectorAll("[data-checkkey]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        cycleSeen(visite.seen, btn.getAttribute("data-checkkey"));
-        sauver();
-        renderVisitChecklist();
-        renderVisites();
-      });
-    });
   }
 
   function initVisitesListeners() {
     PDF.ratings.bind($("visitChecklist"), { read: function () { return S; }, write: sauver });
+
+    $("visitTools").addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-season]");
+      if (!btn) return;
+      var season = btn.getAttribute("data-season");
+      showSeason(season === "all" ? "all" : +season);
+      renderVisites();
+      focusVisible('[data-season="' + season + '"]');
+    });
+    $("visitTools").addEventListener("change", function (e) {
+      if (e.target.id !== "visitAllShows") return;
+      state.allShows = e.target.checked;
+      state.shownKeys = {};
+      renderVisites();
+      focusVisible("#visitAllShows");
+    });
+    $("visitList").addEventListener("click", function (e) {
+      var btn = e.target.closest("button");
+      if (!btn) return;
+      var cell = btn.getAttribute("data-cell");
+      if (cell) {
+        var cut = cell.indexOf("|");
+        cycleSeen(S.visites[+cell.slice(0, cut)].seen, cell.slice(cut + 1));
+        sauver();
+        renderVisites();
+        focusVisible('[data-cell="' + CSS.escape(cell) + '"]');
+      } else if (btn.hasAttribute("data-morev")) {
+        var id = btn.getAttribute("data-morev");
+        state.openCards.push(S.visites[+id]);
+        renderVisites();
+        focusVisible('[data-editv="' + id + '"]');
+      } else if (btn.hasAttribute("data-editv")) {
+        openVisitDetail(S.visites[+btn.getAttribute("data-editv")]);
+      }
+    });
+
+    $("visitChecklist").addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-step]");
+      if (!btn) return;
+      var key = btn.getAttribute("data-key"), step = btn.getAttribute("data-step"), seen = state.currentVisit.seen;
+      var n = (seen[key] || 0) + +step;
+      if (n > 0) seen[key] = n; else delete seen[key];
+      sauver();
+      renderVisitChecklist();
+      renderVisites();
+      var same = '#visitChecklist [data-key="' + CSS.escape(key) + '"]';
+      if (!focusVisible(same + '[data-step="' + step + '"]')) focusVisible(same);
+    });
+
+    var sheet = $("visitDetailWrap");
+    sheet.addEventListener("click", function (e) { if (e.target === sheet) sheet.close(); });
+    sheet.addEventListener("close", function () {
+      var id = visitId(state.currentVisit);
+      state.currentVisit = null;
+      if (id !== -1) focusVisible('[data-editv="' + id + '"]');
+    });
     $("btnAddVisit").addEventListener("click", function () {
       var d = PDF.isoDateToday();
       var existante = S.visites.filter(function (v) { return v.date === d; })[0];
@@ -319,6 +424,7 @@
       S.visites.push(visite);
       S.visites.sort(function (a, b) { return a.date.localeCompare(b.date); });
       sauver();
+      if (state.season !== "all") showSeason(visitSeason(d));
       renderVisites();
       openVisitDetail(visite);
     });
@@ -338,7 +444,8 @@
       v.date = d;
       S.visites.sort(function (a, b) { return a.date.localeCompare(b.date); });
       sauver();
-      $("visitDetailTitle").textContent = "Visite du " + PDF.formatDateFR(v.date);
+      $("visitDetailTitle").textContent = shortDate(v.date);
+      if (state.season !== "all") showSeason(visitSeason(d));
       renderVisites();
     });
 
@@ -604,7 +711,7 @@
     initPassInputs();
     initIoListeners();
 
-    fetchCatalogue()
+    Promise.all([fetchCatalogue(), PDF.fetchSeasonsOnce().then(function (seasons) { state.seasons = seasons; })])
       .then(applyInitialHashTab)
       .catch(function (err) {
         PDF.toast("Impossible de charger le catalogue de spectacles (" + err.message + ").");
