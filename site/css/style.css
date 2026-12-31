@@ -2160,46 +2160,73 @@ table.data-table th[data-sort][aria-sort="descending"]::after { content: " \25BC
 .progress-track { background: var(--bg-elevated); border-radius: 999px; height: 0.6rem; overflow: hidden; margin: 0.75rem 0; }
 .progress-fill { height: 100%; background: var(--accent-2); border-radius: 999px; }
 
-/* Grille des visites : dates en lignes, spectacles en colonnes fixes */
-.visit-grid-wrap { overflow-x: auto; }
-table.visit-grid { border-collapse: collapse; min-width: 720px; width: 100%; font-size: 0.85rem; }
-table.visit-grid th, table.visit-grid td { border: 1px solid var(--border-soft); padding: 0.4rem; text-align: center; }
-table.visit-grid th.visit-date-col, table.visit-grid td.visit-date-col {
-  position: sticky; left: 0; background: var(--bg-surface); text-align: left;
-  padding: 0.5rem 0.75rem; white-space: nowrap; z-index: 1;
-}
-table.visit-grid th.visit-show-col { min-width: 2.6rem; max-width: 2.6rem; }
-table.visit-grid th.visit-show-col span {
-  display: block; writing-mode: vertical-rl; transform: rotate(180deg);
-  max-height: 7.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  margin: 0 auto; font-size: 0.78rem;
-}
-table.visit-grid td.visit-cell button {
-  width: 100%; height: 1.9rem; border: none; background: transparent; color: var(--text-soft); font-weight: 700;
-}
-table.visit-grid td.visit-cell.is-seen { background: var(--accent-soft); }
-table.visit-grid td.visit-cell.is-seen button { color: var(--accent-ink); }
-table.visit-grid td.visit-cell.is-seen-twice { background: var(--accent-2-soft); }
-table.visit-grid td.visit-cell.is-seen-twice button { color: var(--accent-2); }
-table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
-.visit-note { display: block; font-size: 0.78rem; color: var(--text-soft); font-style: italic; }
-.visit-date-link .icon { display: inline-block; vertical-align: -0.25em; margin-right: 0.2rem; }
-.visit-cell .icon, .visit-check-btn .icon { margin: 0 auto; }
-.visit-date-link { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; }
+/* Visites du carnet : tableau à partir de 780px, cartes en dessous. */
+.visit-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; margin: 0.75rem 0; }
+.visit-tools[hidden], .visit-cards { display: none; }
+.visit-tools .segmented { margin: 0; }
+.visit-tools .segment { min-width: 4.25rem; min-height: 44px; padding: 0 0.8rem; font-weight: 600; }
+.visit-all-shows { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; }
+.visit-all-shows input { width: 1.2rem; height: 1.2rem; accent-color: var(--primary); }
 
-/* Panneau détail d'une visite : checklist verticale, plus confortable au
-   doigt que les petites cases de la grille (voir .visit-grid ci-dessus). */
-.visit-checklist { display: flex; flex-direction: column; gap: 0.2rem; max-height: 22rem; overflow-y: auto; margin-top: 0.5rem; }
-.visit-check-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.3rem 0.4rem; border-radius: 8px; }
-.visit-check-item:hover { background: var(--bg-elevated); }
-.visit-check-btn {
-  width: 2.6rem; height: 2.6rem; flex-shrink: 0;
-  border: 1px solid var(--border); border-radius: 8px;
-  background: var(--bg-surface); color: var(--text-soft); font-weight: 700;
+.visit-grid-wrap { overflow: auto; max-height: calc(100vh - 7rem); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+table.visit-grid { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.85rem; }
+.visit-grid th, .visit-grid td { padding: 0; text-align: center; border: solid var(--line-soft); border-width: 0 1px 1px 0; }
+.visit-grid thead th { position: sticky; top: 0; z-index: 2; padding: 0.6rem 0; vertical-align: bottom; background: var(--surface); }
+.visit-grid thead span { writing-mode: vertical-rl; transform: rotate(180deg); max-height: 13rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.8rem; }
+.visit-grid .visit-date-col { position: sticky; left: 0; z-index: 1; width: 14rem; text-align: left; font-weight: 400; background: var(--surface); }
+.visit-grid thead .visit-date-col { z-index: 3; padding: 0.6rem 0.85rem; font-weight: 600; }
+.visit-date-col button { display: block; width: 100%; min-height: 3.2rem; padding: 0.4rem 0.85rem; border: none; background: none; color: inherit; font: inherit; line-height: 1.35; text-align: left; cursor: pointer; }
+.visit-date-col button:hover, .visit-cell button:hover { background: var(--surface-2); }
+.visit-date-col strong { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-weight: 600; white-space: nowrap; }
+.visit-date-col .icon { width: 0.95rem; height: 0.95rem; color: var(--muted); }
+.visit-note { display: block; max-width: 13rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; color: var(--muted); }
+.visit-cell button { width: 100%; min-width: 2.6rem; height: 3.2rem; border: none; background: transparent; font-weight: 700; cursor: pointer; }
+.visit-cell .icon { margin: 0 auto; }
+.visit-cell.is-seen button { background: var(--primary-soft); color: var(--accent-ink); }
+.visit-cell.is-seen-twice button { background: var(--warn-bg); color: var(--warn); }
+.visit-grid button:focus-visible { outline: 3px solid var(--accent-text); outline-offset: -3px; box-shadow: none; }
+.visit-total { min-width: 3rem; font-weight: 700; }
+.visit-grid .visit-season-row th { padding: 0.45rem 0.85rem; text-align: left; font-weight: 600; background: var(--surface-2); }
+.visit-grid tfoot td, .visit-grid tfoot .visit-date-col { position: sticky; bottom: 0; padding: 0.6rem 0; font-weight: 700; background: var(--surface-2); }
+.visit-grid tfoot .visit-date-col { z-index: 2; padding-inline: 0.85rem; }
+
+@media screen and (max-width: 779px) {
+  .visit-table-view, .visit-all-shows { display: none; }
+  .visit-cards { display: block; }
 }
-.visit-check-btn.is-seen { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
-.visit-check-btn.is-seen-twice { background: var(--accent-2-soft); border-color: var(--accent-2); color: var(--badge-complet); }
-.visit-check-name { font-size: 0.92rem; }
+.visit-season { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; margin: 1.25rem 0 0.6rem; }
+.visit-season small { font: 500 0.85rem "Inter", sans-serif; color: var(--muted); }
+.visit-card { margin-bottom: 0.75rem; padding: 0.6rem 1rem 1rem; }
+.visit-card header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.visit-card h4 { margin: 0; font: 600 1.02rem "Inter", sans-serif; }
+.visit-card .link-button { width: auto; min-height: 44px; }
+.visit-card p { margin: 0; }
+.visit-card-com { overflow-wrap: anywhere; }
+.visit-shows { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0 0; padding: 0; list-style: none; font-size: 0.85rem; }
+.visit-shows li { padding: 0.25rem 0.6rem; border-radius: 9px; background: var(--primary-soft); color: var(--accent-ink); }
+.visit-shows li.is-seen-twice { background: var(--warn-bg); color: var(--warn); }
+.visit-shows .visit-more { padding: 0; background: none; }
+.visit-more button { min-height: 2rem; padding: 0 0.7rem; border: 1px solid var(--line); border-radius: 9px; background: none; color: var(--text); font: inherit; cursor: pointer; }
+
+/* Fenêtre d'une visite */
+.sheet-dialog.visit-sheet { max-width: 520px; padding-top: 0; }
+.visit-sheet-header { position: sticky; top: 0; z-index: 2; padding: 0.9rem 0; background: var(--surface); }
+.visit-sheet-header h3 { margin: 0; }
+.visit-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.visit-fields label { font-size: 0.85rem; color: var(--muted); }
+.visit-fields label:last-child { grid-column: 1 / -1; }
+.visit-fields input, .visit-fields select { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: 0.2rem; }
+.visit-sheet h4 { margin: 1.25rem 0 0.25rem; }
+.visit-sheet-hint { margin: 0; font-size: 0.85rem; }
+.visit-checklist { margin: 0.5rem 0 1.25rem; }
+.visit-check-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75rem; padding: 0.4rem 0; border-bottom: 1px solid var(--line-soft); }
+.visit-check-name { flex: 1; min-width: 0; }
+.visit-stepper { display: flex; align-items: center; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+.visit-stepper button { width: 44px; height: 44px; border: none; background: none; color: inherit; font-size: 1.25rem; cursor: pointer; }
+.visit-stepper button:disabled { opacity: 0.35; cursor: default; }
+.visit-stepper button:focus-visible { outline: 3px solid var(--accent-text); outline-offset: -3px; box-shadow: none; }
+.visit-stepper span { width: 1.6rem; text-align: center; font-weight: 700; }
+.visit-check-item.is-seen .visit-stepper { border-color: var(--accent-ink); background: var(--primary-soft); color: var(--accent-ink); }
 
 /* "Mon avis" (voir ratings.js) : étoile pleine ou vide, jamais la seule couleur. */
 .my-rating { margin: 1.25rem 0; padding: 1rem 1.1rem; border: 1px dashed var(--line); border-radius: var(--r-md); }
@@ -2220,8 +2247,7 @@ table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
 .rating-stars { display: inline-flex; vertical-align: -0.15em; color: var(--accent-text); }
 .rating-stars .icon { width: 1rem; height: 1rem; }
 .spectacle-card-rating { margin: 0.35rem 0 0; font-size: 0.85rem; }
-.visit-check-item { flex-wrap: wrap; }
-.visit-check-item .rating { flex-basis: 100%; padding-left: 3.35rem; }
+.visit-check-item .rating { flex-basis: 100%; }
 .rating-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 0.9rem; color: var(--muted); }
 
 /* Assistant "Composer automatiquement" (voir PDF.openSheet, journee.js) */
@@ -2490,6 +2516,7 @@ table.visit-grid tfoot td { font-weight: 700; background: var(--bg-elevated); }
 @media print {
   .site-header, .site-footer, .tabbar, .no-print, .chip-row, .hour-nav, .tab-bar, .decorative-rule { display: none !important; }
   body { background: #fff; color: #000; }
+  .visit-grid-wrap { max-height: none; overflow: visible; }
   .card, .rep-card { border-color: #bbb; box-shadow: none; break-inside: avoid; }
   [data-menu-toggle], .day-gap-row--addhere, .journee-aside { display: none !important; }
 }

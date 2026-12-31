@@ -26,11 +26,11 @@ for (const theme of ["light", "dark"]) {
     await expect(mine.locator("textarea")).toHaveValue(HTML);
 
     await visit("open", "carnet.html");
-    await page.locator("[data-editv]").first().click();
+    await page.locator(".visit-card [data-editv]").click();
     const seen = page.locator('#visitChecklist [data-rating-key="les-vikings"]');
     await expect(seen.locator(".rating-value")).toHaveText("5 sur 5");
     await expect(seen.locator("textarea")).toHaveValue(HTML);
-    await expect(page.locator(".visit-note", { hasText: "<img" })).toBeVisible();
+    await expect(page.locator(".visit-card-com", { hasText: "<img" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && !window.hacked)).toBe(true);
     expect(await accessibilityProblems(page)).toEqual([]);
     await page.screenshot({ path: `${__dirname}/screenshots/ratings-carnet-${theme}.jpg`, type: "jpeg", fullPage: true });

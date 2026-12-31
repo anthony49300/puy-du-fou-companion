@@ -44,33 +44,26 @@
         <h2>Mes visites</h2>
         <button type="button" class="btn btn-outline" id="btnAddVisit">Ajouter une visite</button>
       </div>
-      <p class="text-muted">Cliquez « Modifier » sur une visite pour la modifier en détail, ou directement une case de la grille pour marquer un spectacle vu (un clic = vu, deux = deux fois, trois = efface).</p>
-      <div class="visit-grid-wrap" tabindex="0" role="region" aria-label="Spectacles vus par visite"><table class="visit-grid" id="tblVisites"></table></div>
+      <div class="visit-tools" id="visitTools"></div>
+      <div id="visitList"></div>
 
-      <div class="card" id="visitDetailWrap" style="margin-top:1.25rem" hidden>
-        <div class="flex-between">
-          <h3 class="mt-0" id="visitDetailTitle">Visite</h3>
-          <button type="button" class="btn btn-outline" id="btnCloseVisitDetail"><span class="btn-icon" data-icon="x"></span>Fermer</button>
+      <dialog class="sheet-dialog visit-sheet" id="visitDetailWrap" aria-labelledby="visitDetailTitle" data-toast-host>
+        <div class="sheet-dialog-header visit-sheet-header">
+          <h3 id="visitDetailTitle">Visite</h3>
+          <button type="button" class="btn" id="btnCloseVisitDetail">Terminé</button>
         </div>
-        <div class="season-select-row">
-          <label for="visitDate">Date
-            <br><input type="date" id="visitDate">
-          </label>
+        <div class="visit-fields">
+          <label for="visitDate">Date <input type="date" id="visitDate"></label>
           <label for="visitMoment">Formule
-            <br><select id="visitMoment"><option>Jour</option><option>Après-midi</option><option>Soirée</option></select>
+            <select id="visitMoment"><option>Jour</option><option>Après-midi</option><option>Soirée</option></select>
           </label>
-          <label for="visitCom">Commentaire
-            <br><input type="text" id="visitCom" placeholder="Facultatif" style="min-width:220px">
-          </label>
+          <label for="visitCom">Commentaire <input type="text" id="visitCom" placeholder="Facultatif"></label>
         </div>
-        <p class="text-muted" id="visitDetailHint" style="margin:0.4rem 0 0"></p>
-        <h4 style="margin-top:1.25rem;margin-bottom:0.25rem">Spectacles vus ce jour-là</h4>
-        <p class="text-muted" style="margin-top:0">Un tap marque vu, un deuxième compte deux fois, un troisième efface. Votre avis porte sur le spectacle, pas sur la visite, et reste visible uniquement sur cet appareil.</p>
+        <h4>Spectacles vus ce jour-là</h4>
+        <p class="text-muted visit-sheet-hint">Votre avis porte sur le spectacle, pas sur la visite, et reste visible uniquement sur cet appareil.</p>
         <div id="visitChecklist" class="visit-checklist"></div>
-        <div class="season-select-row" style="margin-top:1rem">
-          <button type="button" class="btn btn-danger" id="btnDeleteVisitDetail">Supprimer cette visite</button>
-        </div>
-      </div>
+        <button type="button" class="btn btn-outline-danger" id="btnDeleteVisitDetail">Supprimer cette visite</button>
+      </dialog>
     </section>
 
     <!-- ========== Onglet Bilan ========== -->
