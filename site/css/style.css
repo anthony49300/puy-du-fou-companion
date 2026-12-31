@@ -2180,10 +2180,10 @@ table.visit-grid { border-collapse: separate; border-spacing: 0; width: 100%; fo
 .visit-date-col strong { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-weight: 600; white-space: nowrap; }
 .visit-date-col .icon { width: 0.95rem; height: 0.95rem; color: var(--muted); }
 .visit-note { display: block; max-width: 13rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; color: var(--muted); }
-.visit-cell button { width: 100%; min-width: 2.6rem; height: 3.2rem; border: none; background: transparent; font-weight: 700; cursor: pointer; }
+.visit-cell button { width: 100%; min-width: 2.6rem; height: 3.2rem; border: none; background: transparent; color: inherit; font-weight: 700; cursor: pointer; }
 .visit-cell .icon { margin: 0 auto; }
-.visit-cell.is-seen button { background: var(--primary-soft); color: var(--accent-ink); }
-.visit-cell.is-seen-twice button { background: var(--warn-bg); color: var(--warn); }
+.visit-cell.is-seen { background: var(--primary-soft); color: var(--accent-ink); }
+.visit-cell.is-seen-twice { background: var(--warn-bg); color: var(--warn); }
 .visit-grid button:focus-visible { outline: 3px solid var(--accent-text); outline-offset: -3px; box-shadow: none; }
 .visit-total { min-width: 3rem; font-weight: 700; }
 .visit-grid .visit-season-row th { padding: 0.45rem 0.85rem; text-align: left; font-weight: 600; background: var(--surface-2); }
