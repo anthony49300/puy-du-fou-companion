@@ -1,0 +1,24 @@
+{
+  "date": "2027-01-03",
+  "season": {
+    "year": 2026,
+    "name": "Saison 2026",
+    "start_date": "2026-04-04",
+    "end_date": "2027-01-03"
+  },
+  "updated_at": "2026-12-31T23:41:46+00:00",
+  "status": "partial",
+  "warnings": [
+    "Aucune donnée publiée pour 2027-01-03 sur la page (dates disponibles : 2026-12-31, 2027-01-01, 2027-01-02).",
+    "Aucune représentation détectée dans le programme récupéré."
+  ],
+  "source": {
+    "retrieved_at": "2026-12-31T23:41:46+00:00",
+    "program_published_at": null
+  },
+  "spectacle_count": 0,
+  "representation_count": 0,
+  "nocturne": null,
+  "spectacles": [],
+  "next_opening": null
+}

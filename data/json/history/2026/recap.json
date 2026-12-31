@@ -4,21 +4,21 @@
   "start_date": "2026-04-04",
   "end_date": "2027-01-03",
   "final": false,
-  "as_of_date": "2026-12-02",
-  "generated_at": "2026-12-02T04:27:52",
-  "days_collected": 181,
+  "as_of_date": "2027-01-01",
+  "generated_at": "2026-12-31T23:41:46+00:00",
+  "days_collected": 196,
   "closed_days_count": 75,
   "representations_by_category": {
-    "spectacle_immersif": 873,
-    "spectacle": 7707,
-    "spectacle_nocturne": 138
+    "spectacle_immersif": 941,
+    "spectacle": 8280,
+    "spectacle_nocturne": 188
   },
-  "total_spectacles": 17,
-  "total_representations": 8718,
-  "avg_per_day": 48.17,
+  "total_spectacles": 19,
+  "total_representations": 9409,
+  "avg_per_day": 48.01,
   "min_per_day": {
-    "date": "2026-08-31",
-    "count": 27
+    "date": "2026-12-18",
+    "count": 15
   },
   "max_per_day": {
     "date": "2026-05-15",
@@ -28,56 +28,56 @@
     {
       "slug": "lepee-du-roi-arthur",
       "name": "L'Épée du Roi Arthur",
-      "count": 1018
+      "count": 1090
     },
     {
       "slug": "les-automates-musiciens",
       "name": "Les Automates Musiciens",
-      "count": 926
+      "count": 994
     },
     {
       "slug": "le-mime-et-letoile",
       "name": "Le Mime et l'Étoile",
-      "count": 841
+      "count": 907
+    },
+    {
+      "slug": "le-dernier-panache",
+      "name": "Le Dernier Panache",
+      "count": 886
     },
     {
       "slug": "le-grand-carillon",
       "name": "Le Grand Carillon",
       "count": 834
-    },
-    {
-      "slug": "le-dernier-panache",
-      "name": "Le Dernier Panache",
-      "count": 811
     }
   ],
   "least_represented": [
+    {
+      "slug": "le-mystere-de-noel",
+      "name": "Le Mystère de Noël",
+      "count": 36
+    },
     {
       "slug": "la-frairie-de-la-toussaint",
       "name": "La Frairie de la Toussaint",
       "count": 58
     },
     {
+      "slug": "le-noel-du-carillon",
+      "name": "Le Noël du Carillon",
+      "count": 111
+    },
+    {
       "slug": "les-noces-de-feu",
       "name": "Les Noces de Feu",
-      "count": 138
+      "count": 152
     },
     {
       "slug": "le-mystere-de-la-perouse",
       "name": "Le Mystère de la Pérouse",
-      "count": 181
-    },
-    {
-      "slug": "le-premier-royaume",
-      "name": "Le Premier Royaume",
-      "count": 181
-    },
-    {
-      "slug": "les-amoureux-de-verdun",
-      "name": "Les Amoureux de Verdun",
       "count": 196
     }
   ],
-  "continuous_count": 873,
-  "nocturnal_count": 143
+  "continuous_count": 941,
+  "nocturnal_count": 194
 }
