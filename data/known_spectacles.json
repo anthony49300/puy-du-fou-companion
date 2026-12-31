@@ -9,7 +9,11 @@
   "le-signe-du-triomphe": {
     "name": "Le Signe du Triomphe",
     "category": "spectacle",
-    "aliases": ["Le Signe du Triomphe", "Signe du Triomphe", "LE SIGNE DU TRIOMPHE","SDT"]
+    "aliases": ["Le Signe du Triomphe", "Signe du Triomphe", "LE SIGNE DU TRIOMPHE", "SDT"],
+    "active_periods": [
+      {"from": "2026-04-04", "to": "2026-11-01"},
+      {"from": "2027-03-27", "to": "2027-11-07"}
+    ]
   },
   "le-dernier-panache": {
     "name": "Le Dernier Panache",
