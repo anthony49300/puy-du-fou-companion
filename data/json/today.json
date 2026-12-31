@@ -6,13 +6,13 @@
     "start_date": "2026-04-04",
     "end_date": "2027-01-03"
   },
-  "updated_at": "2026-12-31T01:08:44+00:00",
+  "updated_at": "2026-12-31T01:27:55+00:00",
   "status": "partial",
   "warnings": [
     "8 représentation(s) saisie(s) à la main pour le 2026-12-31 (voir data/manual_representations.json), en plus de ce qui a été scrapé."
   ],
   "source": {
-    "retrieved_at": "2026-12-29T20:14:56",
+    "retrieved_at": "2026-12-31T01:27:55+00:00",
     "program_published_at": null
   },
   "spectacle_count": 15,
@@ -197,8 +197,8 @@
           "source_text": "(saisie manuelle, voir data/manual_representations.json)"
         },
         {
-          "start": "14:45",
-          "end": "15:00",
+          "start": "14:15",
+          "end": "14:30",
           "is_continuous": false,
           "status": "scheduled",
           "source_text": "(saisie manuelle, voir data/manual_representations.json)"
