@@ -49,6 +49,7 @@
     season: null, // saison affichée (année) ou "all"
     allShows: false, // colonnes des spectacles jamais vus
     shownKeys: {}, // colonnes déjà affichées : décocher la dernière case ne les retire pas
+    seasonShows: {}, // spectacles à l'affiche par saison (onglet Bilan)
     openCards: [], // visites dont la carte montre tous les spectacles
   };
 
@@ -213,7 +214,17 @@
     state.shownKeys = {};
   }
 
-  function visitToolsHtml(years) {
+  // Saisons ayant des visites, la plus récente d'abord. Le choix vaut pour les trois onglets.
+  function visitYears() {
+    var years = [];
+    S.visites.forEach(function (v) { var y = visitSeason(v.date); if (years.indexOf(y) === -1) years.push(y); });
+    years.sort(function (a, b) { return b - a; });
+    if (years.indexOf(state.season) === -1 && !(state.season === "all" && years.length > 1)) showSeason(years.length ? years[0] : null);
+    return years;
+  }
+  function visitsOf(year) { return S.visites.filter(function (v) { return visitSeason(v.date) === year; }); }
+
+  function seasonFilterHtml(years) {
     var html = "";
     if (years.length > 1) {
       html += '<div class="segmented" role="group" aria-label="Saison affichée">' + years.concat("all").map(function (y) {
@@ -221,7 +232,17 @@
         return '<button type="button" class="segment' + (on ? " active" : "") + '" aria-pressed="' + on + '" data-season="' + y + '">' + (y === "all" ? "Toutes" : y) + "</button>";
       }).join("") + "</div>";
     }
-    return html + '<label class="visit-all-shows"><input type="checkbox" id="visitAllShows"' + (state.allShows ? " checked" : "") + "> Afficher les spectacles jamais vus</label>";
+    return html;
+  }
+  function renderSeasonFilter(id, years) {
+    var html = seasonFilterHtml(years);
+    // Inchangé : ne pas redessiner, le bouton actif perdrait le focus.
+    if ($(id)._html !== html) $(id).innerHTML = $(id)._html = html;
+    $(id).hidden = years.length < 2;
+  }
+
+  function visitToolsHtml(years) {
+    return seasonFilterHtml(years) + '<label class="visit-all-shows"><input type="checkbox" id="visitAllShows"' + (state.allShows ? " checked" : "") + "> Afficher les spectacles jamais vus</label>";
   }
 
   function visitTableHtml(groups, cols) {
@@ -277,15 +298,13 @@
 
   // Tableau (ordinateur) et cartes (mobile) : le CSS n'affiche que l'un des deux.
   function renderVisites() {
-    var years = [];
+    var years = visitYears();
     var sorted = S.visites.slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
-    sorted.forEach(function (v) { var y = visitSeason(v.date); if (years.indexOf(y) === -1) years.push(y); });
     $("visitTools").hidden = !sorted.length;
     if (!sorted.length) {
       $("visitList").innerHTML = '<div class="card empty-state"><p>Aucune visite pour le moment. Ajoutez-en une, ou planifiez une journée puis « Enregistrer comme visite ».</p></div>';
       return;
     }
-    if (years.indexOf(state.season) === -1 && !(state.season === "all" && years.length > 1)) showSeason(years[0]);
     var groups = years.filter(function (y) { return state.season === "all" || y === state.season; }).map(function (y) {
       return { year: y, visits: sorted.filter(function (v) { return visitSeason(v.date) === y; }) };
     });
@@ -357,13 +376,15 @@
   function initVisitesListeners() {
     PDF.ratings.bind($("visitChecklist"), { read: function () { return S; }, write: sauver });
 
-    $("visitTools").addEventListener("click", function (e) {
-      var btn = e.target.closest("[data-season]");
-      if (!btn) return;
-      var season = btn.getAttribute("data-season");
-      showSeason(season === "all" ? "all" : +season);
-      renderVisites();
-      focusVisible('[data-season="' + season + '"]');
+    [["visitTools", renderVisites], ["bilanTools", renderBilan], ["passTools", renderPass]].forEach(function (tools) {
+      $(tools[0]).addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-season]");
+        if (!btn) return;
+        var season = btn.getAttribute("data-season");
+        showSeason(season === "all" ? "all" : +season);
+        tools[1]();
+        focusVisible('[data-season="' + season + '"]');
+      });
     });
     $("visitTools").addEventListener("change", function (e) {
       if (e.target.id !== "visitAllShows") return;
@@ -477,7 +498,21 @@
    * Onglet Bilan
    * -------------------------------------------------------------------- */
 
-  function computeStats() { return PDF.carnetStats.compute(S.visites, toutesLesColonnes()); }
+  // Spectacles à l'affiche d'une saison ({slug: true}), null tant qu'ils sont inconnus.
+  function fetchSeasonShows(year) {
+    if (state.seasonShows[year] !== undefined) return;
+    state.seasonShows[year] = null;
+    PDF.fetchJSON("history/" + year + "/schedule-index.json").then(function (index) {
+      state.seasonShows[year] = index.spectacles || null;
+      if (state.season === year && !$("tab-bilan").hidden) renderBilan();
+    }).catch(function () { /* le catalogue entier sert alors de liste */ });
+  }
+
+  function computeStats(visits, onBill) {
+    var cols = PDF.carnetStats.columns(state.catalogue, visits);
+    if (onBill) cols = cols.filter(function (c) { return onBill[c.key] || visits.some(function (v) { return v.seen[c.key]; }); });
+    return PDF.carnetStats.compute(visits, cols);
+  }
 
   function renderBarsHtml(entries) {
     var max = entries.reduce(function (m, e) { return Math.max(m, e.n); }, 0) || 1;
@@ -502,7 +537,11 @@
   }
 
   function renderBilan() {
-    var st = computeStats();
+    renderSeasonFilter("bilanTools", visitYears());
+    var year = typeof state.season === "number" ? state.season : null;
+    if (year) fetchSeasonShows(year);
+    var visits = year ? visitsOf(year) : S.visites;
+    var st = computeStats(visits, year && state.seasonShows[year]);
     renderSeasonLinks();
     $("bilanKpis").innerHTML = [
       ["Visites", st.vs.length],
@@ -531,7 +570,7 @@
     var jamais = st.cols.filter(function (c) { return !st.parShow[c.key]; });
     $("bilanJamaisVus").innerHTML = jamais.length
       ? jamais.map(function (c) { return '<span class="chip">' + PDF.escapeHtml(c.name) + "</span>"; }).join("")
-      : '<span class="text-muted">Tous les spectacles connus ont été vus.</span>';
+      : '<span class="text-muted">Tous les spectacles ' + (year ? "de la saison" : "connus") + " ont été vus.</span>";
 
     $("bilanMeilleureJournee").textContent = (st.best && st.best.n)
       ? (PDF.formatDateLongFR(st.best.v.date) + " — " + st.best.n + " spectacle" + (st.best.n > 1 ? "s" : "") + " en une journée.")
@@ -542,55 +581,91 @@
    * Onglet Pass
    * -------------------------------------------------------------------- */
 
+  var PRICES = ["prixPass", "prixBillet", "prixCine", "fraisVisite"];
+  function pricesOf(year) {
+    var pass = PDF.carnetStats.passFor(S.pass, year), prices = {};
+    PRICES.forEach(function (k) { prices[k] = +pass[k] || 0; });
+    return prices;
+  }
+
   function initPassInputs() {
-    ["prixPass", "prixBillet", "prixCine", "fraisVisite"].forEach(function (k) {
+    PRICES.forEach(function (k) {
       var el = $(k);
-      el.value = S.pass[k];
       el.addEventListener("input", function () {
-        S.pass[k] = Math.max(0, +el.value || 0);
+        var year = typeof state.season === "number" ? state.season : null;
+        var value = Math.max(0, +el.value || 0);
+        if (year) {
+          S.pass.saisons = S.pass.saisons || {};
+          S.pass.saisons[year] = pricesOf(year);
+          S.pass.saisons[year][k] = value;
+        } else {
+          S.pass[k] = value;
+        }
         sauver();
         renderPass();
       });
     });
   }
 
-  function renderPass() {
-    var st = computeStats(), p = S.pass, nv = st.vs.length;
-    var coutTotal = p.prixPass + nv * p.fraisVisite + st.cines * p.prixCine;
-    var parVisite = nv ? coutTotal / nv : 0;
-    var parSeance = st.seances ? p.prixPass / st.seances : 0;
-    var sansPass = nv * p.prixBillet;
-    var economie = sansPass - p.prixPass;
-    var seuil = p.prixBillet > 0 ? Math.ceil(p.prixPass / p.prixBillet) : 0;
+  function thresholdMessage(b, st, prices) {
+    if (!b.threshold) return "Indiquez le prix d'un billet 1 jour pour calculer le seuil de rentabilité.";
+    if (b.visits >= b.threshold) {
+      return "Pass rentabilisé depuis la " + b.threshold + "ᵉ visite (" + PDF.formatDateFR(st.vs[b.threshold - 1].date) + "). Les " +
+        (b.visits - b.threshold) + " visite(s) suivante(s) sont « offertes », soit " + eur((b.visits - b.threshold) * prices.prixBillet) + " d'entrées.";
+    }
+    return "Il faut " + b.threshold + " visites pour rentabiliser le pass à " + eur(prices.prixPass) + ". Vous en êtes à " +
+      b.visits + " — encore " + (b.threshold - b.visits) + ".";
+  }
 
+  function renderPass() {
+    var years = visitYears();
+    renderSeasonFilter("passTools", years);
+    var all = state.season === "all";
+    // Un pass par saison : la vue globale additionne les saisons.
+    var parts = (all ? years : [state.season]).map(function (year) {
+      var prices = pricesOf(year), st = computeStats(year ? visitsOf(year) : []);
+      return { year: year, prices: prices, st: st, budget: PDF.carnetStats.budget(st, prices) };
+    });
+    var sum = PDF.carnetStats.addBudgets(parts.map(function (part) { return part.budget; }));
+
+    $("passPrices").hidden = all;
+    if (!all) {
+      PRICES.forEach(function (k) { if ($(k) !== document.activeElement) $(k).value = parts[0].prices[k]; });
+    }
+    var unset = years.length > 1 ? parts.filter(function (part) { return !(S.pass.saisons || {})[part.year]; }).map(function (part) { return part.year; }) : [];
+    $("passHint").hidden = !all && !unset.length;
+    $("passHint").textContent = (all ? "Un pass compté par saison. Choisissez une saison pour modifier ses tarifs. " : "") +
+      (unset.length ? "Tarifs non saisis pour " + unset.join(" et ") + " : les tarifs généraux sont utilisés." : "");
+
+    var economie = sum.withoutPass - sum.pass;
     $("passKpis").innerHTML = [
-      ["Par visite", eur(parVisite)],
-      ["Par spectacle", eur(parSeance)],
-      ["Sans le pass", eur(sansPass)],
+      ["Par visite", eur(sum.visits ? sum.total / sum.visits : 0)],
+      ["Par spectacle", eur(sum.seances ? sum.pass / sum.seances : 0)],
+      ["Sans le pass", eur(sum.withoutPass)],
       [economie >= 0 ? "Économie" : "Reste à amortir", eur(Math.abs(economie))],
     ].map(function (kv) {
       return '<div class="stat-tile"><div class="stat-label">' + kv[0] + '</div><div class="stat-value" style="font-size:1.3rem">' + kv[1] + "</div></div>";
     }).join("");
 
-    var pct = seuil ? Math.min(100, nv / seuil * 100) : 0;
-    var msg;
-    if (!seuil) {
-      msg = "Indiquez le prix d'un billet 1 jour pour calculer le seuil de rentabilité.";
-    } else if (nv >= seuil) {
-      msg = "Pass rentabilisé depuis la " + seuil + "ᵉ visite (" + PDF.formatDateFR(st.vs[seuil - 1].date) + "). Les " +
-        (nv - seuil) + " visite(s) suivante(s) sont « offertes », soit " + eur((nv - seuil) * p.prixBillet) + " d'entrées.";
-    } else {
-      msg = "Il faut " + seuil + " visites pour rentabiliser le pass à " + eur(p.prixPass) + ". Vous en êtes à " +
-        nv + " — encore " + (seuil - nv) + ".";
-    }
-    $("passRenta").innerHTML =
-      '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
-      "<p style=\"margin:0\">" + PDF.escapeHtml(msg) + "</p>" +
+    $("passRenta").innerHTML = parts.map(function (part) {
+      var b = part.budget;
+      var pct = b.threshold ? Math.min(100, b.visits / b.threshold * 100) : 0;
+      return (all ? '<h3 class="pass-season">Saison ' + part.year + "</h3>" : "") +
+        '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+        '<p style="margin:0">' + PDF.escapeHtml(thresholdMessage(b, part.st, part.prices)) + "</p>";
+    }).join("") +
       '<p class="text-muted" style="margin:0.6rem 0 0">La Cinéscénie (comptée si un ajout manuel nommé exactement « Cinéscénie » figure dans vos visites) et les frais par visite s\'ajoutent au pass mais ne comptent pas dans le seuil : ils seraient payés dans tous les cas.</p>';
 
-    var lignes = st.vs.map(function (v, i) {
-      return { nom: PDF.formatDateFR(v.date) + " — " + eur(p.prixPass / (i + 1)) + " la visite", n: +(p.prixPass / (i + 1)).toFixed(2) };
-    });
+    $("passAmortiTitle").textContent = all ? "Coût du pass par visite, saison par saison" : "Coût du pass, visite après visite";
+    var lignes = all
+      ? parts.map(function (part) {
+        var cost = part.prices.prixPass / part.budget.visits;
+        return { nom: String(part.year), n: +cost.toFixed(2) };
+      })
+      : parts[0].st.vs.map(function (v, i) {
+        var cost = parts[0].prices.prixPass / (i + 1);
+        return { nom: PDF.formatDateFR(v.date) + " — " + eur(cost) + " la visite", n: +cost.toFixed(2) };
+      });
     $("passAmorti").innerHTML = lignes.length ? renderBarsHtml(lignes) : '<p class="text-muted">Ajoutez des visites pour voir le coût baisser.</p>';
   }
 
@@ -617,9 +692,10 @@
   // estimée" — aucune migration de données n'est donc nécessaire, seul le
   // numéro de version progresse pour documenter le changement de forme.
   // v3 : `avis` (note et commentaire par spectacle, voir ratings.js).
-  var EXPORT_VERSION = 3;
+  // v4 : `pass.saisons` (tarifs par saison, voir carnet-stats.js).
+  var EXPORT_VERSION = 4;
 
-  // Contenu d'un fichier exporté (v1 à v3, ou sans version) -> état du carnet.
+  // Contenu d'un fichier exporté (v1 à v4, ou sans version) -> état du carnet.
   function importedState(data) {
     var carnet = Object.assign(PDF.carnetEtatInitial(), data);
     delete carnet.version;

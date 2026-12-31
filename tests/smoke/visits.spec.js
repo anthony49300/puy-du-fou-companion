@@ -103,3 +103,40 @@ test("first visit: empty state, then every show can be ticked", async ({ page, v
   expect(await page.locator("#tblVisites thead th").count()).toBeGreaterThan(15);
   expect(problems).toEqual([]);
 });
+
+for (const theme of ["light", "dark"]) {
+  test(`one season filter for the three tabs, one pass per season (${theme})`, async ({ page, visit, problems }) => {
+    await open(page, visit, 360, theme);
+    await page.getByRole("tab", { name: "Bilan" }).click();
+    const kpi = (id, label) => page.locator(`#${id} .stat-tile`, { hasText: label }).locator(".stat-value");
+    await expect(kpi("bilanKpis", "Visites")).toHaveText("2");
+    await expect(page.locator("#bilanSaisons a")).toHaveCount(2);
+    await page.locator("#bilanTools").getByRole("button", { name: "2025" }).click();
+    await expect(page.locator("#bilanTools").getByRole("button", { name: "2025" })).toBeFocused();
+    await expect(kpi("bilanKpis", "Visites")).toHaveText("1");
+    await expect(page.locator("#bilanJamaisVus")).not.toContainText("Le Mystère de Noël");
+    await expect(page.locator("#bilanJamaisVus")).toContainText("Le Dernier Panache");
+
+    await page.getByRole("tab", { name: "Pass" }).click();
+    await expect(page.locator("#passTools [aria-pressed=true]")).toHaveText("2025");
+    await expect(page.locator("#passHint")).toContainText("Tarifs non saisis pour 2025");
+    await page.locator("#prixPass").fill("120");
+    await expect(page.locator("#passHint")).toBeHidden();
+    await expect(page.locator("#passRenta")).toContainText("120,00");
+    await page.locator("#passTools").getByRole("button", { name: "2026" }).click();
+    await expect(page.locator("#prixPass")).toHaveValue("199");
+    await page.locator("#passTools").getByRole("button", { name: "Toutes" }).click();
+    await expect(page.locator("#passPrices")).toBeHidden();
+    await expect(page.locator("#passRenta h3")).toHaveText(["Saison 2026", "Saison 2025"]);
+    await expect(kpi("passKpis", "Sans le pass")).toHaveText(/^141,00/);
+    await expect(kpi("passKpis", "Reste à amortir")).toHaveText(/^178,00/);
+    expect(await accessibilityProblems(page)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: `${__dirname}/screenshots/pass-all-${theme}.jpg`, type: "jpeg", fullPage: true });
+    await page.getByRole("tab", { name: "Bilan" }).click();
+    await expect(kpi("bilanKpis", "Visites")).toHaveText("3");
+    await page.screenshot({ path: `${__dirname}/screenshots/bilan-all-${theme}.jpg`, type: "jpeg", fullPage: true });
+    expect((await page.evaluate(() => JSON.parse(localStorage.getItem("pdf-carnet-v1")).pass.saisons))["2025"].prixPass).toBe(120);
+    expect(problems).toEqual([]);
+  });
+}

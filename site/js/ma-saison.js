@@ -218,7 +218,7 @@
   function confirmPass() {
     var carnet = PDF.loadCarnetState();
     carnet.pass.confirme = Object.assign({}, carnet.pass.confirme);
-    carnet.pass.confirme[state.year] = carnet.pass.prixPass;
+    carnet.pass.confirme[state.year] = PDF.carnetStats.passFor(carnet.pass, state.year).prixPass;
     try { PDF.saveCarnetState(carnet); } catch (e) { /* stockage bloqué : valable pour cette page seulement */ }
     state.carnet = carnet;
     render();

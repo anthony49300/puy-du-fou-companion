@@ -2164,6 +2164,9 @@ table.data-table th[data-sort][aria-sort="descending"]::after { content: " \25BC
 .visit-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; margin: 0.75rem 0; }
 .visit-tools[hidden], .visit-cards { display: none; }
 .visit-tools .segmented { margin: 0; }
+#passPrices[hidden] { display: none; }
+.pass-season { margin: 1rem 0 0; }
+.pass-season:first-child { margin-top: 0; }
 .visit-tools .segment { min-width: 4.25rem; min-height: 44px; padding: 0 0.8rem; font-weight: 600; }
 .visit-all-shows { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; cursor: pointer; }
 .visit-all-shows input { width: 1.2rem; height: 1.2rem; accent-color: var(--primary); }

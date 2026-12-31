@@ -69,6 +69,7 @@
     <!-- ========== Onglet Bilan ========== -->
     <section class="tabpane" id="tab-bilan" role="tabpanel" aria-labelledby="tab-btn-bilan" hidden>
       <h2>Mes visites en chiffres</h2>
+      <div class="visit-tools" id="bilanTools"></div>
       <p class="season-select-row" id="bilanSaisons"></p>
       <div class="stat-grid" id="bilanKpis"></div>
 
@@ -98,8 +99,10 @@
     <!-- ========== Onglet Pass ========== -->
     <section class="tabpane" id="tab-pass" role="tabpanel" aria-labelledby="tab-btn-pass" hidden>
       <h2>Pass &amp; budget</h2>
+      <div class="visit-tools" id="passTools"></div>
       <p class="text-muted">Tarifs à ajuster selon votre situation — rien n'est officiel ni mis à jour automatiquement ici.</p>
-      <div class="season-select-row">
+      <p class="text-muted" id="passHint" hidden></p>
+      <div class="season-select-row" id="passPrices">
         <label for="prixPass">Prix du pass (€)
           <br><input type="number" id="prixPass" min="0" step="1" style="width:7rem">
         </label>
@@ -122,7 +125,7 @@
       </div>
 
       <div class="card" style="margin-top:1.25rem">
-        <h3 class="mt-0">Coût du pass, visite après visite</h3>
+        <h3 class="mt-0" id="passAmortiTitle">Coût du pass, visite après visite</h3>
         <div id="passAmorti"></div>
       </div>
     </section>
