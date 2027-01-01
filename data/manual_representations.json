@@ -182,5 +182,11 @@
     {"name": "Le Noël du Carillon", "start": "14:15", "end": "14:30"},
     {"name": "Le Noël du Carillon", "start": "18:30", "end": "18:45"},
     {"name": "Le Noël du Carillon", "start": "19:45", "end": "20:00"}
-  ]
+  ],
+  "2027-01-03": [
+    {"name": "Le Mystère de Noël", "start": "18:45", "end": "19:15"},
+    {"name": "Le Noël du Carillon", "start": "12:00", "end": "12:15"},
+    {"name": "Le Noël du Carillon", "start": "13:00", "end": "13:15"},
+    {"name": "Le Noël du Carillon", "start": "16:30", "end": "16:45"}
+    ]
 }
