@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-12-31T15:26:04+00:00",
+  "updated_at": "2027-01-01T01:08:37+00:00",
   "global": {
     "total_spectacles": 19,
-    "total_representations": 9409,
-    "avg_per_day": 48.01,
+    "total_representations": 9430,
+    "avg_per_day": 47.87,
     "min_per_day": {
       "date": "2026-12-18",
       "count": 15
@@ -16,22 +16,22 @@
       {
         "slug": "lepee-du-roi-arthur",
         "name": "L'Épée du Roi Arthur",
-        "count": 1090
+        "count": 1092
       },
       {
         "slug": "les-automates-musiciens",
         "name": "Les Automates Musiciens",
-        "count": 994
+        "count": 997
       },
       {
         "slug": "le-mime-et-letoile",
         "name": "Le Mime et l'Étoile",
-        "count": 907
+        "count": 909
       },
       {
         "slug": "le-dernier-panache",
         "name": "Le Dernier Panache",
-        "count": 886
+        "count": 888
       },
       {
         "slug": "le-grand-carillon",
@@ -58,34 +58,34 @@
       {
         "slug": "les-noces-de-feu",
         "name": "Les Noces de Feu",
-        "count": 152
+        "count": 153
       },
       {
         "slug": "le-mystere-de-la-perouse",
         "name": "Le Mystère de la Pérouse",
-        "count": 196
+        "count": 197
       }
     ],
-    "continuous_count": 941,
-    "nocturnal_count": 194
+    "continuous_count": 945,
+    "nocturnal_count": 195
   },
   "charts": {
     "representations_per_spectacle": [
       {
         "name": "L'Épée du Roi Arthur",
-        "count": 1090
+        "count": 1092
       },
       {
         "name": "Les Automates Musiciens",
-        "count": 994
+        "count": 997
       },
       {
         "name": "Le Mime et l'Étoile",
-        "count": 907
+        "count": 909
       },
       {
         "name": "Le Dernier Panache",
-        "count": 886
+        "count": 888
       },
       {
         "name": "Le Grand Carillon",
@@ -93,11 +93,11 @@
       },
       {
         "name": "Mousquetaire de Richelieu",
-        "count": 672
+        "count": 674
       },
       {
         "name": "Les Vikings",
-        "count": 663
+        "count": 665
       },
       {
         "name": "Le Bal des Oiseaux Fantômes",
@@ -105,15 +105,15 @@
       },
       {
         "name": "Les Grandes Eaux",
-        "count": 563
+        "count": 565
       },
       {
         "name": "Le Secret de la Lance",
-        "count": 558
+        "count": 559
       },
       {
         "name": "La Renaissance du Château",
-        "count": 338
+        "count": 339
       },
       {
         "name": "Le Signe du Triomphe",
@@ -121,19 +121,19 @@
       },
       {
         "name": "Les Amoureux de Verdun",
-        "count": 211
+        "count": 212
       },
       {
         "name": "Le Premier Royaume",
-        "count": 196
+        "count": 197
       },
       {
         "name": "Le Mystère de la Pérouse",
-        "count": 196
+        "count": 197
       },
       {
         "name": "Les Noces de Feu",
-        "count": 152
+        "count": 153
       },
       {
         "name": "Le Noël du Carillon",
@@ -932,6 +932,10 @@
       {
         "date": "2027-01-02",
         "count": 15
+      },
+      {
+        "date": "2027-01-03",
+        "count": 13
       }
     ],
     "seasonal_evolution": [
@@ -1718,6 +1722,10 @@
       {
         "date": "2027-01-02",
         "count": 39
+      },
+      {
+        "date": "2027-01-03",
+        "count": 21
       }
     ],
     "hourly_distribution": [
@@ -1731,39 +1739,39 @@
       },
       {
         "hour": "10:00",
-        "count": 1101
+        "count": 1105
       },
       {
         "hour": "11:00",
-        "count": 1262
+        "count": 1265
       },
       {
         "hour": "12:00",
-        "count": 1047
+        "count": 1050
       },
       {
         "hour": "13:00",
-        "count": 623
+        "count": 624
       },
       {
         "hour": "14:00",
-        "count": 910
+        "count": 914
       },
       {
         "hour": "15:00",
-        "count": 980
+        "count": 982
       },
       {
         "hour": "16:00",
-        "count": 730
+        "count": 732
       },
       {
         "hour": "17:00",
-        "count": 811
+        "count": 812
       },
       {
         "hour": "18:00",
-        "count": 643
+        "count": 644
       },
       {
         "hour": "19:00",
@@ -1789,19 +1797,19 @@
     "top_spectacles": [
       {
         "name": "L'Épée du Roi Arthur",
-        "count": 1090
+        "count": 1092
       },
       {
         "name": "Les Automates Musiciens",
-        "count": 994
+        "count": 997
       },
       {
         "name": "Le Mime et l'Étoile",
-        "count": 907
+        "count": 909
       },
       {
         "name": "Le Dernier Panache",
-        "count": 886
+        "count": 888
       },
       {
         "name": "Le Grand Carillon",
@@ -1809,11 +1817,11 @@
       },
       {
         "name": "Mousquetaire de Richelieu",
-        "count": 672
+        "count": 674
       },
       {
         "name": "Les Vikings",
-        "count": 663
+        "count": 665
       },
       {
         "name": "Le Bal des Oiseaux Fantômes",
@@ -1821,11 +1829,11 @@
       },
       {
         "name": "Les Grandes Eaux",
-        "count": 563
+        "count": 565
       },
       {
         "name": "Le Secret de la Lance",
-        "count": 558
+        "count": 559
       }
     ],
     "bottom_spectacles": [
@@ -1843,19 +1851,19 @@
       },
       {
         "name": "Les Noces de Feu",
-        "count": 152
+        "count": 153
       },
       {
         "name": "Le Mystère de la Pérouse",
-        "count": 196
+        "count": 197
       },
       {
         "name": "Le Premier Royaume",
-        "count": 196
+        "count": 197
       },
       {
         "name": "Les Amoureux de Verdun",
-        "count": 211
+        "count": 212
       },
       {
         "name": "Le Signe du Triomphe",
@@ -1863,11 +1871,11 @@
       },
       {
         "name": "La Renaissance du Château",
-        "count": 338
+        "count": 339
       },
       {
         "name": "Le Secret de la Lance",
-        "count": 558
+        "count": 559
       }
     ]
   }
