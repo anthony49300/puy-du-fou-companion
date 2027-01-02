@@ -1,5 +1,5 @@
 {
-  "updated_at": "2027-01-01T09:24:57+00:00",
+  "updated_at": "2027-01-02T01:08:37+00:00",
   "categories": [
     "spectacle",
     "spectacle_nocturne",
@@ -15,7 +15,7 @@
       "active_periods": [],
       "former_names": [],
       "stats": {
-        "today_count": 0,
+        "today_count": 5,
         "avg_per_day": 5.63,
         "days_present": 378,
         "days_absent": 2,
@@ -103,7 +103,7 @@
       "active_periods": [],
       "former_names": [],
       "stats": {
-        "today_count": 3,
+        "today_count": 4,
         "avg_per_day": 4.53,
         "days_present": 380,
         "days_absent": 0,
@@ -147,7 +147,7 @@
       "active_periods": [],
       "former_names": [],
       "stats": {
-        "today_count": 3,
+        "today_count": 4,
         "avg_per_day": 4.7,
         "days_present": 380,
         "days_absent": 0,
@@ -171,7 +171,7 @@
       ],
       "former_names": [],
       "stats": {
-        "today_count": 0,
+        "today_count": 2,
         "avg_per_day": 2.47,
         "days_present": 15,
         "days_absent": 184,
@@ -211,7 +211,7 @@
       ],
       "former_names": [],
       "stats": {
-        "today_count": 3,
+        "today_count": 6,
         "avg_per_day": 7.12,
         "days_present": 16,
         "days_absent": 183,
@@ -241,7 +241,7 @@
       "active_periods": [],
       "former_names": [],
       "stats": {
-        "today_count": 0,
+        "today_count": 2,
         "avg_per_day": 2.89,
         "days_present": 378,
         "days_absent": 2,
@@ -296,7 +296,7 @@
       "active_periods": [],
       "former_names": [],
       "stats": {
-        "today_count": 2,
+        "today_count": 3,
         "avg_per_day": 5.12,
         "days_present": 379,
         "days_absent": 1,
@@ -312,7 +312,7 @@
       "active_periods": [],
       "former_names": [],
       "stats": {
-        "today_count": 0,
+        "today_count": 2,
         "avg_per_day": 2.98,
         "days_present": 345,
         "days_absent": 35,
@@ -342,7 +342,7 @@
       "active_periods": [],
       "former_names": [],
       "stats": {
-        "today_count": 0,
+        "today_count": 3,
         "avg_per_day": 3.44,
         "days_present": 378,
         "days_absent": 2,
@@ -357,7 +357,7 @@
       "active_periods": [],
       "former_names": [],
       "stats": {
-        "today_count": 2,
+        "today_count": 3,
         "avg_per_day": 3.44,
         "days_present": 380,
         "days_absent": 0,
